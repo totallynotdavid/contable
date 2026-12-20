@@ -576,8 +576,9 @@ creates a new journal, status, period, and balance CSV bundle, and applies
 configured fixed destinations to the selected month.
 `ejecutar_con_transferencias` also applies configured cost-center transfer
 rows when the caller supplies the transfer table. It emits one pair per source
-detail and transfer row, applies the factor to the source amount, and rounds
-half up to cents. A nonblank `TT_COSDIS` value assigns its configured
+detail and transfer row, applies the factor to MN, US, and populated
+`te_amount` values, and rounds each to cents. Blank `te_amount` values stay
+blank. A nonblank `TT_COSDIS` value assigns its configured
 distribution center to the generated pair only when Table 93 `PUDISCOS` is
 enabled. Legacy aggregation, rounding, line order, and generated fields remain
 unverified.

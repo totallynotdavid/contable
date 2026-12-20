@@ -7413,8 +7413,10 @@ CSV output and leave their input unchanged. An empty table is valid. Pass the
 table to `consolidacion ejecutar --transfers` to generate transfer postings.
 The manual says these use element-6 source accounts with a center and exclude
 subjournals in series 9X. The current implementation applies the factor to each
-matching source line and writes an element-9 and account-79 pair. Aggregation,
-rounding parity, line order, and generated fields remain unverified.
+matching source line and writes an element-9 and account-79 pair. It scales MN,
+US, and each populated `te_amount` independently; blank `te_amount` cells stay
+blank. Aggregation, rounding parity, line order, and generated fields remain
+unverified.
 
 The legacy `TT_COSDIS` field is shown as “C.Costo a Distribuir” when Table 93
 enables `PUDISCOS`. Manual §12.15 describes a 50% allocation that changes cost
