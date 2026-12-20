@@ -209,6 +209,52 @@ pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_AND_DOCUMENT_DATES: [&
     "legacy_dfecven2",
 ];
 
+pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_CURRENCY: [&str; 19] = [
+    "legacy_dcodmon",
+    "legacy_dcodarc",
+    "legacy_dtipcam",
+    "legacy_dmoncom",
+    "legacy_dcolcom",
+    "legacy_dbascom",
+    "legacy_dinacom",
+    "legacy_digvcom",
+    "legacy_dtpconv",
+    "legacy_dflgcom",
+    "legacy_danecom",
+    "legacy_dtipaco",
+    "legacy_dtidref",
+    "legacy_dndoref",
+    "legacy_dfecref",
+    "legacy_dmaqref",
+    "te_amount",
+    "te_currency",
+    "dfeccom2",
+];
+
+pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_CURRENCY_AND_DOCUMENT_DATES: [&str; 21] = [
+    "legacy_dcodmon",
+    "legacy_dcodarc",
+    "legacy_dtipcam",
+    "legacy_dmoncom",
+    "legacy_dcolcom",
+    "legacy_dbascom",
+    "legacy_dinacom",
+    "legacy_digvcom",
+    "legacy_dtpconv",
+    "legacy_dflgcom",
+    "legacy_danecom",
+    "legacy_dtipaco",
+    "legacy_dtidref",
+    "legacy_dndoref",
+    "legacy_dfecref",
+    "legacy_dmaqref",
+    "te_amount",
+    "te_currency",
+    "dfeccom2",
+    "legacy_dfecdoc2",
+    "legacy_dfecven2",
+];
+
 pub(crate) const CTMOVI54_DETAIL_METADATA_HEADERS: [&str; 7] = [
     "legacy_ctmovi54_supplier_annex",
     "legacy_ctmovi54_purchase_register_column",
@@ -271,7 +317,7 @@ const EXTRA_FIELDS: [(&str, usize); 20] = [
     ("cash_register_number", 31),
 ];
 
-const OTHER_EXTRA_FIELDS: [(&str, usize); 34] = [
+const OTHER_EXTRA_FIELDS: [(&str, usize); 35] = [
     ("operation_date", 32),
     ("tax_rate_type", 33),
     ("tax_rate", 34),
@@ -306,7 +352,10 @@ const OTHER_EXTRA_FIELDS: [(&str, usize); 34] = [
     ("legacy_dfecref", 64),
     ("legacy_dmaqref", 65),
     ("te_amount", 66),
+    ("te_currency", TE_CURRENCY_INPUT_INDEX),
 ];
+
+const TE_CURRENCY_INPUT_INDEX: usize = 67;
 
 const MAX_AMOUNT_CENTS: i128 = 9_999_999_999_999;
 
@@ -346,6 +395,7 @@ struct Group {
     dfeccom2_column: Option<usize>,
     dfecdoc2_column: Option<usize>,
     dfecven2_column: Option<usize>,
+    te_currency_column: Option<usize>,
     first: Vec<String>,
     rows: Vec<Vec<String>>,
     row_lines: Vec<usize>,
@@ -862,6 +912,23 @@ fn validate_currency_codes(
         if !tables.contains("03", currency) {
             return Err(format!("row {line}: unknown Table 03 currency {currency}").into());
         }
+        if let Some(te_currency) = group
+            .te_currency_column
+            .and_then(|column| detail.get(column))
+            .filter(|code| !code.is_empty())
+        {
+            if matches!(te_currency.as_str(), "MN" | "US") {
+                return Err(format!(
+                    "row {line}: te_currency must identify a third currency, not {te_currency}"
+                )
+                .into());
+            }
+            if !tables.contains("03", te_currency) {
+                return Err(
+                    format!("row {line}: unknown Table 03 te_currency {te_currency}").into(),
+                );
+            }
+        }
     }
     Ok(())
 }
@@ -1167,6 +1234,7 @@ fn read_groups(data: &[u8]) -> Result<ImportedGroups, Box<dyn Error>> {
                 dfecven2_column: headers
                     .iter()
                     .position(|header| header == "legacy_dfecven2"),
+                te_currency_column: headers.iter().position(|header| header == "te_currency"),
                 first: row.clone(),
                 rows: vec![row],
                 row_lines: vec![index + 2],
@@ -1518,7 +1586,7 @@ fn input_value<'a>(
     OTHER_EXTRA_FIELDS
         .iter()
         .find(|(name, _)| *name == header)
-        .map(|(_, index)| row[*index].as_str())
+        .and_then(|(_, index)| row.get(*index).map(String::as_str))
 }
 
 fn convert_group(
@@ -1658,6 +1726,16 @@ fn metadata_headers_for_headers(
         &CTMOVI40_METADATA_HEADERS,
         &CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_AND_DOCUMENT_DATES,
     ]);
+    let ctmovi32_40_detail_te_currency = combined_metadata(&[
+        &CTMOVI32_METADATA_HEADERS,
+        &CTMOVI40_METADATA_HEADERS,
+        &CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_CURRENCY,
+    ]);
+    let ctmovi32_40_detail_te_currency_dates = combined_metadata(&[
+        &CTMOVI32_METADATA_HEADERS,
+        &CTMOVI40_METADATA_HEADERS,
+        &CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_CURRENCY_AND_DOCUMENT_DATES,
+    ]);
     let ctmovi32_54 = combined_metadata(&[
         &CTMOVI32_METADATA_HEADERS,
         &CTMOVI54_DETAIL_METADATA_HEADERS,
@@ -1673,6 +1751,8 @@ fn metadata_headers_for_headers(
         ctmovi32_40_detail_te,
         ctmovi32_40_detail_dates,
         ctmovi32_40_detail_te_dates,
+        ctmovi32_40_detail_te_currency,
+        ctmovi32_40_detail_te_currency_dates,
         ctmovi32_54,
     ];
     layouts

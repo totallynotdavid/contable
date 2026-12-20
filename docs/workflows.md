@@ -7837,6 +7837,10 @@ raw `legacy_dfecdoc2` and `legacy_dfecven2` journal metadata. Recovered
 `RSLIB07.CreaCTDOCU` maps them to CTANAC `A1FECDOC` and `A1FECVEN`, using
 `DFECDOC2` when `DFECVEN2` is blank. CTMOVI40 does not yet apply that CTANAC
 mapping; SQL date serialization and populated-result parity remain open. The
+`--te-currency CODE` option carries a known Table 03 code into journal
+`te_currency` when `DTEIMPOR` is present. Validation and import require the
+code in Table 03 and reject `MN` and `US`. CTMOVI40 does not discover the code
+from `PUTERM`; supply it explicitly when the configured value is known. The
 importer joins the voucher key, sorts `DSECUE`, requires contiguous detail
 sequences, and checks that detail dates and conversion flags agree with the
 header. SQL character dates use `DDMMYY`;
@@ -9388,8 +9392,9 @@ code. When that column is present, every active nonzero `te_amount` needs a
 code, all nonblank codes must match, and the code must differ from `MN` and
 `US`. Deleted rows do not supply or conflict with the code. The snapshot writes
 `te_currency` beside the TE balances and leaves it blank when the journal does
-not carry the code. The code is not checked against Table 03, and the CTMOVI40
-importer does not populate this setting.
+not carry the code. The snapshot does not check the code against Table 03.
+CTMOVI40 validates an explicitly supplied `--te-currency CODE` against Table
+03, but does not read `PUTERM` automatically.
 Without `te_amount`, the account snapshot keeps its existing two-currency
 columns. The standard voucher CSV template does not create `te_amount`;
 mapping `DTEIMPOR` through that import path remains open.

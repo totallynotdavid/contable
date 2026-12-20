@@ -1,7 +1,7 @@
 use crate::contabilidad;
 use std::{error::Error, ffi::OsString, io, path::Path};
 
-pub(super) const USAGE: &str = "contable ctmovi40 plantilla cc|cd | plantilla year-map YYYY | previsualizar YYYY CC.csv CD.csv YEAR_MAP.csv [--subjournal CODE] | validar YYYY CC.csv CD.csv YEAR_MAP.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [--subjournal CODE] [--anexos CAN.csv ANNEX_TYPES.csv] | importar YYYY CC.csv CD.csv YEAR_MAP.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [--subjournal CODE] [--anexos CAN.csv ANNEX_TYPES.csv ANNEXES_OUT.csv]";
+pub(super) const USAGE: &str = "contable ctmovi40 plantilla cc|cd | plantilla year-map YYYY | previsualizar YYYY CC.csv CD.csv YEAR_MAP.csv [--subjournal CODE] [--te-currency CODE] | validar YYYY CC.csv CD.csv YEAR_MAP.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [--subjournal CODE] [--te-currency CODE] [--anexos CAN.csv ANNEX_TYPES.csv] | importar YYYY CC.csv CD.csv YEAR_MAP.csv PERIODS STATES JOURNAL ACCOUNTS SUBJOURNALS JOURNAL_OUT STATES_OUT COST_CENTERS|- ANNEXES|- DOCUMENT_TYPES|- AREAS|- GENERAL_TABLES.csv [--subjournal CODE] [--te-currency CODE] [--anexos CAN.csv ANNEX_TYPES.csv ANNEXES_OUT.csv]";
 
 #[derive(Clone, Copy)]
 enum Mode {
@@ -9,18 +9,51 @@ enum Mode {
     Import,
 }
 
+pub(super) fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
+    match args.get(2).and_then(|value| value.to_str()) {
+        Some("plantilla") => plantilla(args),
+        Some("previsualizar") => previsualizar(args),
+        Some("validar" | "importar") => ejecutar(args),
+        _ => Err(USAGE.into()),
+    }
+}
+
 pub(super) fn previsualizar(args: &[OsString]) -> Result<(), Box<dyn Error>> {
-    let subjournal = match args.len() {
-        7 => None,
-        9 if args[7] == "--subjournal" => {
-            let code = args[8].to_str().ok_or("--subjournal code must be UTF-8")?;
-            if code.is_empty() {
-                return Err("--subjournal code cannot be empty".into());
+    if args.len() < 7 {
+        return Err(USAGE.into());
+    }
+    let mut subjournal = None;
+    let mut te_currency = None;
+    let mut index = 7;
+    while index < args.len() {
+        match args[index]
+            .to_str()
+            .ok_or("CTMOVI40 options must be UTF-8")?
+        {
+            "--subjournal" => {
+                if subjournal.is_some() {
+                    return Err("CTMOVI40 accepts --subjournal once".into());
+                }
+                let code = args
+                    .get(index + 1)
+                    .and_then(|value| value.to_str())
+                    .ok_or("--subjournal needs a UTF-8 code")?;
+                if code.is_empty() {
+                    return Err("--subjournal code cannot be empty".into());
+                }
+                subjournal = Some(code.to_owned());
+                index += 2;
             }
-            Some(code)
+            "--te-currency" => {
+                if te_currency.is_some() {
+                    return Err("CTMOVI40 accepts --te-currency once".into());
+                }
+                te_currency = Some(te_currency_code(args, index)?);
+                index += 2;
+            }
+            option => return Err(format!("unsupported CTMOVI40 option: {option}").into()),
         }
-        _ => return Err(USAGE.into()),
-    };
+    }
     let exercise = args[3]
         .to_str()
         .ok_or("exercise must be a four-digit year")?;
@@ -29,7 +62,8 @@ pub(super) fn previsualizar(args: &[OsString]) -> Result<(), Box<dyn Error>> {
         Path::new(&args[4]),
         Path::new(&args[5]),
         Path::new(&args[6]),
-        subjournal,
+        subjournal.as_deref(),
+        te_currency.as_deref(),
         io::stdout().lock(),
     )
 }
@@ -37,6 +71,9 @@ pub(super) fn previsualizar(args: &[OsString]) -> Result<(), Box<dyn Error>> {
 pub(super) fn plantilla(args: &[OsString]) -> Result<(), Box<dyn Error>> {
     let kind = args.get(3).and_then(|value| value.to_str()).ok_or(USAGE)?;
     let exercise = if kind == "year-map" {
+        if args.len() != 5 {
+            return Err(USAGE.into());
+        }
         Some(args.get(4).and_then(|value| value.to_str()).ok_or(USAGE)?)
     } else {
         if args.len() != 4 {
@@ -55,11 +92,13 @@ fn options<'a>(
     (
         Option<contabilidad::ctmovi40::SqlAnnexImport<'a>>,
         Option<String>,
+        Option<String>,
     ),
     Box<dyn Error>,
 > {
     let mut annex_import = None;
     let mut subjournal = None;
+    let mut te_currency = None;
     let mut index = start;
     while index < args.len() {
         match args[index]
@@ -101,16 +140,41 @@ fn options<'a>(
                 subjournal = Some(value.to_owned());
                 index += 2;
             }
+            "--te-currency" => {
+                if te_currency.is_some() {
+                    return Err("CTMOVI40 accepts --te-currency once".into());
+                }
+                te_currency = Some(te_currency_code(args, index)?);
+                index += 2;
+            }
             option => return Err(format!("unsupported CTMOVI40 option: {option}").into()),
         }
     }
-    Ok((annex_import, subjournal))
+    Ok((annex_import, subjournal, te_currency))
+}
+
+fn te_currency_code(args: &[OsString], index: usize) -> Result<String, Box<dyn Error>> {
+    let code = args
+        .get(index + 1)
+        .and_then(|value| value.to_str())
+        .ok_or("--te-currency needs a UTF-8 code")?;
+    if code.is_empty() {
+        return Err("--te-currency code cannot be empty".into());
+    }
+    if matches!(code, "MN" | "US") {
+        return Err("--te-currency must name a third currency, not MN or US".into());
+    }
+    Ok(code.to_owned())
 }
 
 pub(super) fn ejecutar(args: &[OsString]) -> Result<(), Box<dyn Error>> {
     use contabilidad::comprobantes::carga_csv::{Outputs, Sources};
 
-    let import = args[2] == "importar";
+    let command = args.get(2).and_then(|value| value.to_str()).ok_or(USAGE)?;
+    let import = command == "importar";
+    if (import && args.len() < 19) || (!import && args.len() < 17) {
+        return Err(USAGE.into());
+    }
     let (cost_center_index, annex_index, document_type_index, area_index, general_table_index) =
         if import {
             (14, 15, 16, 17, 18)
@@ -142,7 +206,7 @@ pub(super) fn ejecutar(args: &[OsString]) -> Result<(), Box<dyn Error>> {
     let year_map = Path::new(&args[6]);
     let option_start = if import { 19 } else { 17 };
     let mode = if import { Mode::Import } else { Mode::Validate };
-    let (annex_import, subjournal) = options(args, option_start, mode)?;
+    let (annex_import, subjournal, te_currency) = options(args, option_start, mode)?;
     if !import {
         return contabilidad::ctmovi40::validar(
             exercise,
@@ -152,6 +216,7 @@ pub(super) fn ejecutar(args: &[OsString]) -> Result<(), Box<dyn Error>> {
             sources,
             annex_import,
             subjournal.as_deref(),
+            te_currency.as_deref(),
             io::stdout().lock(),
         );
     }
@@ -169,6 +234,7 @@ pub(super) fn ejecutar(args: &[OsString]) -> Result<(), Box<dyn Error>> {
         outputs,
         annex_import,
         subjournal.as_deref(),
+        te_currency.as_deref(),
         io::stdout().lock(),
     )
 }

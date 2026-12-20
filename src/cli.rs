@@ -6238,14 +6238,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         contabilidad::ctmovi37::transferir_a(&args)
     } else if let Some(result) = comprobantes_import::dispatch(&args, legacy_import_module) {
         result
-    } else if (4..=5).contains(&args.len()) && args[1] == "ctmovi40" && args[2] == "plantilla" {
-        ctmovi40::plantilla(&args)
-    } else if matches!(args.len(), 7 | 9) && args[1] == "ctmovi40" && args[2] == "previsualizar" {
-        ctmovi40::previsualizar(&args)
-    } else if (17..=22).contains(&args.len()) && args[1] == "ctmovi40" && args[2] == "validar" {
-        ctmovi40::ejecutar(&args)
-    } else if (19..=25).contains(&args.len()) && args[1] == "ctmovi40" && args[2] == "importar" {
-        ctmovi40::ejecutar(&args)
+    } else if args.get(1).is_some_and(|command| command == "ctmovi40") {
+        ctmovi40::run(&args)
     } else if ctfoes::matches(&args) {
         ctfoes::run(&args)
     } else if conciliacion::matches(&args) {
