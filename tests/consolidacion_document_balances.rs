@@ -42,6 +42,10 @@ impl Fixture {
     }
 
     fn with_journal(journal: String) -> Self {
+        Self::with_journal_and_vouchers(journal, &[("00", "000001"), ("00", "000002")])
+    }
+
+    fn with_journal_and_vouchers(journal: String, vouchers: &[(&str, &str)]) -> Self {
         let directory = std::env::temp_dir().join(format!(
             "contable-document-balances-{}-{}",
             std::process::id(),
@@ -61,15 +65,11 @@ impl Fixture {
             directory,
         };
         fs::write(&fixture.periods, "month,status\n").unwrap();
-        fs::write(
-            &fixture.states,
-            concat!(
-                "date,subjournal,voucher,status,finalized_hash\n",
-                "2024-01-31,00,000001,P,\n",
-                "2024-01-31,00,000002,P,\n",
-            ),
-        )
-        .unwrap();
+        let mut states = String::from("date,subjournal,voucher,status,finalized_hash\n");
+        for (subjournal, voucher) in vouchers {
+            states.push_str(&format!("2024-01-31,{subjournal},{voucher},P,\n"));
+        }
+        fs::write(&fixture.states, states).unwrap();
         fs::write(&fixture.journal, journal).unwrap();
         fs::write(
             &fixture.accounts,
@@ -90,8 +90,9 @@ impl Fixture {
             "table,code,name,side\n06,FA,Invoice,\n",
         )
         .unwrap();
-        fixture.finalize("000001");
-        fixture.finalize("000002");
+        for (subjournal, voucher) in vouchers {
+            fixture.finalize(subjournal, voucher);
+        }
         fs::write(&fixture.periods, "month,status\n2024-01,D\n").unwrap();
         fixture
     }
@@ -119,20 +120,15 @@ impl Fixture {
         fs::read_to_string(output_directory.join("document-balances.csv")).unwrap()
     }
 
-    fn finalize(&self, voucher: &str) {
+    fn finalize(&self, subjournal: &str, voucher: &str) {
         let output = Command::new(env!("CARGO_BIN_EXE_contable"))
             .args(["comprobantes", "finalizar"])
             .arg(&self.periods)
             .arg(&self.states)
             .arg(&self.journal)
             .arg(&self.accounts)
-            .args([
-                "00",
-                voucher,
-                "-",
-                "-",
-                self.document_types.to_str().unwrap(),
-            ])
+            .args([subjournal, voucher, "-", "-"])
+            .arg(self.document_types.to_str().unwrap())
             .output()
             .unwrap();
         assert!(
@@ -222,4 +218,50 @@ fn document_balances_emit_first_and_last_included_commit_dates() {
     assert_eq!(row.get(field("last_commit_date")), Some("2024-01-31"));
     assert_eq!(row.get(field("due_date")), Some("2024-01-10"));
     assert_eq!(row.get(field("mn_balance")), Some("100.00"));
+}
+
+#[test]
+fn document_balances_separate_prior_and_monthly_debit_credit_by_currency() {
+    let fixture = Fixture::with_journal_and_vouchers(
+        concat!(
+            "date,dfeccom2,subjournal,voucher,mn_amount,us_amount,te_amount,account,side,annex,document_type,document_number,document_date,legacy_dfecdoc2,legacy_dfecven2\n",
+            "2024-01-31,2023-12-31,10,000001,100.00,10.00,1.00,101,D,,FA,SHARED,2023-12-31,2023-12-31,2024-01-31\n",
+            "2024-01-31,2023-12-31,10,000001,100.00,10.00,1.00,201,H,,,,,,\n",
+            "2024-01-31,2024-01-02,00,000002,20.00,2.00,0.20,101,H,,FA,SHARED,2023-12-31,2024-01-02,2024-01-31\n",
+            "2024-01-31,2024-01-02,00,000002,20.00,2.00,0.20,201,D,,,,,,\n",
+            "2024-01-31,2024-01-15,10,000003,30.00,3.00,0.30,101,D,,FA,SHARED,2023-12-31,2024-01-15,2024-01-31\n",
+            "2024-01-31,2024-01-15,10,000003,30.00,3.00,0.30,201,H,,,,,,\n",
+            "2024-01-31,2024-01-20,10,000004,5.00,0.50,0.05,101,H,,FA,SHARED,2023-12-31,2024-01-20,2024-01-31\n",
+            "2024-01-31,2024-01-20,10,000004,5.00,0.50,0.05,201,D,,,,,,\n",
+        )
+        .to_owned(),
+        &[
+            ("10", "000001"),
+            ("00", "000002"),
+            ("10", "000003"),
+            ("10", "000004"),
+        ],
+    );
+    let balances = fixture.rebuild_document_balances();
+    let mut reader = csv::Reader::from_reader(balances.as_bytes());
+    let headers = reader.headers().unwrap().clone();
+    let field = |name: &str| headers.iter().position(|header| header == name).unwrap();
+    let row = reader
+        .records()
+        .map(Result::unwrap)
+        .find(|row| row.get(field("document_number")) == Some("SHARED"))
+        .unwrap();
+
+    assert_eq!(row.get(field("mn_prior_balance")), Some("80.00"));
+    assert_eq!(row.get(field("mn_debit")), Some("30.00"));
+    assert_eq!(row.get(field("mn_credit")), Some("5.00"));
+    assert_eq!(row.get(field("mn_balance")), Some("105.00"));
+    assert_eq!(row.get(field("us_prior_balance")), Some("8.00"));
+    assert_eq!(row.get(field("us_debit")), Some("3.00"));
+    assert_eq!(row.get(field("us_credit")), Some("0.50"));
+    assert_eq!(row.get(field("us_balance")), Some("10.50"));
+    assert_eq!(row.get(field("te_prior_balance")), Some("0.80"));
+    assert_eq!(row.get(field("te_debit")), Some("0.30"));
+    assert_eq!(row.get(field("te_credit")), Some("0.05"));
+    assert_eq!(row.get(field("te_balance")), Some("1.05"));
 }

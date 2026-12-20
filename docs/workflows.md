@@ -9370,12 +9370,18 @@ accumulator uses a document commit-date cutoff. The native snapshot uses
 SQL timestamps and `DD/MM/YYYY`, then render as ISO dates. A blank due date
 falls back to the document date. The first commitment date uses the first
 journal row for the key; the last commitment date uses the last included row
-in journal order. The recovered SQL result order, calculation timing, and
-populated legacy comparison remain unverified, so every row is marked partial.
-When `te_amount` is present, it also emits `te_balance` from the same
-debit-minus-credit grouping, corresponding to CTANAC `A1TESALDO`. The report
-does not carry the configured currency code, and the SQL handler's remaining
-TE selection and layout behavior are unverified.
+in journal order. The snapshot also emits prior balances and current-month
+debit/credit totals for MN and US. Prior balances include `00`-prefixed
+opening subjournals; monthly debit and credit exclude those rows. The debit
+and credit columns correspond to CTANAC `A1MNDEBE`/`A1MNHABER` and
+`A1USDEBE`/`A1USHABER`; prior balances are additional native fields because
+CTANAC stores only the resulting balance and current-period movements. When
+`te_amount` is present, the snapshot emits the same prior, debit, and credit
+fields for TE, corresponding to `A1TEDEBE`/`A1TEHABER`, plus `te_balance` for
+`A1TESALDO`. The recovered SQL result order, calculation timing, and populated
+legacy comparison remain unverified, so every row is marked partial. The
+report does not carry the configured currency code, and the SQL handler's
+remaining TE selection and layout behavior are unverified.
 
 Pass `--transfers transfers.csv` after the optional document-type catalog to
 apply the transfer table during consolidation. This option requires the

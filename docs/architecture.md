@@ -220,16 +220,24 @@ field. The snapshot also emits `document_date`, `first_commit_date`,
 values to ISO dates and falls back from a blank due date to the document date.
 The first commitment date comes from the first journal row for the document;
 the last comes from the final included journal row. The recovered SQL reader's
-row order and populated legacy comparison remain unverified.
+row order and populated legacy comparison remain unverified. The snapshot
+also emits prior balances and current-month MN/US debit and credit totals.
+Prior balances include `00`-prefixed opening subjournals; current-month debit
+and credit totals exclude them. Those totals correspond to CTANAC
+`A1MNDEBE`/`A1MNHABER` and `A1USDEBE`/`A1USHABER`; the prior balances are a
+native value accumulated from pre-month movements and opening rows. CTANAC
+stores only the ending balance and current-period movements.
 The CSV contract is documented under
 [monthly consolidation](workflows.md#run-monthly-consolidation).
 When the normalized journal contains `te_amount`, both snapshots also retain
 the recovered third-amount balance from `DTEIMPOR`. `balances.csv` adds
 `te_opening_balance`, `te_prior_balance`, and `te_balance`, corresponding to
 CTANAR `AATESALI`, `AATESALAN`, and `AATESALDO`; `document-balances.csv` adds
-`te_balance` for CTANAC `A1TESALDO`. The configured `PUTERM` currency code is
-not carried by the journal input, so the value remains labelled `TE` and its
-legacy presentation parity is partial.
+`te_prior_balance`, `te_debit`, `te_credit`, and `te_balance`. The movement
+fields correspond to CTANAC `A1TEDEBE`/`A1TEHABER`; `te_balance` corresponds to
+`A1TESALDO`. The configured `PUTERM` currency code is not carried by the
+journal input, so the value remains labelled `TE` and its legacy presentation
+parity is partial.
 Finalized-voucher balance checks use the shared journal amount reader to total
 each currency from either `currency,amount` or `mn_amount,us_amount` columns.
 The same rule applies to period discovery, opening and closing balances,

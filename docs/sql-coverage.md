@@ -214,8 +214,15 @@ Recovered `RSLIB07.CreaCTDOCU` maps them to CTANAC `A1FECDOC` and `A1FECVEN`,
 and falls back from blank `DFECVEN2` to `DFECDOC2`. The consolidation snapshot
 emits those dates plus `A1FECCOM1` and `A1FECCOM2` from the first source row
 and last included row. It accepts SQL timestamps and `DD/MM/YYYY`, then writes
-ISO dates. The SQL result's row ordering and populated-result parity remain
-open.
+ISO dates. It also emits prior document balances and current-month MN/US
+debit/credit totals. Prior balances include `00`-prefixed opening rows, while
+the current-month movement totals exclude them. The debit/credit fields map to
+CTANAC `A1MNDEBE`/`A1MNHABER` and `A1USDEBE`/`A1USHABER`; the prior balances are
+native fields because CTANAC stores only the ending balance and movements.
+When `te_amount` exists, the same fields map to `A1TEDEBE`/`A1TEHABER` and
+`A1TESALDO` (recovered `RSLIB07.CreaCTDOCU` and `CreaCTDOCUTE`, source lines
+236980–237046 and 238674–238716). The SQL result's row ordering, calculation
+timing, and populated-result parity remain open.
 `previsualizar` emits the normalized batch as CSV before catalog validation or
 dataset writes. `reports/ctmovi40.typ` formats that projection as a landscape
 voucher report with a visible partial-parity notice. The optional `--subjournal`
