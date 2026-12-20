@@ -1323,8 +1323,12 @@ assigning behavior to them. Extorned input records remain unsupported. The
 a DDMMYY century map, preserves SQL's stored MN/US amounts and source
 conversion fields plus per-line `DCODMON`, and passes each voucher through the
 shared registrar. When the CD input contains `DTEIMPOR`, the adapter preserves
-it as journal `te_amount`; older 41-column CD inputs keep the existing journal
-amount schema. `--subjournal` limits the batch to one exact subjournal and
+it as journal `te_amount`; `DFECCOM2` becomes journal `dfeccom2` for recovered
+CTANAC cutoff selection. It retains `DFECDOC2` and `DFECVEN2` as raw
+`legacy_dfecdoc2` and `legacy_dfecven2` metadata because their mapping to CTANAC
+fields is not established. The importer accepts any subset of those four
+optional columns in the 41- through 45-column CD layout. `--subjournal` limits
+the batch to one exact subjournal and
 its detail rows. `previsualizar` emits the same normalized batch as CSV before
 catalog validation or writes. [ctmovi40.typ](../reports/ctmovi40.typ) formats
 that preview as a Typst voucher report with a visible partial-parity notice. Its
