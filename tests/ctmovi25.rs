@@ -848,6 +848,79 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     );
     assert!(unsupported_terminal_balance.stdout.is_empty());
 
+    let zero_terminal_journal = dir.join("prior-journal-zero-terminal.csv");
+    let zero_terminal_journal_data = fs::read_to_string(&terminal_journal)
+        .unwrap()
+        .replace("0.00,terminal-only,1.00\n", "0.00,terminal-only,0.00\n");
+    fs::write(&zero_terminal_journal, zero_terminal_journal_data).unwrap();
+    let zero_terminal_states = dir.join("prior-states-zero-terminal.csv");
+    fs::write(
+        &zero_terminal_states,
+        "date,subjournal,voucher,status,finalized_hash\n2024-12-31,99,120001,P,\n",
+    )
+    .unwrap();
+    let zero_terminal_periods = dir.join("prior-periods-zero-terminal.csv");
+    fs::write(&zero_terminal_periods, "month,status\n").unwrap();
+    let zero_terminal_finalized = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "finalizar"])
+        .arg(&zero_terminal_periods)
+        .arg(&zero_terminal_states)
+        .arg(&zero_terminal_journal)
+        .arg(&prior_accounts)
+        .args(["99", "120001"])
+        .output()
+        .unwrap();
+    assert!(
+        zero_terminal_finalized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&zero_terminal_finalized.stderr)
+    );
+    fs::write(&zero_terminal_states, zero_terminal_finalized.stdout).unwrap();
+    let zero_terminal_consolidated = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["consolidacion", "definitivo"])
+        .arg(&zero_terminal_periods)
+        .arg(&zero_terminal_states)
+        .arg(&zero_terminal_journal)
+        .arg(&prior_accounts)
+        .arg(&prior_rates)
+        .arg("2024-12")
+        .output()
+        .unwrap();
+    assert!(
+        zero_terminal_consolidated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&zero_terminal_consolidated.stderr)
+    );
+    fs::write(&zero_terminal_periods, zero_terminal_consolidated.stdout).unwrap();
+    let zero_terminal_opening = run_opening_generation(
+        &zero_terminal_periods,
+        &zero_terminal_states,
+        &zero_terminal_journal,
+        &prior_accounts,
+        &prior_rates,
+        &current_periods,
+        &current_accounts,
+        &prior_annexes,
+        &prior_document_types,
+        "2025-01-15",
+        "AMBAS",
+    );
+    assert!(
+        zero_terminal_opening.status.success(),
+        "{}",
+        String::from_utf8_lossy(&zero_terminal_opening.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(zero_terminal_opening.stdout).unwrap(),
+        concat!(
+            "date,subjournal,voucher,account,side,mn_amount,us_amount,source_ref,te_amount\n",
+            "2025-01-15,00,AUTO,101,D,100.00,,,\n",
+            "2025-01-15,00,AUTO,101,H,,5.00,,\n",
+            "2025-01-15,00,AUTO,201,D,,5.00,,\n",
+            "2025-01-15,00,AUTO,201,H,100.00,,,\n",
+        )
+    );
+
     fs::remove_dir_all(dir).unwrap();
 }
 

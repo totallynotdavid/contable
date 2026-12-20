@@ -1323,6 +1323,7 @@ fn escribir_plantilla(
                         "side" => side.to_owned(),
                         "mn_amount" => mn_amount.clone(),
                         "us_amount" => us_amount.clone(),
+                        "te_amount" => String::new(),
                         "_deleted" => "false".to_owned(),
                         field => {
                             let position = grouped_positions

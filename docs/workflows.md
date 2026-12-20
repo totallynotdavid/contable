@@ -12302,6 +12302,8 @@ group using the journal debit/credit side, including rows whose MN and US
 amounts are zero. A nonzero group balance stops generation. CTMOVI25 exposes
 only MN and US opening amounts, and the terminal currency identity is
 unavailable. Blank or zero `te_amount` contributes nothing to this check.
+When the source journal includes `te_amount` and its group balances are zero,
+the generated template keeps the column and leaves its cells blank.
 The date is the opening date; the subjournal is `00` in January and `92` in
 another month. The voucher number is `AUTO`; `registrar-auto` assigns one
 number to both currencies and writes one pending voucher. A mode with no
