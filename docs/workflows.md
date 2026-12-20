@@ -12274,11 +12274,12 @@ balance accounts (`A` and `P`) as a voucher template. The grouping follows the
 account's configured balance level: level 1 by account, level 2 by account and
 annex, and level 3 by account, annex, document type, and document number
 (manual §4.1.1, pp.20–21; recovered CTMOVI25 and `A1CUENTA+A1CODANE+A1TIPDOC+A1NUMDOC`
-key). Required cost-center, area, due-date, document-reference, and payment
-method fields remain separate posting dimensions so registration can validate
-them. Separate currency templates resolve optional detail fields from rows in
-their own currency. A combined template retains a detail value only when it
-agrees across the rows in its group. MN and US balances are checked
+key). The prior-balance cutoff uses nonblank journal `dfeccom2`, with voucher
+`date` as the fallback. Required cost-center, area, due-date, document-reference,
+and payment method fields remain separate posting dimensions so registration
+can validate them. Separate currency templates resolve optional detail fields
+from rows in their own currency. A combined template retains a detail value
+only when it agrees across the rows in its group. MN and US balances are checked
 independently. If one account has opposite debit/credit balances across the
 two currencies, the template writes separate lines so each line has one side.
 When the journal contains `te_amount`, the generator accumulates it by opening

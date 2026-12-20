@@ -794,6 +794,7 @@ fn validar_mapeos_con_diario(
     let mut reader = csv::Reader::from_reader(data.as_slice());
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
+    let dfeccom2 = headers.iter().position(|header| header == "dfeccom2");
     let account = column(&headers, "account")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     for (index, row) in reader.records().enumerate() {
@@ -802,12 +803,12 @@ fn validar_mapeos_con_diario(
         if row.len() != headers.len() {
             return Err(format!("journal row {line} has the wrong number of columns").into());
         }
-        let row_month = row[date]
-            .get(..7)
-            .and_then(|month| periodos::MesContable::parse(month).ok());
-        if vouchers::journal_row_is_deleted(&row, deleted_column, line)?
-            || row_month.is_none_or(|month| month > prior_month)
-        {
+        if vouchers::journal_row_is_deleted(&row, deleted_column, line)? {
+            continue;
+        }
+        let balance_date = consolidacion::fecha_contable_de_asiento(&row, date, dfeccom2, line)?;
+        let row_month = periodos::MesContable::parse(&balance_date[..7])?;
+        if row_month > prior_month {
             continue;
         }
         let code = &row[account];
@@ -884,6 +885,7 @@ fn calcular_saldos_de_apertura_mapeado(
     let mut reader = csv::Reader::from_reader(journal_data.as_slice());
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
+    let dfeccom2 = headers.iter().position(|header| header == "dfeccom2");
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
@@ -919,8 +921,9 @@ fn calcular_saldos_de_apertura_mapeado(
         if vouchers::journal_row_is_deleted(&row, deleted_column, line)? {
             continue;
         }
+        let balance_date = consolidacion::fecha_contable_de_asiento(&row, date, dfeccom2, line)?;
         let row_month = periodos::MesContable::parse(
-            row[date]
+            balance_date
                 .get(..7)
                 .ok_or_else(|| format!("row {line}: invalid journal date"))?,
         )?;
@@ -1542,6 +1545,7 @@ fn validar_saldos_de_cierre(
     let mut reader = csv::Reader::from_reader(journal_data.as_slice());
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
+    let dfeccom2 = headers.iter().position(|header| header == "dfeccom2");
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
     let amounts = comprobantes::JournalAmounts::from_headers(&headers)?;
@@ -1558,12 +1562,8 @@ fn validar_saldos_de_cierre(
         if vouchers::journal_row_is_deleted(&row, deleted_column, line)? {
             continue;
         }
-        let row_date = &row[date];
-        let row_month = periodos::MesContable::parse(
-            row_date
-                .get(..7)
-                .ok_or_else(|| format!("row {line}: invalid journal date"))?,
-        )?;
+        let balance_date = consolidacion::fecha_contable_de_asiento(&row, date, dfeccom2, line)?;
+        let row_month = periodos::MesContable::parse(&balance_date[..7])?;
         if row_month.year() == prior_year {
             has_prior_year_data = true;
         }

@@ -23,6 +23,27 @@ fn accounting_month_from_date(date: &str) -> Result<MesContable, Box<dyn Error>>
     MesContable::parse(month)
 }
 
+pub(crate) fn fecha_contable_de_asiento<'a>(
+    row: &'a csv::StringRecord,
+    date_column: usize,
+    dfeccom2_column: Option<usize>,
+    line: usize,
+) -> Result<&'a str, Box<dyn Error>> {
+    let voucher_date = row.get(date_column).ok_or("journal date is missing")?;
+    if !comprobantes::valid_date(voucher_date) {
+        return Err(format!("journal row {line}: invalid date").into());
+    }
+    let balance_date = dfeccom2_column
+        .and_then(|column| row.get(column))
+        .map(str::trim)
+        .filter(|date| !date.is_empty())
+        .unwrap_or(voucher_date);
+    if !comprobantes::valid_date(balance_date) {
+        return Err(format!("journal row {line}: invalid DFECCOM2 date").into());
+    }
+    Ok(balance_date)
+}
+
 pub(crate) fn verificar_meses_hasta(
     periods: &Path,
     states: &Path,
@@ -758,18 +779,7 @@ pub(crate) fn escribir_saldos_documento_verificados(
             if vouchers::journal_row_is_deleted(&row, columns.deleted, line)? {
                 continue;
             }
-            let journal_date = row.get(date).ok_or("journal date is missing")?;
-            if !comprobantes::valid_date(journal_date) {
-                return Err(format!("journal row {line}: invalid date").into());
-            }
-            let balance_date = document_commit_date
-                .and_then(|column| row.get(column))
-                .map(str::trim)
-                .filter(|date| !date.is_empty())
-                .unwrap_or(journal_date);
-            if !comprobantes::valid_date(balance_date) {
-                return Err(format!("journal row {line}: invalid DFECCOM2 date").into());
-            }
+            let balance_date = fecha_contable_de_asiento(&row, date, document_commit_date, line)?;
             let row_month = accounting_month_from_date(balance_date)?;
             let outside_month = row_month > month;
             let account_code = row.get(account).ok_or("journal account is missing")?;
@@ -1079,18 +1089,7 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
         if vouchers::journal_row_is_deleted(&row, deleted, index + 2)? {
             continue;
         }
-        let row_date = row.get(date).ok_or("journal date is missing")?;
-        if !comprobantes::valid_date(row_date) {
-            return Err(format!("journal row {}: invalid date", index + 2).into());
-        }
-        let balance_date = balance_date_column
-            .and_then(|column| row.get(column))
-            .map(str::trim)
-            .filter(|date| !date.is_empty())
-            .unwrap_or(row_date);
-        if !comprobantes::valid_date(balance_date) {
-            return Err(format!("journal row {}: invalid DFECCOM2 date", index + 2).into());
-        }
+        let balance_date = fecha_contable_de_asiento(&row, date, balance_date_column, index + 2)?;
         let row_month = accounting_month_from_date(balance_date)?;
         if row_month > month {
             continue;

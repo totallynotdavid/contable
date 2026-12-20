@@ -210,7 +210,9 @@ records the net amounts from those rows in `mn_opening_balance` and
 Its `balance_level` column comes from the account chart and corresponds to
 CTANAR `AAVNIVEL`. A nonblank journal `dfeccom2` controls the account snapshot's
 cutoff and period buckets, matching the recovered `CreaCTDOCU` handler; absent
-or blank values fall back to voucher `date`.
+or blank values fall back to voucher `date`. Opening balance generation uses
+the same effective journal date before it compares journal groups with these
+snapshots.
 The consolidation bundle also contains `document-balances.csv` for level-3
 accounts, keyed by account, annex, document type, and document number. Its
 current MN/US balances map to CTANAC `A1MNSALDO`/`A1USSALDO`. A nonblank

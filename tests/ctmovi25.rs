@@ -852,6 +852,188 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
 }
 
 #[test]
+fn opening_uses_dfeccom2_for_prior_balance_cutoff_and_falls_back_to_voucher_date() {
+    let dir = std::env::temp_dir().join(format!(
+        "contable-apertura-dfeccom2-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let prior_periods = dir.join("prior-periods.csv");
+    let prior_states = dir.join("prior-states.csv");
+    let prior_journal = dir.join("prior-journal.csv");
+    let prior_accounts = dir.join("prior-accounts.csv");
+    let prior_rates = dir.join("prior-rates.csv");
+    let current_periods = dir.join("current-periods.csv");
+    let current_accounts = dir.join("current-accounts.csv");
+    let prior_annexes = dir.join("prior-annexes.csv");
+    let prior_document_types = dir.join("prior-document-types.csv");
+
+    fs::write(&prior_periods, "month,status\n").unwrap();
+    fs::write(
+        &prior_states,
+        "date,subjournal,voucher,status,finalized_hash\n2024-12-31,99,120001,P,\n",
+    )
+    .unwrap();
+    fs::write(
+        &prior_journal,
+        concat!(
+            "date,dfeccom2,subjournal,voucher,currency,account,side,amount\n",
+            "2024-12-31,,99,120001,MN,101,D,100.00\n",
+            "2024-12-31,,99,120001,MN,201,H,100.00\n",
+            "2024-12-31,2025-01-01,99,120001,MN,301,D,25.00\n",
+            "2024-12-31,2025-01-01,99,120001,MN,201,H,25.00\n",
+            "2024-12-31,2025-01-01,99,120001,MN,401,D,40.00\n",
+            "2024-12-31,2025-01-01,99,120001,MN,201,H,40.00\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &prior_accounts,
+        "code,name,type\n101,Cash,A\n201,Equity,P\n301,Deferred cash,A\n401,Later revenue,G\n",
+    )
+    .unwrap();
+    fs::write(
+        &prior_rates,
+        "date,currency,buy,sell\n2024-12-01,US,3.70,3.80\n",
+    )
+    .unwrap();
+    fs::write(&current_periods, "month,status\n").unwrap();
+    fs::write(&current_accounts, fs::read(&prior_accounts).unwrap()).unwrap();
+    fs::write(
+        dir.join("closing.csv"),
+        "sequence,rule,description,voucher,operation,account,target_account\n017,01,Clear balance,017,S,1X,\n",
+    )
+    .unwrap();
+    fs::write(
+        &prior_annexes,
+        "type,code,name,reference,ruc,currency,status\n",
+    )
+    .unwrap();
+    fs::write(&prior_document_types, "table,code,name,side\n").unwrap();
+
+    let finalized = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "finalizar"])
+        .arg(&prior_periods)
+        .arg(&prior_states)
+        .arg(&prior_journal)
+        .arg(&prior_accounts)
+        .args(["99", "120001"])
+        .output()
+        .unwrap();
+    assert!(
+        finalized.status.success(),
+        "{}",
+        String::from_utf8_lossy(&finalized.stderr)
+    );
+    fs::write(&prior_states, finalized.stdout).unwrap();
+
+    let consolidated = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["consolidacion", "definitivo"])
+        .arg(&prior_periods)
+        .arg(&prior_states)
+        .arg(&prior_journal)
+        .arg(&prior_accounts)
+        .arg(&prior_rates)
+        .arg("2024-12")
+        .output()
+        .unwrap();
+    assert!(
+        consolidated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&consolidated.stderr)
+    );
+    fs::write(&prior_periods, consolidated.stdout).unwrap();
+
+    let generated = run_opening_generation(
+        &prior_periods,
+        &prior_states,
+        &prior_journal,
+        &prior_accounts,
+        &prior_rates,
+        &current_periods,
+        &current_accounts,
+        &prior_annexes,
+        &prior_document_types,
+        "2025-01-15",
+        "MN",
+    );
+    assert!(
+        generated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&generated.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(generated.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let account = headers
+        .iter()
+        .position(|header| header == "account")
+        .unwrap();
+    let side = headers.iter().position(|header| header == "side").unwrap();
+    let amount = headers
+        .iter()
+        .position(|header| header == "mn_amount")
+        .unwrap();
+    let rows: Vec<_> = reader
+        .records()
+        .map(|row| {
+            let row = row.unwrap();
+            (
+                row[account].to_owned(),
+                row[side].to_owned(),
+                row[amount].to_owned(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        vec![
+            ("101".to_owned(), "D".to_owned(), "100.00".to_owned()),
+            ("201".to_owned(), "H".to_owned(), "100.00".to_owned()),
+        ]
+    );
+
+    let mapped_current_accounts = dir.join("mapped-current-accounts.csv");
+    let equivalences = dir.join("account-equivalences.csv");
+    fs::write(
+        &mapped_current_accounts,
+        "code,name,type\n101,Cash,A\n201,Equity,P\n",
+    )
+    .unwrap();
+    fs::write(
+        &equivalences,
+        "source_account,target_account\n101,101\n201,201\n",
+    )
+    .unwrap();
+    let mapped = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctutil30", "generar"])
+        .arg(&prior_periods)
+        .arg(&prior_states)
+        .arg(&prior_journal)
+        .arg(&prior_accounts)
+        .arg(&prior_rates)
+        .arg(&current_periods)
+        .arg(&mapped_current_accounts)
+        .arg(dir.join("closing.csv"))
+        .arg(&equivalences)
+        .args(["2025-01-15", "MN", "-"])
+        .arg(&prior_annexes)
+        .arg(&prior_document_types)
+        .output()
+        .unwrap();
+    assert!(
+        mapped.status.success(),
+        "{}",
+        String::from_utf8_lossy(&mapped.stderr)
+    );
+
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn rejects_opening_when_the_prior_year_has_no_journal_entries() {
     let dir = std::env::temp_dir().join(format!(
         "contable-apertura-empty-prior-{}-{}",
