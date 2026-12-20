@@ -938,6 +938,8 @@ pub(crate) fn escribir_saldos_documento_verificados(
         "us_balance",
     ];
     if has_te_amount {
+        // CreaCTDOCUTE omits A1TEIMPO1, so the temporary table's default is zero.
+        output_headers.push("legacy_te_initial_amount");
         output_headers.extend(["te_prior_balance", "te_debit", "te_credit", "te_balance"]);
     }
     output_headers.push("parity_status");
@@ -987,6 +989,7 @@ pub(crate) fn escribir_saldos_documento_verificados(
         ];
         if has_te_amount {
             output.extend([
+                money(0),
                 money(balance.prior_amounts[2]),
                 money(balance.debit_amounts[2]),
                 money(balance.credit_amounts[2]),
