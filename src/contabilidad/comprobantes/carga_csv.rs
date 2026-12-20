@@ -1141,6 +1141,7 @@ fn read_groups(data: &[u8]) -> Result<ImportedGroups, Box<dyn Error>> {
             for column in [0, 1, 2, 3, 4, 5, 6, 7, 8, 37]
                 .into_iter()
                 .chain(INPUT_HEADERS.len()..header_metadata_end)
+                .filter(|column| headers.get(*column) != Some("legacy_dctaori"))
             {
                 if group.first[column] != row[column] {
                     return Err(format!(
