@@ -694,8 +694,10 @@ fn escribir_saldos_cuenta_verificados(
 
     #[derive(Default)]
     struct Balances {
+        mn_opening: i128,
         mn_prior: i128,
         mn_current: i128,
+        us_opening: i128,
         us_prior: i128,
         us_current: i128,
     }
@@ -771,6 +773,16 @@ fn escribir_saldos_cuenta_verificados(
             .us_current
             .checked_add(us_amount)
             .ok_or("account balance overflow")?;
+        if is_opening {
+            balance.mn_opening = balance
+                .mn_opening
+                .checked_add(mn_amount)
+                .ok_or("account balance overflow")?;
+            balance.us_opening = balance
+                .us_opening
+                .checked_add(us_amount)
+                .ok_or("account balance overflow")?;
+        }
         if row_month < month || is_opening {
             balance.mn_prior = balance
                 .mn_prior
@@ -790,8 +802,10 @@ fn escribir_saldos_cuenta_verificados(
         "account",
         "annex_type",
         "annex",
+        "mn_opening_balance",
         "mn_prior_balance",
         "mn_balance",
+        "us_opening_balance",
         "us_prior_balance",
         "us_balance",
         "parity_status",
@@ -802,8 +816,10 @@ fn escribir_saldos_cuenta_verificados(
             account.as_str(),
             annex_type.as_str(),
             annex.as_str(),
+            money(balance.mn_opening).as_str(),
             money(balance.mn_prior).as_str(),
             money(balance.mn_current).as_str(),
+            money(balance.us_opening).as_str(),
             money(balance.us_prior).as_str(),
             money(balance.us_current).as_str(),
             "partial",
