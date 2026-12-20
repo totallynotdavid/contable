@@ -164,6 +164,51 @@ pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE: [&str; 18] = [
     "dfeccom2",
 ];
 
+pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS_WITH_DOCUMENT_DATES: [&str; 19] = [
+    "legacy_dcodmon",
+    "legacy_dcodarc",
+    "legacy_dtipcam",
+    "legacy_dmoncom",
+    "legacy_dcolcom",
+    "legacy_dbascom",
+    "legacy_dinacom",
+    "legacy_digvcom",
+    "legacy_dtpconv",
+    "legacy_dflgcom",
+    "legacy_danecom",
+    "legacy_dtipaco",
+    "legacy_dtidref",
+    "legacy_dndoref",
+    "legacy_dfecref",
+    "legacy_dmaqref",
+    "dfeccom2",
+    "legacy_dfecdoc2",
+    "legacy_dfecven2",
+];
+
+pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_AND_DOCUMENT_DATES: [&str; 20] = [
+    "legacy_dcodmon",
+    "legacy_dcodarc",
+    "legacy_dtipcam",
+    "legacy_dmoncom",
+    "legacy_dcolcom",
+    "legacy_dbascom",
+    "legacy_dinacom",
+    "legacy_digvcom",
+    "legacy_dtpconv",
+    "legacy_dflgcom",
+    "legacy_danecom",
+    "legacy_dtipaco",
+    "legacy_dtidref",
+    "legacy_dndoref",
+    "legacy_dfecref",
+    "legacy_dmaqref",
+    "te_amount",
+    "dfeccom2",
+    "legacy_dfecdoc2",
+    "legacy_dfecven2",
+];
+
 pub(crate) const CTMOVI54_DETAIL_METADATA_HEADERS: [&str; 7] = [
     "legacy_ctmovi54_supplier_annex",
     "legacy_ctmovi54_purchase_register_column",
@@ -299,6 +344,8 @@ struct Group {
     source_subjournal: String,
     source_voucher: String,
     dfeccom2_column: Option<usize>,
+    dfecdoc2_column: Option<usize>,
+    dfecven2_column: Option<usize>,
     first: Vec<String>,
     rows: Vec<Vec<String>>,
     row_lines: Vec<usize>,
@@ -1113,6 +1160,12 @@ fn read_groups(data: &[u8]) -> Result<ImportedGroups, Box<dyn Error>> {
                 source_subjournal: subjournal,
                 source_voucher: voucher,
                 dfeccom2_column: headers.iter().position(|header| header == "dfeccom2"),
+                dfecdoc2_column: headers
+                    .iter()
+                    .position(|header| header == "legacy_dfecdoc2"),
+                dfecven2_column: headers
+                    .iter()
+                    .position(|header| header == "legacy_dfecven2"),
                 first: row.clone(),
                 rows: vec![row],
                 row_lines: vec![index + 2],
@@ -1423,7 +1476,14 @@ fn render_group(
                 "voucher_description" => group.first[4].as_str(),
                 "voucher_conversion" => "N",
                 "voucher_source_currency" => group.first[3].as_str(),
-                _ => input_value(row, header, group.dfeccom2_column).unwrap_or(""),
+                _ => input_value(
+                    row,
+                    header,
+                    group.dfeccom2_column,
+                    group.dfecdoc2_column,
+                    group.dfecven2_column,
+                )
+                .unwrap_or(""),
             };
             output.push(value.to_owned());
         }
@@ -1436,12 +1496,20 @@ fn input_value<'a>(
     row: &'a [String],
     header: &str,
     dfeccom2_column: Option<usize>,
+    dfecdoc2_column: Option<usize>,
+    dfecven2_column: Option<usize>,
 ) -> Option<&'a str> {
     if header == "original_amount" {
         return Some(&row[13]);
     }
     if header == "dfeccom2" {
         return dfeccom2_column.and_then(|column| row.get(column).map(String::as_str));
+    }
+    if header == "legacy_dfecdoc2" {
+        return dfecdoc2_column.and_then(|column| row.get(column).map(String::as_str));
+    }
+    if header == "legacy_dfecven2" {
+        return dfecven2_column.and_then(|column| row.get(column).map(String::as_str));
     }
     if let Some((_, index)) = EXTRA_FIELDS.iter().find(|(name, _)| *name == header) {
         return Some(&row[*index]);
@@ -1579,6 +1647,16 @@ fn metadata_headers_for_headers(
         &CTMOVI40_METADATA_HEADERS,
         &CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE,
     ]);
+    let ctmovi32_40_detail_dates = combined_metadata(&[
+        &CTMOVI32_METADATA_HEADERS,
+        &CTMOVI40_METADATA_HEADERS,
+        &CTMOVI40_DETAIL_METADATA_HEADERS_WITH_DOCUMENT_DATES,
+    ]);
+    let ctmovi32_40_detail_te_dates = combined_metadata(&[
+        &CTMOVI32_METADATA_HEADERS,
+        &CTMOVI40_METADATA_HEADERS,
+        &CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_AND_DOCUMENT_DATES,
+    ]);
     let ctmovi32_54 = combined_metadata(&[
         &CTMOVI32_METADATA_HEADERS,
         &CTMOVI54_DETAIL_METADATA_HEADERS,
@@ -1592,6 +1670,8 @@ fn metadata_headers_for_headers(
         ctmovi32_40_detail_v2_te,
         ctmovi32_40_detail,
         ctmovi32_40_detail_te,
+        ctmovi32_40_detail_dates,
+        ctmovi32_40_detail_te_dates,
         ctmovi32_54,
     ];
     layouts
@@ -1611,7 +1691,11 @@ fn combined_metadata(sections: &[&[&'static str]]) -> Vec<&'static str> {
 }
 
 fn detail_metadata_len(metadata_headers: &[&str]) -> usize {
-    if metadata_headers.ends_with(&CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE) {
+    if metadata_headers.ends_with(&CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_AND_DOCUMENT_DATES) {
+        CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_AND_DOCUMENT_DATES.len()
+    } else if metadata_headers.ends_with(&CTMOVI40_DETAIL_METADATA_HEADERS_WITH_DOCUMENT_DATES) {
+        CTMOVI40_DETAIL_METADATA_HEADERS_WITH_DOCUMENT_DATES.len()
+    } else if metadata_headers.ends_with(&CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE) {
         CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE.len()
     } else if metadata_headers.ends_with(&CTMOVI40_DETAIL_METADATA_HEADERS) {
         CTMOVI40_DETAIL_METADATA_HEADERS.len()

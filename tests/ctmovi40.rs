@@ -123,7 +123,7 @@ fn run_preview(status: &str, total: &str) -> (PathBuf, Output) {
     (directory, output)
 }
 
-fn run_preview_with_dfeccom2(date: &str) -> (PathBuf, Output) {
+fn run_preview_with_optional_fields(optional_fields: &[(&str, &str)]) -> (PathBuf, Output) {
     let directory = fixture_dir();
     let header_path = directory.join("CC.csv");
     let detail_path = directory.join("CD.csv");
@@ -145,49 +145,29 @@ fn run_preview_with_dfeccom2(date: &str) -> (PathBuf, Output) {
             ],
         )],
     );
-    let detail_fields = DETAIL_FIELDS
-        .into_iter()
-        .chain(["DFECCOM2"])
-        .collect::<Vec<_>>();
+    let mut detail_fields = DETAIL_FIELDS.to_vec();
+    detail_fields.extend(optional_fields.iter().map(|(name, _)| *name));
+    let detail = |sequence, account, side| {
+        let mut values = vec![
+            ("DSUBDIA", "01"),
+            ("DCOMPRO", "010001"),
+            ("DSECUE", sequence),
+            ("DFECCOM", "010116"),
+            ("DCUENTA", account),
+            ("DCODMON", "MN"),
+            ("DDH", side),
+            ("DIMPORT", "100.00"),
+            ("DMNIMPOR", "100.00"),
+            ("DUSIMPOR", "0.00"),
+            ("DFLAG", "N"),
+        ];
+        values.extend(optional_fields.iter().copied());
+        csv_row(&detail_fields, &values)
+    };
     write_csv(
         &detail_path,
         &detail_fields,
-        &[
-            csv_row(
-                &detail_fields,
-                &[
-                    ("DSUBDIA", "01"),
-                    ("DCOMPRO", "010001"),
-                    ("DSECUE", "0001"),
-                    ("DFECCOM", "010116"),
-                    ("DFECCOM2", date),
-                    ("DCUENTA", "101001"),
-                    ("DCODMON", "MN"),
-                    ("DDH", "D"),
-                    ("DIMPORT", "100.00"),
-                    ("DMNIMPOR", "100.00"),
-                    ("DUSIMPOR", "0.00"),
-                    ("DFLAG", "N"),
-                ],
-            ),
-            csv_row(
-                &detail_fields,
-                &[
-                    ("DSUBDIA", "01"),
-                    ("DCOMPRO", "010001"),
-                    ("DSECUE", "0002"),
-                    ("DFECCOM", "010116"),
-                    ("DFECCOM2", date),
-                    ("DCUENTA", "421001"),
-                    ("DCODMON", "MN"),
-                    ("DDH", "H"),
-                    ("DIMPORT", "100.00"),
-                    ("DMNIMPOR", "100.00"),
-                    ("DUSIMPOR", "0.00"),
-                    ("DFLAG", "N"),
-                ],
-            ),
-        ],
+        &[detail("0001", "101001", "D"), detail("0002", "421001", "H")],
     );
     write_csv(
         &year_map_path,
@@ -204,7 +184,7 @@ fn run_preview_with_dfeccom2(date: &str) -> (PathBuf, Output) {
             year_map_path.to_str().unwrap(),
         ])
         .output()
-        .expect("run CTMOVI40 preview with DFECCOM2");
+        .expect("run CTMOVI40 preview with optional SQL detail fields");
     (directory, output)
 }
 
@@ -286,7 +266,7 @@ fn finalized_sql_voucher_total_matches_debit_dimport_and_pending_total_is_not_as
 
 #[test]
 fn normalizes_optional_dfeccom2_into_the_journal_import() {
-    let (directory, output) = run_preview_with_dfeccom2("150216");
+    let (directory, output) = run_preview_with_optional_fields(&[("DFECCOM2", "150216")]);
     assert!(
         output.status.success(),
         "{}",
@@ -302,6 +282,75 @@ fn normalizes_optional_dfeccom2_into_the_journal_import() {
         assert_eq!(row.unwrap().get(dfeccom2), Some("2016-02-15"));
     }
 
+    let (journal_headers, journal_rows) = import_preview(&directory);
+    let journal_dfeccom2 = journal_headers
+        .iter()
+        .position(|header| header == "dfeccom2")
+        .unwrap();
+    for row in journal_rows {
+        assert_eq!(row.get(journal_dfeccom2), Some("2016-02-15"));
+    }
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn preserves_every_optional_sql_detail_field_subset_through_import() {
+    let available = [
+        ("DTEIMPOR", "42.50", "te_amount", "42.50"),
+        ("DFECCOM2", "150216", "dfeccom2", "2016-02-15"),
+        (
+            "DFECDOC2",
+            "2016-01-15 00:00:00.000",
+            "legacy_dfecdoc2",
+            "2016-01-15 00:00:00.000",
+        ),
+        (
+            "DFECVEN2",
+            "2016-02-14 00:00:00.000",
+            "legacy_dfecven2",
+            "2016-02-14 00:00:00.000",
+        ),
+    ];
+
+    for mask in 1..(1 << available.len()) {
+        let mut optional_fields = available
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| mask & (1 << index) != 0)
+            .map(|(_, (source, value, _, _))| (*source, *value))
+            .collect::<Vec<_>>();
+        if mask % 2 == 1 {
+            optional_fields.reverse();
+        }
+        let (directory, output) = run_preview_with_optional_fields(&optional_fields);
+        assert!(
+            output.status.success(),
+            "mask {mask}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+
+        let (journal_headers, journal_rows) = import_preview(&directory);
+        for (source, _, journal_field, expected) in available
+            .iter()
+            .filter(|(source, _, _, _)| optional_fields.iter().any(|(field, _)| field == source))
+        {
+            let column = journal_headers
+                .iter()
+                .position(|header| header == *journal_field)
+                .unwrap_or_else(|| panic!("mask {mask}: missing journal field {journal_field}"));
+            for row in &journal_rows {
+                assert_eq!(
+                    row.get(column),
+                    Some(*expected),
+                    "mask {mask}: {source} was not preserved as {journal_field}"
+                );
+            }
+        }
+        fs::remove_dir_all(directory).unwrap();
+    }
+}
+
+fn import_preview(directory: &Path) -> (csv::StringRecord, Vec<csv::StringRecord>) {
     let periods = directory.join("periods.csv");
     let states = directory.join("states.csv");
     let journal = directory.join("journal.csv");
@@ -356,14 +405,8 @@ fn normalizes_optional_dfeccom2_into_the_journal_import() {
         "{}",
         String::from_utf8_lossy(&imported.stderr)
     );
-    let mut journal_reader = csv::Reader::from_path(journal_output).unwrap();
-    let journal_headers = journal_reader.headers().unwrap().clone();
-    let journal_dfeccom2 = journal_headers
-        .iter()
-        .position(|header| header == "dfeccom2")
-        .unwrap();
-    for row in journal_reader.records() {
-        assert_eq!(row.unwrap().get(journal_dfeccom2), Some("2016-02-15"));
-    }
-    fs::remove_dir_all(directory).unwrap();
+    let mut reader = csv::Reader::from_path(journal_output).unwrap();
+    let headers = reader.headers().unwrap().clone();
+    let rows = reader.records().collect::<Result<Vec<_>, _>>().unwrap();
+    (headers, rows)
 }
