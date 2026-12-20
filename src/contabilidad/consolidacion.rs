@@ -677,6 +677,9 @@ pub(crate) fn escribir_saldos_documento_verificados(
     #[derive(Default)]
     struct DocumentBalance {
         amounts: [i128; 3],
+        prior_amounts: [i128; 3],
+        debit_amounts: [i128; 3],
+        credit_amounts: [i128; 3],
         document_date_raw: String,
         first_commit_date: String,
         last_commit_date: String,
@@ -701,6 +704,7 @@ pub(crate) fn escribir_saldos_documento_verificados(
         .iter()
         .position(|header| header == "legacy_dfecven2");
     let account = column(&headers, "account")?;
+    let subjournal = column(&headers, "subjournal")?;
     let has_te_amount = headers.iter().any(|header| header == "te_amount");
     let mut document_columns = None;
     let mut totals = BTreeMap::<(String, String, String, String), DocumentBalance>::new();
@@ -709,13 +713,15 @@ pub(crate) fn escribir_saldos_documento_verificados(
             column(&headers, "annex")?,
             column(&headers, "document_type")?,
             column(&headers, "document_number")?,
+            subjournal,
             column(&headers, "side")?,
             JournalAmounts::from_headers(&headers)?,
             headers.iter().position(|header| header == "_deleted"),
         ));
     }
 
-    if let Some((annex, document_type, document_number, side, amounts, deleted)) = document_columns
+    if let Some((annex, document_type, document_number, subjournal, side, amounts, deleted)) =
+        document_columns
     {
         for (index, result) in reader.records().enumerate() {
             let row = result?;
@@ -738,7 +744,8 @@ pub(crate) fn escribir_saldos_documento_verificados(
             if !comprobantes::valid_date(balance_date) {
                 return Err(format!("journal row {line}: invalid DFECCOM2 date").into());
             }
-            let outside_month = accounting_month_from_date(balance_date)? > month;
+            let row_month = accounting_month_from_date(balance_date)?;
+            let outside_month = row_month > month;
             let account_code = row.get(account).ok_or("journal account is missing")?;
             let Some(settings) = account_settings.get(account_code) else {
                 if outside_month {
@@ -788,6 +795,10 @@ pub(crate) fn escribir_saldos_documento_verificados(
             let accounting_side = LadoAsiento::from_detail_code(side_code).ok_or_else(|| {
                 format!("journal row {line}: invalid debit/credit side {side_code}")
             })?;
+            let is_opening = row
+                .get(subjournal)
+                .ok_or("journal subjournal is missing")?
+                .starts_with("00");
             let signed = match accounting_side {
                 LadoAsiento::Debe => [mn_amount, us_amount, 0],
                 LadoAsiento::Haber => [
@@ -797,7 +808,8 @@ pub(crate) fn escribir_saldos_documento_verificados(
                 ],
             };
             let mut signed = signed;
-            if let Some(te_amount) = amounts.te_amount_if_present(&row, line)? {
+            let te_amount = amounts.te_amount_if_present(&row, line)?;
+            if let Some(te_amount) = te_amount {
                 signed[2] = match accounting_side {
                     LadoAsiento::Debe => te_amount,
                     LadoAsiento::Haber => {
@@ -809,6 +821,24 @@ pub(crate) fn escribir_saldos_documento_verificados(
                 *total = total
                     .checked_add(amount)
                     .ok_or("document balance overflow")?;
+            }
+            let raw_amounts = [mn_amount, us_amount, te_amount.unwrap_or_default()];
+            if row_month < month || is_opening {
+                for (total, amount) in balance.prior_amounts.iter_mut().zip(signed) {
+                    *total = total
+                        .checked_add(amount)
+                        .ok_or("document balance overflow")?;
+                }
+            } else {
+                let movement = match accounting_side {
+                    LadoAsiento::Debe => &mut balance.debit_amounts,
+                    LadoAsiento::Haber => &mut balance.credit_amounts,
+                };
+                for (total, amount) in movement.iter_mut().zip(raw_amounts) {
+                    *total = total
+                        .checked_add(amount)
+                        .ok_or("document balance overflow")?;
+                }
             }
         }
     }
@@ -825,11 +855,17 @@ pub(crate) fn escribir_saldos_documento_verificados(
         "first_commit_date",
         "last_commit_date",
         "due_date",
+        "mn_prior_balance",
+        "mn_debit",
+        "mn_credit",
         "mn_balance",
+        "us_prior_balance",
+        "us_debit",
+        "us_credit",
         "us_balance",
     ];
     if has_te_amount {
-        output_headers.push("te_balance");
+        output_headers.extend(["te_prior_balance", "te_debit", "te_credit", "te_balance"]);
     }
     output_headers.push("parity_status");
     writer.write_record(output_headers)?;
@@ -859,11 +895,22 @@ pub(crate) fn escribir_saldos_documento_verificados(
             balance.first_commit_date,
             balance.last_commit_date,
             normalized_due_date,
+            money(balance.prior_amounts[0]),
+            money(balance.debit_amounts[0]),
+            money(balance.credit_amounts[0]),
             money(balance.amounts[0]),
+            money(balance.prior_amounts[1]),
+            money(balance.debit_amounts[1]),
+            money(balance.credit_amounts[1]),
             money(balance.amounts[1]),
         ];
         if has_te_amount {
-            output.push(money(balance.amounts[2]));
+            output.extend([
+                money(balance.prior_amounts[2]),
+                money(balance.debit_amounts[2]),
+                money(balance.credit_amounts[2]),
+                money(balance.amounts[2]),
+            ]);
         }
         output.push("partial".to_owned());
         writer.write_record(output)?;
