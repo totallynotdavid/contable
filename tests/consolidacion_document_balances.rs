@@ -116,8 +116,26 @@ impl Fixture {
     }
 
     fn rebuild_document_balances(&self) -> String {
+        self.rebuild_snapshots().1
+    }
+
+    fn rebuild_snapshots(&self) -> (String, String) {
+        let output = self.run_rebuild_snapshots();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         let output_directory = self.directory.join("rebuild");
-        let output = Command::new(env!("CARGO_BIN_EXE_contable"))
+        (
+            fs::read_to_string(output_directory.join("balances.csv")).unwrap(),
+            fs::read_to_string(output_directory.join("document-balances.csv")).unwrap(),
+        )
+    }
+
+    fn run_rebuild_snapshots(&self) -> std::process::Output {
+        let output_directory = self.directory.join("rebuild");
+        Command::new(env!("CARGO_BIN_EXE_contable"))
             .args(["ctmovi25", "reconstruir-saldos"])
             .arg(&self.periods)
             .arg(&self.states)
@@ -130,13 +148,7 @@ impl Fixture {
             .arg(&self.annexes)
             .arg(&self.document_types)
             .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        fs::read_to_string(output_directory.join("document-balances.csv")).unwrap()
+            .unwrap()
     }
 
     fn finalize(&self, subjournal: &str, voucher: &str) {
@@ -326,4 +338,109 @@ fn document_balances_separate_prior_and_monthly_debit_credit_by_currency() {
     assert_eq!(row.get(field("te_credit")), Some("0.05"));
     assert_eq!(row.get(field("te_balance")), Some("1.05"));
     assert_eq!(row.get(field("legacy_te_initial_amount")), Some("0.00"));
+    assert_eq!(row.get(field("te_currency")), Some(""));
+}
+
+#[test]
+fn account_and_document_snapshots_preserve_terminal_currency_identity() {
+    let fixture = Fixture::with_journal(concat!(
+        "date,subjournal,voucher,mn_amount,us_amount,te_amount,te_currency,account,side,annex,document_type,document_number,document_date,_deleted\n",
+        "2024-01-31,00,000001,100.00,10.00,1.00,UZ,101,D,,FA,INV-1,2024-01-31,false\n",
+        "2024-01-31,00,000001,100.00,10.00,1.00,UZ,201,H,,,,,false\n",
+        "2024-01-31,00,000001,20.00,2.00,0.20,,101,D,,FA,REMOVED,2024-01-31,true\n",
+        "2024-01-31,00,000002,50.00,5.00,0.50,UZ,101,D,,FA,INV-2,2024-01-31,false\n",
+        "2024-01-31,00,000002,50.00,5.00,0.50,UZ,201,H,,,,,false\n",
+    )
+    .to_owned());
+    let (account_balances, document_balances) = fixture.rebuild_snapshots();
+
+    for balances in [account_balances, document_balances] {
+        let mut reader = csv::Reader::from_reader(balances.as_bytes());
+        let headers = reader.headers().unwrap().clone();
+        let currency = headers
+            .iter()
+            .position(|header| header == "te_currency")
+            .unwrap();
+        assert!(
+            reader
+                .records()
+                .map(Result::unwrap)
+                .any(|row| row.get(currency) == Some("UZ"))
+        );
+    }
+}
+
+#[test]
+fn terminal_amount_requires_a_currency_when_nonzero() {
+    let fixture = Fixture::with_journal(concat!(
+        "date,subjournal,voucher,mn_amount,us_amount,te_amount,te_currency,account,side,annex,document_type,document_number,document_date\n",
+        "2024-01-31,00,000001,100.00,10.00,1.00,,101,D,,FA,INV-1,2024-01-31\n",
+        "2024-01-31,00,000001,100.00,10.00,1.00,,201,H,,,,\n",
+        "2024-01-31,00,000002,50.00,5.00,0.50,,101,D,,FA,INV-2,2024-01-31\n",
+        "2024-01-31,00,000002,50.00,5.00,0.50,,201,H,,,,\n",
+    )
+    .to_owned());
+    let output = fixture.run_rebuild_snapshots();
+    let output_directory = fixture.directory.join("rebuild");
+
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("te_currency is required when te_amount is nonzero")
+    );
+    assert!(!output_directory.exists());
+}
+
+#[test]
+fn terminal_currency_requires_a_terminal_amount_column() {
+    let fixture = Fixture::with_journal(concat!(
+        "date,subjournal,voucher,mn_amount,us_amount,te_currency,account,side,annex,document_type,document_number,document_date\n",
+        "2024-01-31,00,000001,100.00,10.00,UZ,101,D,,FA,INV-1,2024-01-31\n",
+        "2024-01-31,00,000001,100.00,10.00,UZ,201,H,,,,\n",
+        "2024-01-31,00,000002,50.00,5.00,UZ,101,D,,FA,INV-2,2024-01-31\n",
+        "2024-01-31,00,000002,50.00,5.00,UZ,201,H,,,,\n",
+    )
+    .to_owned());
+    let output = fixture.run_rebuild_snapshots();
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("journal te_currency requires a te_amount column")
+    );
+    assert!(!fixture.directory.join("rebuild").exists());
+}
+
+#[test]
+fn terminal_amount_rejects_conflicting_currency_codes() {
+    let fixture = Fixture::with_journal(concat!(
+        "date,subjournal,voucher,mn_amount,us_amount,te_amount,te_currency,account,side,annex,document_type,document_number,document_date\n",
+        "2024-01-31,00,000001,100.00,10.00,1.00,UZ,101,D,,FA,INV-1,2024-01-31\n",
+        "2024-01-31,00,000001,100.00,10.00,1.00,EUR,201,H,,,,\n",
+        "2024-01-31,00,000002,50.00,5.00,0.50,UZ,101,D,,FA,INV-2,2024-01-31\n",
+        "2024-01-31,00,000002,50.00,5.00,0.50,UZ,201,H,,,,\n",
+    )
+    .to_owned());
+    let output = fixture.run_rebuild_snapshots();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("te_currency EUR conflicts with UZ"));
+    assert!(!fixture.directory.join("rebuild").exists());
+}
+
+#[test]
+fn terminal_amount_rejects_mn_and_us_as_terminal_currency() {
+    let fixture = Fixture::with_journal(concat!(
+        "date,subjournal,voucher,mn_amount,us_amount,te_amount,te_currency,account,side,annex,document_type,document_number,document_date\n",
+        "2024-01-31,00,000001,100.00,10.00,1.00,MN,101,D,,FA,INV-1,2024-01-31\n",
+        "2024-01-31,00,000001,100.00,10.00,1.00,MN,201,H,,,,\n",
+        "2024-01-31,00,000002,50.00,5.00,0.50,MN,101,D,,FA,INV-2,2024-01-31\n",
+        "2024-01-31,00,000002,50.00,5.00,0.50,MN,201,H,,,,\n",
+    )
+    .to_owned());
+    let output = fixture.run_rebuild_snapshots();
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("te_currency must be distinct from MN and US")
+    );
+    assert!(!fixture.directory.join("rebuild").exists());
 }
