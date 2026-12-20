@@ -23,6 +23,65 @@ fn accounting_month_from_date(date: &str) -> Result<MesContable, Box<dyn Error>>
     MesContable::parse(month)
 }
 
+fn terminal_currency(
+    journal: &Path,
+    headers: &csv::StringRecord,
+) -> Result<Option<String>, Box<dyn Error>> {
+    let Some(currency_column) = headers.iter().position(|header| header == "te_currency") else {
+        return Ok(None);
+    };
+    let amounts = JournalAmounts::from_headers(headers)?;
+    if !amounts.has_te_amount() {
+        return Err("journal te_currency requires a te_amount column".into());
+    }
+
+    let mut currency = None::<String>;
+    let deleted_column = headers.iter().position(|header| header == "_deleted");
+    let mut reader = csv::Reader::from_path(journal)?;
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        let line = index + 2;
+        if row.len() != headers.len() {
+            return Err(format!("journal row {line} has the wrong number of columns").into());
+        }
+        if vouchers::journal_row_is_deleted(&row, deleted_column, line)? {
+            continue;
+        }
+        let amount = amounts
+            .te_amount_if_present(&row, line)?
+            .ok_or("journal te_currency requires a te_amount column")?;
+        let candidate = row
+            .get(currency_column)
+            .ok_or_else(|| format!("journal row {line}: te_currency is missing"))?
+            .trim();
+        if candidate.is_empty() {
+            if amount != 0 {
+                return Err(format!(
+                    "journal row {line}: te_currency is required when te_amount is nonzero"
+                )
+                .into());
+            }
+            continue;
+        }
+        if candidate.eq_ignore_ascii_case("MN") || candidate.eq_ignore_ascii_case("US") {
+            return Err(
+                format!("journal row {line}: te_currency must be distinct from MN and US").into(),
+            );
+        }
+        if let Some(existing) = &currency {
+            if existing != candidate {
+                return Err(format!(
+                    "journal row {line}: te_currency {candidate} conflicts with {existing}"
+                )
+                .into());
+            }
+        } else {
+            currency = Some(candidate.to_owned());
+        }
+    }
+    Ok(currency)
+}
+
 pub(crate) fn fecha_contable_de_asiento<'a>(
     row: &'a csv::StringRecord,
     date_column: usize,
@@ -751,6 +810,7 @@ pub(crate) fn escribir_saldos_documento_verificados(
     let glosa = headers.iter().position(|header| header == "memo");
     let area = headers.iter().position(|header| header == "area");
     let has_te_amount = headers.iter().any(|header| header == "te_amount");
+    let terminal_currency = terminal_currency(journal, &headers)?;
     let mut document_columns = None::<DocumentColumns>;
     let mut totals = BTreeMap::<(String, String, String, String), DocumentBalance>::new();
     if has_document_accounts {
@@ -939,8 +999,14 @@ pub(crate) fn escribir_saldos_documento_verificados(
     ];
     if has_te_amount {
         // CreaCTDOCUTE omits A1TEIMPO1, so the temporary table's default is zero.
-        output_headers.push("legacy_te_initial_amount");
-        output_headers.extend(["te_prior_balance", "te_debit", "te_credit", "te_balance"]);
+        output_headers.extend([
+            "te_currency",
+            "legacy_te_initial_amount",
+            "te_prior_balance",
+            "te_debit",
+            "te_credit",
+            "te_balance",
+        ]);
     }
     output_headers.push("parity_status");
     writer.write_record(output_headers)?;
@@ -989,6 +1055,7 @@ pub(crate) fn escribir_saldos_documento_verificados(
         ];
         if has_te_amount {
             output.extend([
+                terminal_currency.clone().unwrap_or_default(),
                 money(0),
                 money(balance.prior_amounts[2]),
                 money(balance.debit_amounts[2]),
@@ -1078,6 +1145,7 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
     let side = column(&headers, "side")?;
     let amounts = JournalAmounts::from_headers(&headers)?;
     let has_te_amount = amounts.has_te_amount();
+    let terminal_currency = terminal_currency(journal, &headers)?;
     let annex = headers.iter().position(|header| header == "annex");
     let deleted = headers.iter().position(|header| header == "_deleted");
     let mut totals = BTreeMap::<(String, String, String), Balances>::new();
@@ -1204,7 +1272,12 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
         "us_balance",
     ];
     if has_te_amount {
-        output_headers.extend(["te_opening_balance", "te_prior_balance", "te_balance"]);
+        output_headers.extend([
+            "te_currency",
+            "te_opening_balance",
+            "te_prior_balance",
+            "te_balance",
+        ]);
     }
     output_headers.push("parity_status");
     writer.write_record(output_headers)?;
@@ -1229,6 +1302,7 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
         ];
         if has_te_amount {
             output.extend([
+                terminal_currency.clone().unwrap_or_default(),
                 money(balance.te_opening),
                 money(balance.te_prior),
                 money(balance.te_current),
