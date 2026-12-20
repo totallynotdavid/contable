@@ -7833,11 +7833,13 @@ requires the listed columns and accepts any subset of the four optional fields.
 CD files therefore contain 41 through 45 columns. `DTEIMPOR` carries into
 journal `te_amount`, and `DFECCOM2` is normalized into journal `dfeccom2` for
 document-balance cutoff selection. `DFECDOC2` and `DFECVEN2` are preserved as
-raw `legacy_dfecdoc2` and `legacy_dfecven2` journal metadata. Their mapping to
-CTANAC's `A1FECDOC` and `A1FECVEN` fields remains unverified. The importer joins
-the voucher key, sorts `DSECUE`, requires contiguous detail sequences, and checks
-that detail dates and
-conversion flags agree with the header. SQL character dates use `DDMMYY`;
+raw `legacy_dfecdoc2` and `legacy_dfecven2` journal metadata. Recovered
+`RSLIB07.CreaCTDOCU` maps them to CTANAC `A1FECDOC` and `A1FECVEN`, using
+`DFECDOC2` when `DFECVEN2` is blank. CTMOVI40 does not yet apply that CTANAC
+mapping; SQL date serialization and populated-result parity remain open. The
+importer joins the voucher key, sorts `DSECUE`, requires contiguous detail
+sequences, and checks that detail dates and conversion flags agree with the
+header. SQL character dates use `DDMMYY`;
 `year-map.csv` must have `year_suffix,year` rows so a century is never guessed.
 For example, suffix `16` maps to `2016`. The selected exercise must match every
 header voucher date. Use `--subjournal CODE` to select one exact `CSUBDIA`

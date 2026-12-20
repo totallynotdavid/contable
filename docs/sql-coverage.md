@@ -210,7 +210,10 @@ optional `DTEIMPOR`, `DFECCOM2`, `DFECDOC2`, and `DFECVEN2` columns. The importe
 accepts any subset of those fields in the 41- through 45-column layouts. It
 carries `DTEIMPOR` into journal `te_amount`, normalizes `DFECCOM2` into
 `dfeccom2`, and preserves `DFECDOC2` and `DFECVEN2` as raw legacy metadata.
-Their mapping to CTANAC's `A1FECDOC` and `A1FECVEN` fields remains unverified.
+Recovered `RSLIB07.CreaCTDOCU` maps them to CTANAC `A1FECDOC` and `A1FECVEN`,
+and falls back from blank `DFECVEN2` to `DFECDOC2`. CTMOVI40 does not yet apply
+that CTANAC mapping; SQL date serialization and populated-result parity remain
+open.
 `previsualizar` emits the normalized batch as CSV before catalog validation or
 dataset writes. `reports/ctmovi40.typ` formats that projection as a landscape
 voucher report with a visible partial-parity notice. The optional `--subjournal`

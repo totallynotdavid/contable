@@ -1325,10 +1325,13 @@ conversion fields plus per-line `DCODMON`, and passes each voucher through the
 shared registrar. When the CD input contains `DTEIMPOR`, the adapter preserves
 it as journal `te_amount`; `DFECCOM2` becomes journal `dfeccom2` for recovered
 CTANAC cutoff selection. It retains `DFECDOC2` and `DFECVEN2` as raw
-`legacy_dfecdoc2` and `legacy_dfecven2` metadata because their mapping to CTANAC
-fields is not established. The importer accepts any subset of those four
-optional columns in the 41- through 45-column CD layout. `--subjournal` limits
-the batch to one exact subjournal and
+`legacy_dfecdoc2` and `legacy_dfecven2` metadata. Recovered
+`RSLIB07.CreaCTDOCU` maps these fields to CTANAC `A1FECDOC` and `A1FECVEN`, and
+falls back from blank `DFECVEN2` to `DFECDOC2`. This importer does not yet
+apply that CTANAC mapping; SQL date serialization and populated-result parity
+remain open. The importer accepts any subset of those four optional columns in
+the 41- through 45-column CD layout. `--subjournal` limits the batch to one
+exact subjournal and
 its detail rows. `previsualizar` emits the same normalized batch as CSV before
 catalog validation or writes. [ctmovi40.typ](../reports/ctmovi40.typ) formats
 that preview as a Typst voucher report with a visible partial-parity notice. Its
