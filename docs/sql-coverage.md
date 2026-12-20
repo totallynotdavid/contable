@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 122 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 102 are indexed and 300 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 124 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 104 are indexed and 298 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -99,6 +99,12 @@ recovered period, status, subjournal, document-type, and document-number
 filters to CSV exports of CTCOMC, CTTABL, CPCARX, and UTFREC, then emits rows
 for the existing attachment exporter. SQL Server collation, populated-result
 comparison, and exact output parity remain open.
+
+The SQL menu maps CTMOVI05 to voucher deletion. The `ctmovi05` route delegates
+to the native voucher-delete command, which checks the open period and voucher
+state, verifies finalized hashes and currency balances, and writes new journal
+and state CSVs without changing its inputs. SQL persistence, legacy screen and
+confirmation behavior, and populated-result parity remain unverified.
 
 The SQL menu maps CTMOVI14 to missing-voucher reporting. `ctmovi14` exposes the
 manual's inclusive voucher range and all/missing selection over CSV status
