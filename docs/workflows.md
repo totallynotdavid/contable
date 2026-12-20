@@ -8081,16 +8081,31 @@ contable ctmovi61 preparar compras.csv general-tables.csv accounts.csv \
   > asientos-compras.csv
 ```
 
-The sheet has 35 columns and accepts up to 20,000 purchase rows per block.
+The recovered sheet has 36 columns and accepts up to 20,000 purchase rows per
+block. The template includes the inaffected account, inaffected cost center,
+and “Sin Derecho a Crédito Fiscal” fields. The reader also accepts the prior
+35-column Contable template so existing CSV files remain usable.
 `validar` checks the header, duplicate voucher keys, month-prefixed voucher
 numbers, dates, identity types, currencies, nonnegative amounts, purchase
-totals, detracción fields, conversion settings, and IGV rate. It writes one row
-per source row with `source_row`, `subjournal`, `voucher`, `status`, and
-`errors`. `preparar` also checks Table 53, Table 59, Tables 02, 03, 05, 06, and
-28 against the chart and general-table catalog. It expands each purchase into
-payable, tax, detracción, cost, and expense lines in the shared voucher-import
-format. A blank due or payment date defaults to the voucher date. It preserves
-fixed-width Table 53 descriptions when reading account and flag positions.
+totals, detracción fields, conversion settings, IGV rate, and the no-credit
+flag. It writes one row per source row with `source_row`, `subjournal`,
+`voucher`, `status`, and `errors`. `preparar` also checks Table 53, Table 59,
+Tables 02, 03, 05, 06, and 28 against the chart and general-table catalog. It
+expands each purchase into payable, tax, detracción, cost, and expense lines in
+the shared voucher-import format. A blank due or payment date defaults to the
+voucher date. It preserves fixed-width Table 53 descriptions when reading
+account and flag positions.
+
+For the recovered 36-column input, a nonzero inaffected purchase requires the
+row's inaffected account. The optional inaffected cost center is checked
+against Table 05 and is used when that account requires a center. “Sin Derecho
+a Crédito Fiscal” accepts blank or `S`; `S` is valid only when character 60 of
+the matching Table 53 `SUB` description is `4`. That case adds IGV to the cost
+or expense amount and does not emit a separate IGV detail. The recovered
+handler validates this flag and follows the same posting branch
+(`frmCTMOVI61.cs:2013–2017, 2734, 3559, 5552–5572, 5640–5656`). Exact
+calculation, field ordering across product versions, and populated legacy
+output parity remain unverified.
 
 Register and finalize the batch into new journal and state files:
 
