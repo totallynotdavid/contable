@@ -30,6 +30,10 @@ CTMOVI37 transfer menu name. It routes CSV export to the shared voucher
 transfer workflow and provides a one-command path to validate selected source
 vouchers against a destination dataset and write new destination journal/state
 CSV snapshots.
+[ctmovi33.rs](../src/contabilidad/ctmovi33.rs) exposes the legacy CTMOVI33
+transfer command and routes its month or subjournal selection through the same
+CSV transfer workflow. It uses the shared implementation without writing DBF
+files.
 
 The [ctmovi_postings.rs](../src/cli/ctmovi_postings.rs) adapter parses the
 legacy-named purchase and sales voucher generators for CTMOVI07, CTMOVI09,

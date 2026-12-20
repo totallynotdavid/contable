@@ -6033,6 +6033,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     contabilidad::ctmovi35::route(&mut args);
     contabilidad::ctmovc81::route(&mut args);
     contabilidad::ctmovi41::route(&mut args);
+    contabilidad::ctmovi33::route(&mut args);
     contabilidad::ctmovi37::route(&mut args);
     contabilidad::ctmovi49::route(&mut args);
     contabilidad::ctmovi47::route(&mut args);
@@ -10049,6 +10050,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTMOVI54_USAGE}");
         eprintln!("       {CTMOVC81_USAGE}");
         eprintln!("       {COMPROBANTES_TRANSFERIR_CSV_USAGE}");
+        eprintln!("       {}", contabilidad::ctmovi33::USAGE);
         eprintln!("       {}", contabilidad::ctmovi37::USAGE);
         eprintln!("       {}", contabilidad::ctmant02::USAGE);
         eprintln!("       {COMPROBANTES_CARGAR_TRANSFERENCIA_USAGE}");
