@@ -204,7 +204,9 @@ status codes and validates finalized hashes against journal rows. Rows marked
 `_deleted=true` are omitted from balance validation and journal aggregation.
 Its `balances.csv` snapshot includes journal rows whose subjournal starts with
 `00` in the balance entering the selected month, even in January. This matches
-the recovered SQL accumulator's prior-balance treatment.
+the recovered SQL accumulator's prior-balance treatment. The snapshot also
+records the net amounts from those rows in `mn_opening_balance` and
+`us_opening_balance`, corresponding to `AAMNSALI` and `AAUSSALI`.
 Finalized-voucher balance checks use the shared journal amount reader to total
 each currency from either `currency,amount` or `mn_amount,us_amount` columns.
 The same rule applies to period discovery, opening and closing balances,
