@@ -123,7 +123,10 @@ fn run_preview(status: &str, total: &str) -> (PathBuf, Output) {
     (directory, output)
 }
 
-fn run_preview_with_optional_fields(optional_fields: &[(&str, &str)]) -> (PathBuf, Output) {
+fn run_preview_with_optional_fields(
+    optional_fields: &[(&str, &str)],
+    cli_options: &[&str],
+) -> (PathBuf, Output) {
     let directory = fixture_dir();
     let header_path = directory.join("CC.csv");
     let detail_path = directory.join("CD.csv");
@@ -174,15 +177,17 @@ fn run_preview_with_optional_fields(optional_fields: &[(&str, &str)]) -> (PathBu
         &["year_suffix", "year"],
         &[vec!["16".to_owned(), "2016".to_owned()]],
     );
+    let mut args = vec![
+        "ctmovi40",
+        "previsualizar",
+        "2016",
+        header_path.to_str().unwrap(),
+        detail_path.to_str().unwrap(),
+        year_map_path.to_str().unwrap(),
+    ];
+    args.extend_from_slice(cli_options);
     let output = Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args([
-            "ctmovi40",
-            "previsualizar",
-            "2016",
-            header_path.to_str().unwrap(),
-            detail_path.to_str().unwrap(),
-            year_map_path.to_str().unwrap(),
-        ])
+        .args(args)
         .output()
         .expect("run CTMOVI40 preview with optional SQL detail fields");
     (directory, output)
@@ -266,7 +271,7 @@ fn finalized_sql_voucher_total_matches_debit_dimport_and_pending_total_is_not_as
 
 #[test]
 fn normalizes_optional_dfeccom2_into_the_journal_import() {
-    let (directory, output) = run_preview_with_optional_fields(&[("DFECCOM2", "150216")]);
+    let (directory, output) = run_preview_with_optional_fields(&[("DFECCOM2", "150216")], &[]);
     assert!(
         output.status.success(),
         "{}",
@@ -322,7 +327,7 @@ fn preserves_every_optional_sql_detail_field_subset_through_import() {
         if mask % 2 == 1 {
             optional_fields.reverse();
         }
-        let (directory, output) = run_preview_with_optional_fields(&optional_fields);
+        let (directory, output) = run_preview_with_optional_fields(&optional_fields, &[]);
         assert!(
             output.status.success(),
             "mask {mask}: {}",
@@ -350,7 +355,101 @@ fn preserves_every_optional_sql_detail_field_subset_through_import() {
     }
 }
 
+#[test]
+fn configured_te_currency_flows_through_preview_and_import_and_uses_table_03() {
+    let (directory, preview) = run_preview_with_optional_fields(
+        &[
+            ("DTEIMPOR", "42.50"),
+            ("DFECCOM2", "150216"),
+            ("DFECDOC2", "2016-01-15 00:00:00.000"),
+        ],
+        &["--te-currency", "EUR"],
+    );
+    assert!(
+        preview.status.success(),
+        "{}",
+        String::from_utf8_lossy(&preview.stderr)
+    );
+    let mut preview_reader = csv::Reader::from_reader(preview.stdout.as_slice());
+    let preview_headers = preview_reader.headers().unwrap().clone();
+    let preview_te_currency = preview_headers
+        .iter()
+        .position(|header| header == "te_currency")
+        .expect("preview includes configured terminal currency");
+    for row in preview_reader.records() {
+        assert_eq!(row.unwrap().get(preview_te_currency), Some("EUR"));
+    }
+
+    let imported = run_import_preview(
+        &directory,
+        &["--te-currency", "EUR"],
+        "table,code,name\n03,MN,Sol\n03,US,Dollar\n03,EUR,Euro\n",
+        true,
+    );
+    assert!(
+        imported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&imported.stderr)
+    );
+    let mut journal = csv::Reader::from_path(directory.join("journal-new.csv")).unwrap();
+    let headers = journal.headers().unwrap().clone();
+    let te_currency = headers
+        .iter()
+        .position(|header| header == "te_currency")
+        .expect("journal includes configured terminal currency");
+    for row in journal.records() {
+        assert_eq!(row.unwrap().get(te_currency), Some("EUR"));
+    }
+
+    let unknown = run_import_preview(
+        &directory,
+        &["--te-currency", "EUR"],
+        "table,code,name\n03,MN,Sol\n03,US,Dollar\n",
+        false,
+    );
+    assert!(!unknown.status.success());
+    assert!(String::from_utf8_lossy(&unknown.stderr).contains("unknown Table 03 te_currency EUR"));
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn te_currency_requires_dteimpor_and_rejects_mn_or_us() {
+    let (directory, missing_te) = run_preview_with_optional_fields(&[], &["--te-currency", "EUR"]);
+    assert!(!missing_te.status.success());
+    assert!(String::from_utf8_lossy(&missing_te.stderr).contains("requires the optional DTEIMPOR"));
+
+    let (base_currency_dir, base_currency) =
+        run_preview_with_optional_fields(&[("DTEIMPOR", "42.50")], &["--te-currency", "MN"]);
+    assert!(!base_currency.status.success());
+    assert!(String::from_utf8_lossy(&base_currency.stderr).contains("third currency"));
+    fs::remove_dir_all(directory).unwrap();
+    fs::remove_dir_all(base_currency_dir).unwrap();
+}
+
 fn import_preview(directory: &Path) -> (csv::StringRecord, Vec<csv::StringRecord>) {
+    let imported = run_import_preview(
+        directory,
+        &[],
+        "table,code,name\n03,MN,Sol\n03,US,Dollar\n03,EUR,Euro\n",
+        false,
+    );
+    assert!(
+        imported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&imported.stderr)
+    );
+    let mut reader = csv::Reader::from_path(directory.join("journal-new.csv")).unwrap();
+    let headers = reader.headers().unwrap().clone();
+    let rows = reader.records().collect::<Result<Vec<_>, _>>().unwrap();
+    (headers, rows)
+}
+
+fn run_import_preview(
+    directory: &Path,
+    options: &[&str],
+    general_table_data: &str,
+    journal_has_te_currency: bool,
+) -> Output {
     let periods = directory.join("periods.csv");
     let states = directory.join("states.csv");
     let journal = directory.join("journal.csv");
@@ -359,54 +458,47 @@ fn import_preview(directory: &Path) -> (csv::StringRecord, Vec<csv::StringRecord
     let general_tables = directory.join("general-tables.csv");
     let journal_output = directory.join("journal-new.csv");
     let states_output = directory.join("states-new.csv");
+    let header_input = directory.join("CC.csv");
+    let detail_input = directory.join("CD.csv");
+    let year_map = directory.join("year-map.csv");
     fs::write(&periods, "month,status\n").unwrap();
     fs::write(&states, "date,subjournal,voucher,status,finalized_hash\n").unwrap();
-    fs::write(
-        &journal,
-        "date,subjournal,voucher,currency,account,side,amount\n",
-    )
-    .unwrap();
+    let journal_header = if journal_has_te_currency {
+        "date,subjournal,voucher,currency,account,side,amount,te_currency\n"
+    } else {
+        "date,subjournal,voucher,currency,account,side,amount\n"
+    };
+    fs::write(&journal, journal_header).unwrap();
     fs::write(
         &accounts,
         "code,name,type\n101001,Cash,A\n421001,Payable,P\n",
     )
     .unwrap();
     fs::write(&subjournals, "code,name\n01,General\n").unwrap();
-    fs::write(
-        &general_tables,
-        "table,code,name\n03,MN,Sol\n03,US,Dollar\n",
-    )
-    .unwrap();
-    let imported = Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args([
-            "ctmovi40",
-            "importar",
-            "2016",
-            directory.join("CC.csv").to_str().unwrap(),
-            directory.join("CD.csv").to_str().unwrap(),
-            directory.join("year-map.csv").to_str().unwrap(),
-            periods.to_str().unwrap(),
-            states.to_str().unwrap(),
-            journal.to_str().unwrap(),
-            accounts.to_str().unwrap(),
-            subjournals.to_str().unwrap(),
-            journal_output.to_str().unwrap(),
-            states_output.to_str().unwrap(),
-            "-",
-            "-",
-            "-",
-            "-",
-            general_tables.to_str().unwrap(),
-        ])
+    fs::write(&general_tables, general_table_data).unwrap();
+    let mut args = vec![
+        "ctmovi40",
+        "importar",
+        "2016",
+        header_input.to_str().unwrap(),
+        detail_input.to_str().unwrap(),
+        year_map.to_str().unwrap(),
+        periods.to_str().unwrap(),
+        states.to_str().unwrap(),
+        journal.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        subjournals.to_str().unwrap(),
+        journal_output.to_str().unwrap(),
+        states_output.to_str().unwrap(),
+        "-",
+        "-",
+        "-",
+        "-",
+        general_tables.to_str().unwrap(),
+    ];
+    args.extend_from_slice(options);
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(args)
         .output()
-        .expect("import CTMOVI40 voucher containing DFECCOM2");
-    assert!(
-        imported.status.success(),
-        "{}",
-        String::from_utf8_lossy(&imported.stderr)
-    );
-    let mut reader = csv::Reader::from_path(journal_output).unwrap();
-    let headers = reader.headers().unwrap().clone();
-    let rows = reader.records().collect::<Result<Vec<_>, _>>().unwrap();
-    (headers, rows)
+        .expect("run CTMOVI40 import")
 }
