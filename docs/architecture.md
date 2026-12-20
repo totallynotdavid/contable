@@ -221,7 +221,14 @@ values to ISO dates and falls back from a blank due date to the document date.
 The first commitment date comes from the first journal row for the document;
 the last comes from the final included journal row. The recovered SQL reader's
 row order and populated legacy comparison remain unverified. The snapshot
-also emits prior balances and current-month MN/US debit and credit totals.
+also emits `first_glosa`, `first_detail_currency`, `first_area`,
+`account_annex_type`, `first_subjournal`, `first_voucher`, `first_us_amount`,
+and `first_mn_amount`. These carry the first journal row's `DXGLOSA`,
+`DCODMON`, `DAREA`, `DSUBDIA`, `DCOMPRO`, `DUSIMPOR`, and `DMNIMPOR` values;
+the annex type comes from chart `PVANEXO`. They map to CTANAC `A1GLOSA`,
+`A1CODMON`, `A1AREA`, `A1VANEXO`, `A1SUBDIA`, `A1COMPRO`, `A1USIMPO1`, and
+`A1MNIMPO1`. The snapshot also emits prior balances and current-month MN/US
+debit and credit totals.
 Prior balances include `00`-prefixed opening subjournals; current-month debit
 and credit totals exclude them. Those totals correspond to CTANAC
 `A1MNDEBE`/`A1MNHABER` and `A1USDEBE`/`A1USHABER`; the prior balances are a

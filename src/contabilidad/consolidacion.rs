@@ -684,9 +684,31 @@ pub(crate) fn escribir_saldos_documento_verificados(
         first_commit_date: String,
         last_commit_date: String,
         due_date_raw: String,
+        first_glosa: String,
+        first_detail_currency: String,
+        first_area: String,
+        first_subjournal: String,
+        first_voucher: String,
+        first_us_amount: i128,
+        first_mn_amount: i128,
+        account_annex_type: String,
         first_row: usize,
         metadata_set: bool,
         included: bool,
+    }
+
+    struct DocumentColumns {
+        annex: usize,
+        document_type: usize,
+        document_number: usize,
+        subjournal: usize,
+        voucher: usize,
+        side: usize,
+        amounts: JournalAmounts,
+        deleted: Option<usize>,
+        detail_currency: Option<usize>,
+        glosa: Option<usize>,
+        area: Option<usize>,
     }
 
     let account_settings = plan_de_cuentas::load_account_settings(&fs::read(accounts)?)?;
@@ -704,32 +726,36 @@ pub(crate) fn escribir_saldos_documento_verificados(
         .iter()
         .position(|header| header == "legacy_dfecven2");
     let account = column(&headers, "account")?;
-    let subjournal = column(&headers, "subjournal")?;
+    let detail_currency = headers.iter().position(|header| header == "legacy_dcodmon");
+    let glosa = headers.iter().position(|header| header == "memo");
+    let area = headers.iter().position(|header| header == "area");
     let has_te_amount = headers.iter().any(|header| header == "te_amount");
-    let mut document_columns = None;
+    let mut document_columns = None::<DocumentColumns>;
     let mut totals = BTreeMap::<(String, String, String, String), DocumentBalance>::new();
     if has_document_accounts {
-        document_columns = Some((
-            column(&headers, "annex")?,
-            column(&headers, "document_type")?,
-            column(&headers, "document_number")?,
-            subjournal,
-            column(&headers, "side")?,
-            JournalAmounts::from_headers(&headers)?,
-            headers.iter().position(|header| header == "_deleted"),
-        ));
+        document_columns = Some(DocumentColumns {
+            annex: column(&headers, "annex")?,
+            document_type: column(&headers, "document_type")?,
+            document_number: column(&headers, "document_number")?,
+            subjournal: column(&headers, "subjournal")?,
+            voucher: column(&headers, "voucher")?,
+            side: column(&headers, "side")?,
+            amounts: JournalAmounts::from_headers(&headers)?,
+            deleted: headers.iter().position(|header| header == "_deleted"),
+            detail_currency,
+            glosa,
+            area,
+        });
     }
 
-    if let Some((annex, document_type, document_number, subjournal, side, amounts, deleted)) =
-        document_columns
-    {
+    if let Some(columns) = document_columns {
         for (index, result) in reader.records().enumerate() {
             let row = result?;
             let line = index + 2;
             if row.len() != headers.len() {
                 return Err(format!("journal row {line} has the wrong number of columns").into());
             }
-            if vouchers::journal_row_is_deleted(&row, deleted, line)? {
+            if vouchers::journal_row_is_deleted(&row, columns.deleted, line)? {
                 continue;
             }
             let journal_date = row.get(date).ok_or("journal date is missing")?;
@@ -758,15 +784,22 @@ pub(crate) fn escribir_saldos_documento_verificados(
             }
             let key = (
                 account_code.to_owned(),
-                row.get(annex).unwrap_or_default().trim().to_owned(),
-                row.get(document_type).unwrap_or_default().trim().to_owned(),
-                row.get(document_number)
+                row.get(columns.annex).unwrap_or_default().trim().to_owned(),
+                row.get(columns.document_type)
+                    .unwrap_or_default()
+                    .trim()
+                    .to_owned(),
+                row.get(columns.document_number)
                     .unwrap_or_default()
                     .trim()
                     .to_owned(),
             );
             let balance = totals.entry(key).or_default();
             if !balance.metadata_set {
+                let (first_mn_amount, first_us_amount) = columns
+                    .amounts
+                    .both(&row, line)
+                    .map_err(|error| format!("journal row {line}: {error}"))?;
                 balance.document_date_raw = document_date
                     .and_then(|column| row.get(column))
                     .unwrap_or_default()
@@ -778,6 +811,27 @@ pub(crate) fn escribir_saldos_documento_verificados(
                     .unwrap_or_default()
                     .trim()
                     .to_owned();
+                balance.first_glosa = columns
+                    .glosa
+                    .and_then(|column| row.get(column))
+                    .unwrap_or_default()
+                    .to_owned();
+                balance.first_detail_currency = columns
+                    .detail_currency
+                    .and_then(|column| row.get(column))
+                    .unwrap_or_default()
+                    .to_owned();
+                balance.first_area = columns
+                    .area
+                    .and_then(|column| row.get(column))
+                    .unwrap_or_default()
+                    .to_owned();
+                balance.first_subjournal =
+                    row.get(columns.subjournal).unwrap_or_default().to_owned();
+                balance.first_voucher = row.get(columns.voucher).unwrap_or_default().to_owned();
+                balance.first_us_amount = first_us_amount;
+                balance.first_mn_amount = first_mn_amount;
+                balance.account_annex_type = settings.annex_type.clone();
                 balance.first_row = line;
                 balance.metadata_set = true;
             }
@@ -786,17 +840,18 @@ pub(crate) fn escribir_saldos_documento_verificados(
             }
             balance.included = true;
             balance.last_commit_date = balance_date.to_owned();
-            let (mn_amount, us_amount) = amounts
+            let (mn_amount, us_amount) = columns
+                .amounts
                 .both(&row, line)
                 .map_err(|error| format!("journal row {line}: {error}"))?;
             let side_code = row
-                .get(side)
+                .get(columns.side)
                 .ok_or("journal debit/credit side is missing")?;
             let accounting_side = LadoAsiento::from_detail_code(side_code).ok_or_else(|| {
                 format!("journal row {line}: invalid debit/credit side {side_code}")
             })?;
             let is_opening = row
-                .get(subjournal)
+                .get(columns.subjournal)
                 .ok_or("journal subjournal is missing")?
                 .starts_with("00");
             let signed = match accounting_side {
@@ -808,7 +863,7 @@ pub(crate) fn escribir_saldos_documento_verificados(
                 ],
             };
             let mut signed = signed;
-            let te_amount = amounts.te_amount_if_present(&row, line)?;
+            let te_amount = columns.amounts.te_amount_if_present(&row, line)?;
             if let Some(te_amount) = te_amount {
                 signed[2] = match accounting_side {
                     LadoAsiento::Debe => te_amount,
@@ -855,6 +910,14 @@ pub(crate) fn escribir_saldos_documento_verificados(
         "first_commit_date",
         "last_commit_date",
         "due_date",
+        "first_glosa",
+        "first_detail_currency",
+        "first_area",
+        "account_annex_type",
+        "first_subjournal",
+        "first_voucher",
+        "first_us_amount",
+        "first_mn_amount",
         "mn_prior_balance",
         "mn_debit",
         "mn_credit",
@@ -895,6 +958,14 @@ pub(crate) fn escribir_saldos_documento_verificados(
             balance.first_commit_date,
             balance.last_commit_date,
             normalized_due_date,
+            balance.first_glosa,
+            balance.first_detail_currency,
+            balance.first_area,
+            balance.account_annex_type,
+            balance.first_subjournal,
+            balance.first_voucher,
+            money(balance.first_us_amount),
+            money(balance.first_mn_amount),
             money(balance.prior_amounts[0]),
             money(balance.debit_amounts[0]),
             money(balance.credit_amounts[0]),
