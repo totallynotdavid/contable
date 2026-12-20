@@ -6,6 +6,7 @@ pub(crate) struct JournalAmounts {
     amount: Option<usize>,
     mn_amount: Option<usize>,
     us_amount: Option<usize>,
+    te_amount: Option<usize>,
 }
 
 impl JournalAmounts {
@@ -15,6 +16,7 @@ impl JournalAmounts {
             amount: optional_column(headers, "amount")?,
             mn_amount: optional_column(headers, "mn_amount")?,
             us_amount: optional_column(headers, "us_amount")?,
+            te_amount: optional_column(headers, "te_amount")?,
         };
         if amounts.mn_amount.is_some() != amounts.us_amount.is_some() {
             return Err("journal must include both mn_amount and us_amount columns".into());
@@ -27,6 +29,24 @@ impl JournalAmounts {
 
     pub(crate) fn has_bimonetary_columns(&self) -> bool {
         self.mn_amount.is_some()
+    }
+
+    pub(crate) fn has_te_amount(&self) -> bool {
+        self.te_amount.is_some()
+    }
+
+    pub(crate) fn te_amount_if_present(
+        &self,
+        row: &csv::StringRecord,
+        row_number: usize,
+    ) -> Result<Option<i128>, Box<dyn Error>> {
+        let Some(column) = self.te_amount else {
+            return Ok(None);
+        };
+        let value = row
+            .get(column)
+            .ok_or_else(|| format!("journal row {row_number}: te_amount is missing"))?;
+        parse_optional_with_context(value, row_number, "te_amount").map(Some)
     }
 
     pub(crate) fn uses_bimonetary_amounts(&self, row: &csv::StringRecord) -> bool {
