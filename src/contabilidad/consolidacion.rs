@@ -823,7 +823,17 @@ pub fn reconstruir_saldos(
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let cutoff = MesContable::parse(cutoff)?;
-    let mut reader = csv::Reader::from_path(periods)?;
+    let original_periods = fs::read(periods)?;
+    let original_inputs_sha256 = snapshot_sha256(
+        states,
+        journal,
+        accounts,
+        rates,
+        cost_centers,
+        annexes,
+        document_types,
+    )?;
+    let mut reader = csv::Reader::from_reader(original_periods.as_slice());
     let headers = reader.headers()?.clone();
     let month_column = column(&headers, "month")?;
     let mut months = BTreeSet::new();
@@ -875,6 +885,22 @@ pub fn reconstruir_saldos(
             }
         }
         manifest_data = manifest.into_inner()?;
+        if fs::read(periods)? != original_periods
+            || snapshot_sha256(
+                states,
+                journal,
+                accounts,
+                rates,
+                cost_centers,
+                annexes,
+                document_types,
+            )? != original_inputs_sha256
+        {
+            return Err(
+                "balance rebuild inputs differ from the captured snapshot; retry with a stable dataset"
+                    .into(),
+            );
+        }
         write_new_file(&staging.join("rebuild.csv"), &manifest_data)?;
         Ok(())
     })?;
