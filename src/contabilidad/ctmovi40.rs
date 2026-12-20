@@ -22,6 +22,8 @@ const DETAIL_FIELDS: [&str; 41] = [
     "DFECREF", "DBIMREF", "DIGVREF", "DTIPDOR", "DNUMDOR", "DFECDO2", "DMAQREF",
 ];
 
+const OPTIONAL_DETAIL_FIELDS: [&str; 1] = ["DTEIMPOR"];
+
 const PRESERVED_DETAIL_FIELDS: [&str; 15] = [
     "DCODARC", "DTIPCAM", "DMONCOM", "DCOLCOM", "DBASCOM", "DINACOM", "DIGVCOM", "DTPCONV",
     "DFLGCOM", "DANECOM", "DTIPACO", "DTIDREF", "DNDOREF", "DFECREF", "DMAQREF",
@@ -35,7 +37,9 @@ pub fn plantilla(
     let mut writer = Writer::from_writer(out);
     match (kind, exercise) {
         ("cc", None) => writer.write_record(HEADER_FIELDS)?,
-        ("cd", None) => writer.write_record(DETAIL_FIELDS)?,
+        ("cd", None) => {
+            writer.write_record(DETAIL_FIELDS.into_iter().chain(OPTIONAL_DETAIL_FIELDS))?
+        }
         ("year-map", Some(exercise)) => {
             let exercise = parse_exercise(exercise)?;
             writer.write_record(["year_suffix", "year"])?;
@@ -225,8 +229,18 @@ fn preparar(
 ) -> Result<PreparedImport, Box<dyn Error>> {
     let exercise = parse_exercise(exercise)?;
     let year_map = load_year_map(year_map_path)?;
-    let (header_columns, source_headers) = read_csv(headers_path, &HEADER_FIELDS, "header")?;
-    let (detail_columns, source_details) = read_csv(details_path, &DETAIL_FIELDS, "detail")?;
+    let (header_columns, source_headers) = read_csv(headers_path, &HEADER_FIELDS, &[], "header")?;
+    let (detail_columns, source_details) = read_csv(
+        details_path,
+        &DETAIL_FIELDS,
+        &OPTIONAL_DETAIL_FIELDS,
+        "detail",
+    )?;
+    let detail_metadata_headers = if detail_columns.contains_key("DTEIMPOR") {
+        &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE[..]
+    } else {
+        &carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS[..]
+    };
 
     let mut selected_headers = Vec::with_capacity(source_headers.len());
     for (index, row) in source_headers.iter().enumerate() {
@@ -366,7 +380,7 @@ fn preparar(
     let mut output_headers = carga_csv::INPUT_HEADERS.to_vec();
     output_headers.extend(carga_csv::CTMOVI32_METADATA_HEADERS);
     output_headers.extend(carga_csv::CTMOVI40_METADATA_HEADERS);
-    output_headers.extend(carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS);
+    output_headers.extend(detail_metadata_headers.iter().copied());
     writer.write_record(output_headers)?;
 
     for (voucher, mut details) in vouchers.iter().zip(grouped) {
@@ -408,7 +422,14 @@ fn preparar(
             }
         }
         for detail in details {
-            write_import_row(&mut writer, voucher, &detail, &detail_columns, &year_map)?;
+            write_import_row(
+                &mut writer,
+                voucher,
+                &detail,
+                &detail_columns,
+                detail_metadata_headers,
+                &year_map,
+            )?;
         }
     }
 
@@ -428,6 +449,7 @@ fn write_import_row(
     voucher: &Voucher,
     detail: &Detail,
     columns: &HashMap<String, usize>,
+    detail_metadata_headers: &[&str],
     year_map: &HashMap<String, u16>,
 ) -> Result<(), Box<dyn Error>> {
     let row = &detail.row;
@@ -462,6 +484,13 @@ fn write_import_row(
     nonnegative_amount(us_amount, line, "DUSIMPOR", true)?;
     let mn_amount = field(row, columns, "DMNIMPOR")?;
     nonnegative_amount(mn_amount, line, "DMNIMPOR", true)?;
+    let te_amount = if columns.contains_key("DTEIMPOR") {
+        let amount = field(row, columns, "DTEIMPOR")?;
+        nonnegative_amount(amount, line, "DTEIMPOR", true)?;
+        Some(amount.to_owned())
+    } else {
+        None
+    };
 
     let document_date = legacy_date(
         field(row, columns, "DFECDOC")?,
@@ -490,7 +519,7 @@ fn write_import_row(
         carga_csv::INPUT_HEADERS.len()
             + carga_csv::CTMOVI32_METADATA_HEADERS.len()
             + carga_csv::CTMOVI40_METADATA_HEADERS.len()
-            + carga_csv::CTMOVI40_DETAIL_METADATA_HEADERS.len()
+            + detail_metadata_headers.len()
     ];
     output[0] = voucher.subjournal.clone();
     output[1] = voucher.number.clone();
@@ -535,6 +564,9 @@ fn write_import_row(
     output[detail_metadata_start] = field(row, columns, "DCODMON")?.to_owned();
     for (index, name) in PRESERVED_DETAIL_FIELDS.iter().enumerate() {
         output[detail_metadata_start + index + 1] = field_value(row, columns, name)?.to_owned();
+    }
+    if let Some(te_amount) = te_amount {
+        output[detail_metadata_start + 16] = te_amount;
     }
     writer.write_record(output)?;
     Ok(())
@@ -584,19 +616,24 @@ fn load_year_map(path: &Path) -> Result<HashMap<String, u16>, Box<dyn Error>> {
 fn read_csv(
     path: &Path,
     expected_fields: &[&str],
+    optional_fields: &[&str],
     label: &str,
 ) -> Result<(HashMap<String, usize>, Vec<StringRecord>), Box<dyn Error>> {
     let mut reader = ReaderBuilder::new().trim(csv::Trim::All).from_path(path)?;
     let headers = reader.headers()?.clone();
-    if headers.len() != expected_fields.len() {
+    if headers.len() < expected_fields.len()
+        || headers.len() > expected_fields.len() + optional_fields.len()
+    {
         return Err(format!(
-            "{label} CSV must contain exactly {} columns",
-            expected_fields.len()
+            "{label} CSV must contain {} required columns and at most {} optional columns",
+            expected_fields.len(),
+            optional_fields.len()
         )
         .into());
     }
-    let expected = expected_fields
+    let supported = expected_fields
         .iter()
+        .chain(optional_fields)
         .map(|field| field.to_ascii_uppercase())
         .collect::<Vec<_>>();
     let mut columns = HashMap::new();
@@ -605,7 +642,7 @@ fn read_csv(
         if header.is_empty() || columns.insert(header.clone(), index).is_some() {
             return Err(format!("{label} CSV has an empty or duplicate column name").into());
         }
-        if !expected.contains(&header) {
+        if !supported.contains(&header) {
             return Err(format!("{label} CSV has unsupported column {header}").into());
         }
     }
@@ -614,7 +651,19 @@ fn read_csv(
             return Err(format!("{label} CSV is missing required column {field}").into());
         }
     }
-    let records = reader.records().collect::<Result<Vec<_>, _>>()?;
+    let records = reader
+        .records()
+        .enumerate()
+        .map(|(index, result)| {
+            let record = result?;
+            if record.len() != headers.len() {
+                return Err(
+                    format!("{label} row {} has the wrong number of columns", index + 2).into(),
+                );
+            }
+            Ok(record)
+        })
+        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
     Ok((columns, records))
 }
 

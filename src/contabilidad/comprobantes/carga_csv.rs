@@ -103,6 +103,26 @@ pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS: [&str; 16] = [
     "legacy_dmaqref",
 ];
 
+pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE: [&str; 17] = [
+    "legacy_dcodmon",
+    "legacy_dcodarc",
+    "legacy_dtipcam",
+    "legacy_dmoncom",
+    "legacy_dcolcom",
+    "legacy_dbascom",
+    "legacy_dinacom",
+    "legacy_digvcom",
+    "legacy_dtpconv",
+    "legacy_dflgcom",
+    "legacy_danecom",
+    "legacy_dtipaco",
+    "legacy_dtidref",
+    "legacy_dndoref",
+    "legacy_dfecref",
+    "legacy_dmaqref",
+    "te_amount",
+];
+
 pub(crate) const CTMOVI54_DETAIL_METADATA_HEADERS: [&str; 7] = [
     "legacy_ctmovi54_supplier_annex",
     "legacy_ctmovi54_purchase_register_column",
@@ -165,7 +185,7 @@ const EXTRA_FIELDS: [(&str, usize); 20] = [
     ("cash_register_number", 31),
 ];
 
-const OTHER_EXTRA_FIELDS: [(&str, usize); 33] = [
+const OTHER_EXTRA_FIELDS: [(&str, usize); 34] = [
     ("operation_date", 32),
     ("tax_rate_type", 33),
     ("tax_rate", 34),
@@ -199,6 +219,7 @@ const OTHER_EXTRA_FIELDS: [(&str, usize); 33] = [
     ("legacy_dndoref", 63),
     ("legacy_dfecref", 64),
     ("legacy_dmaqref", 65),
+    ("te_amount", 66),
 ];
 
 const MAX_AMOUNT_CENTS: i128 = 9_999_999_999_999;
@@ -1529,6 +1550,19 @@ fn metadata_headers_for_len(length: usize) -> Result<Vec<&'static str>, Box<dyn 
             if value
                 == INPUT_HEADERS.len()
                     + CTMOVI32_METADATA_HEADERS.len()
+                    + CTMOVI40_METADATA_HEADERS.len()
+                    + CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE.len() =>
+        {
+            Ok(CTMOVI32_METADATA_HEADERS
+                .into_iter()
+                .chain(CTMOVI40_METADATA_HEADERS)
+                .chain(CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE)
+                .collect())
+        }
+        value
+            if value
+                == INPUT_HEADERS.len()
+                    + CTMOVI32_METADATA_HEADERS.len()
                     + CTMOVI54_DETAIL_METADATA_HEADERS.len() =>
         {
             Ok(CTMOVI32_METADATA_HEADERS
@@ -1555,6 +1589,13 @@ fn detail_metadata_len(input_length: usize) -> usize {
             + CTMOVI40_DETAIL_METADATA_HEADERS.len()
     {
         CTMOVI40_DETAIL_METADATA_HEADERS.len()
+    } else if input_length
+        == INPUT_HEADERS.len()
+            + CTMOVI32_METADATA_HEADERS.len()
+            + CTMOVI40_METADATA_HEADERS.len()
+            + CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE.len()
+    {
+        CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE.len()
     } else if input_length
         == INPUT_HEADERS.len()
             + CTMOVI32_METADATA_HEADERS.len()

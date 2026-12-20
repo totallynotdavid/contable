@@ -205,7 +205,10 @@ explicit century map for SQL's two-digit dates. It can also import the
 vouchers against the merged annex catalog. It preserves 15 unmapped CD fields
 in `legacy_*` metadata without assigning them accounting behavior.
 `plantilla cc`, `plantilla cd`, and `plantilla year-map YYYY` emit CSV headers
-and a starter century mapping for the interface files.
+and a starter century mapping for the interface files. The CD template includes
+`DTEIMPOR`; the importer also accepts the prior 41-column form without it. When
+present, `DTEIMPOR` is carried into journal `te_amount` for the recovered
+consolidation balance fields.
 `previsualizar` emits the normalized batch as CSV before catalog validation or
 dataset writes. `reports/ctmovi40.typ` formats that projection as a landscape
 voucher report with a visible partial-parity notice. The optional `--subjournal`

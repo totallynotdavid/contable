@@ -1318,7 +1318,9 @@ assigning behavior to them. Extorned input records remain unsupported. The
 [ctmovi40.rs](../src/contabilidad/ctmovi40.rs) SQL-interface adapter requires
 a DDMMYY century map, preserves SQL's stored MN/US amounts and source
 conversion fields plus per-line `DCODMON`, and passes each voucher through the
-shared registrar. `--subjournal` limits the batch to one exact subjournal and
+shared registrar. When the CD input contains `DTEIMPOR`, the adapter preserves
+it as journal `te_amount`; older 41-column CD inputs keep the existing journal
+amount schema. `--subjournal` limits the batch to one exact subjournal and
 its detail rows. `previsualizar` emits the same normalized batch as CSV before
 catalog validation or writes. [ctmovi40.typ](../reports/ctmovi40.typ) formats
 that preview as a Typst voucher report with a visible partial-parity notice. Its
