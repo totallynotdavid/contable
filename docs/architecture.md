@@ -1805,10 +1805,9 @@ template with the shared voucher sequence writer, then writes journal, pending
 state, and numbering files together. It parses journal month prefixes as
 `MesContable` before comparing them with the prior-year cutoff. It accepts
 source-year and target-year catalogs separately. It accumulates `te_amount`
-with the journal debit/credit side by opening group and stops generation when
-the group has a nonzero terminal balance. CTMOVI25 only exposes MN and US
-opening amounts, and the terminal currency identity is unavailable. Blank and
-zero terminal amounts are ignored.
+with the journal debit/credit side by opening group, including TE-only rows.
+It rejects nonzero TE balances because CTMOVI25 only exposes MN and US opening
+amounts and the terminal currency identity is unavailable.
 [ctmovi25.rs](../src/cli/ctmovi25.rs) routes the legacy CTMOVI25 opening-entry
 commands to `asientos_apertura.rs`; its accounting rules stay in
 [contabilidad/ctmovi25.rs](../src/contabilidad/ctmovi25.rs). The CLI adapter also
