@@ -1,11 +1,11 @@
 use crate::{
     contabilidad::importes::money,
     contabilidad::{
-        balance_dimensions::BalanceLevel,
         comprobantes::{self, EstadoComprobanteTipo, JournalAmounts},
         lado_asiento::LadoAsiento,
         periodos::{self, EstadoPeriodo, MesContable},
-        plan_de_cuentas, tipo_cambio,
+        plan_de_cuentas::{self, TipoCuenta},
+        tipo_cambio,
     },
     vouchers::{self, column},
 };
@@ -80,6 +80,12 @@ fn terminal_currency(
         }
     }
     Ok(currency)
+}
+
+fn seleccionar_saldo_ctdocu(settings: &plan_de_cuentas::AccountSettings, apet: bool) -> bool {
+    settings.balance_level.includes_annex()
+        && !settings.annex_type.trim().is_empty()
+        && (!apet || matches!(settings.kind, TipoCuenta::A | TipoCuenta::P))
 }
 
 pub(crate) fn fecha_contable_de_asiento<'a>(
@@ -581,6 +587,43 @@ pub fn ejecutar_con_transferencias_distribucion(
     document_types: Option<&Path>,
     transfers: Option<&Path>,
     distribution_enabled: bool,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    ejecutar_con_tablas_generales(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        month,
+        kind,
+        output_dir,
+        cost_centers,
+        annexes,
+        document_types,
+        transfers,
+        distribution_enabled,
+        None,
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn ejecutar_con_tablas_generales(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    kind: &str,
+    output_dir: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    transfers: Option<&Path>,
+    distribution_enabled: bool,
+    general_tables: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let status = match kind {
@@ -589,6 +632,11 @@ pub fn ejecutar_con_transferencias_distribucion(
         _ => return Err("consolidation type must be previo or definitivo".into()),
     };
     let month_value = MesContable::parse(month)?;
+    let general_tables_data = general_tables.map(fs::read).transpose()?;
+    let apet_enabled = general_tables
+        .map(|path| super::parametros_generales::habilitado(path, "APET"))
+        .transpose()?
+        .unwrap_or(false);
     let original_periods = fs::read(periods)?;
     let original_inputs_sha256 = snapshot_sha256(
         states,
@@ -682,21 +730,24 @@ pub fn ejecutar_con_transferencias_distribucion(
             cost_centers,
             annexes,
             document_types,
+            apet_enabled,
             &mut balances,
         )?;
         write_new_file(&balances_path, &balances)?;
 
         let mut document_balances = Vec::new();
-        escribir_saldos_documento_verificados(
+        escribir_saldos_documento_con_apet(
             &journal_path,
             accounts,
             month_value,
+            apet_enabled,
             &mut document_balances,
         )?;
         write_new_file(&document_balances_path, &document_balances)?;
 
         if fs::read(periods)? != original_periods
             || transfers.map(fs::read).transpose()? != transfer_data
+            || general_tables.map(fs::read).transpose()? != general_tables_data
             || snapshot_sha256(
                 states,
                 journal,
@@ -754,6 +805,26 @@ pub(crate) fn escribir_saldos_documento_verificados(
     month: MesContable,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    escribir_saldos_documento(journal, accounts, month, None, out)
+}
+
+fn escribir_saldos_documento_con_apet(
+    journal: &Path,
+    accounts: &Path,
+    month: MesContable,
+    apet: bool,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    escribir_saldos_documento(journal, accounts, month, Some(apet), out)
+}
+
+fn escribir_saldos_documento(
+    journal: &Path,
+    accounts: &Path,
+    month: MesContable,
+    apet: Option<bool>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     #[derive(Default)]
     struct DocumentBalance {
         amounts: [i128; 3],
@@ -792,9 +863,10 @@ pub(crate) fn escribir_saldos_documento_verificados(
     }
 
     let account_settings = plan_de_cuentas::load_account_settings(&fs::read(accounts)?)?;
-    let has_document_accounts = account_settings
-        .values()
-        .any(|settings| settings.balance_level == BalanceLevel::Document);
+    let has_document_accounts = account_settings.values().any(|settings| {
+        settings.balance_level.includes_document()
+            && apet.is_none_or(|enabled| seleccionar_saldo_ctdocu(settings, enabled))
+    });
     let mut reader = csv::Reader::from_path(journal)?;
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
@@ -849,7 +921,9 @@ pub(crate) fn escribir_saldos_documento_verificados(
                 }
                 return Err(format!("journal row {line}: unknown account {account_code}").into());
             };
-            if settings.balance_level != BalanceLevel::Document {
+            if !settings.balance_level.includes_document()
+                || apet.is_some_and(|enabled| !seleccionar_saldo_ctdocu(settings, enabled))
+            {
                 continue;
             }
             let key = (
@@ -1099,6 +1173,7 @@ fn escribir_saldos_cuenta(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    apet: bool,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     verificar_meses_hasta_mes(
@@ -1112,13 +1187,23 @@ fn escribir_saldos_cuenta(
         annexes,
         document_types,
     )?;
-    escribir_saldos_cuenta_verificados(journal, accounts, month, out)
+    escribir_saldos_cuenta_verificada(journal, accounts, month, Some(apet), out)
 }
 
 pub(crate) fn escribir_saldos_cuenta_verificados(
     journal: &Path,
     accounts: &Path,
     month: MesContable,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    escribir_saldos_cuenta_verificada(journal, accounts, month, None, out)
+}
+
+fn escribir_saldos_cuenta_verificada(
+    journal: &Path,
+    accounts: &Path,
+    month: MesContable,
+    apet: Option<bool>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let account_settings = plan_de_cuentas::load_account_settings(&fs::read(accounts)?)?;
@@ -1176,6 +1261,9 @@ pub(crate) fn escribir_saldos_cuenta_verificados(
         let account_settings = account_settings
             .get(account_code)
             .ok_or_else(|| format!("journal row {}: unknown account {account_code}", index + 2))?;
+        if apet.is_some_and(|enabled| !seleccionar_saldo_ctdocu(account_settings, enabled)) {
+            continue;
+        }
         let (mn_amount, us_amount) = amounts
             .both(&row, index + 2)
             .map_err(|error| format!("journal row {}: {error}", index + 2))?;
@@ -1327,9 +1415,45 @@ pub fn reconstruir_saldos(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    reconstruir_saldos_con_tablas_generales(
+        periods,
+        states,
+        journal,
+        accounts,
+        rates,
+        cutoff,
+        output_dir,
+        cost_centers,
+        annexes,
+        document_types,
+        None,
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn reconstruir_saldos_con_tablas_generales(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    cutoff: &str,
+    output_dir: &Path,
+    cost_centers: Option<&Path>,
+    annexes: Option<&Path>,
+    document_types: Option<&Path>,
+    general_tables: Option<&Path>,
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let cutoff = MesContable::parse(cutoff)?;
+    let general_tables_data = general_tables.map(fs::read).transpose()?;
+    let apet_enabled = general_tables
+        .map(|path| super::parametros_generales::habilitado(path, "APET"))
+        .transpose()?
+        .unwrap_or(false);
     let original_periods = fs::read(periods)?;
     let original_inputs_sha256 = snapshot_sha256(
         states,
@@ -1384,14 +1508,21 @@ pub fn reconstruir_saldos(
             let file_name = format!("balances-{month_code}.csv");
             let document_file_name = format!("document-balances-{month_code}.csv");
             let mut balances = Vec::new();
-            escribir_saldos_cuenta_verificados(journal, accounts, *month, &mut balances)?;
-            write_new_file(&staging.join(&file_name), &balances)?;
-            manifest.write_record([month_code.as_str(), file_name.as_str(), "partial"])?;
-            let mut document_balances = Vec::new();
-            escribir_saldos_documento_verificados(
+            escribir_saldos_cuenta_verificada(
                 journal,
                 accounts,
                 *month,
+                Some(apet_enabled),
+                &mut balances,
+            )?;
+            write_new_file(&staging.join(&file_name), &balances)?;
+            manifest.write_record([month_code.as_str(), file_name.as_str(), "partial"])?;
+            let mut document_balances = Vec::new();
+            escribir_saldos_documento_con_apet(
+                journal,
+                accounts,
+                *month,
+                apet_enabled,
                 &mut document_balances,
             )?;
             write_new_file(&staging.join(&document_file_name), &document_balances)?;
@@ -1405,6 +1536,7 @@ pub fn reconstruir_saldos(
         }
         manifest_data = manifest.into_inner()?;
         if fs::read(periods)? != original_periods
+            || general_tables.map(fs::read).transpose()? != general_tables_data
             || snapshot_sha256(
                 states,
                 journal,

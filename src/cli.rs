@@ -10194,7 +10194,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable cppagp01|tipo-pago-programa medios importar CTG.csv | importar PGP01|PGP02 PGP.csv | listar SETTINGS.csv [QUERY] | configurar SETTINGS.csv METHODS.csv PGP01|PGP02 SP|CO PROGRAM USER YYYY-MM-DD SELECTION.csv"
         );
         eprintln!(
-            "       contable ctmovi25 reconstruir-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-]"
+            "       contable ctmovi25 reconstruir-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--general-tables GENERAL_TABLES.csv]"
         );
         eprintln!(
             "       contable ctmovi25|asientos-apertura validar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES OPENING_DATE [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"
@@ -11053,7 +11053,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!("       {}", consolidacion::USAGE);
         eprintln!(
-            "       contable ctcons01 previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] | ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv [--general-tables GENERAL_TABLES.csv]]"
+            "       contable ctcons01 previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] | ejecutar previo|definitivo PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM OUTPUT_DIR [COST_CENTERS|-] [ANNEXES|-] [DOCUMENT_TYPES|-] [--transfers TRANSFERS.csv] [--general-tables GENERAL_TABLES.csv]"
         );
         eprintln!("       contable ctcons02 reabrir PERIODS YYYY-MM");
         eprintln!("       {CTTRAN01_USAGE}");
