@@ -211,8 +211,10 @@ accepts any subset of those fields in the 41- through 45-column layouts. It
 carries `DTEIMPOR` into journal `te_amount`, normalizes `DFECCOM2` into
 `dfeccom2`, and preserves `DFECDOC2` and `DFECVEN2` as raw legacy metadata.
 Recovered `RSLIB07.CreaCTDOCU` maps them to CTANAC `A1FECDOC` and `A1FECVEN`,
-and falls back from blank `DFECVEN2` to `DFECDOC2`. CTMOVI40 does not yet apply
-that CTANAC mapping; SQL date serialization and populated-result parity remain
+and falls back from blank `DFECVEN2` to `DFECDOC2`. The consolidation snapshot
+emits those dates plus `A1FECCOM1` and `A1FECCOM2` from the first source row
+and last included row. It accepts SQL timestamps and `DD/MM/YYYY`, then writes
+ISO dates. The SQL result's row ordering and populated-result parity remain
 open.
 `previsualizar` emits the normalized batch as CSV before catalog validation or
 dataset writes. `reports/ctmovi40.typ` formats that projection as a landscape

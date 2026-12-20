@@ -214,7 +214,13 @@ accounts, keyed by account, annex, document type, and document number. Its
 current MN/US balances map to CTANAC `A1MNSALDO`/`A1USSALDO`. A nonblank
 journal `dfeccom2` supplies the recovered CTANAC cutoff date; absent or blank
 values fall back to `date`. CTMOVI40 normalizes source `DFECCOM2` into that
-field. Other CTANAC metadata and populated legacy comparison remain open.
+field. The snapshot also emits `document_date`, `first_commit_date`,
+`last_commit_date`, and `due_date` for CTANAC `A1FECDOC`, `A1FECCOM1`,
+`A1FECCOM2`, and `A1FECVEN`. It normalizes SQL timestamp and day/month/year
+values to ISO dates and falls back from a blank due date to the document date.
+The first commitment date comes from the first journal row for the document;
+the last comes from the final included journal row. The recovered SQL reader's
+row order and populated legacy comparison remain unverified.
 The CSV contract is documented under
 [monthly consolidation](workflows.md#run-monthly-consolidation).
 When the normalized journal contains `te_amount`, both snapshots also retain

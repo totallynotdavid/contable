@@ -9364,9 +9364,14 @@ documented fallback. This key and the
 `mn_balance`/`us_balance` values map to CTANAC's `A1CUENTA`, `A1CODANE`,
 `A1TIPDOC`, `A1NUMDOC`, `A1MNSALDO`, and `A1USSALDO`. The recovered SQL
 accumulator uses a document commit-date cutoff. The native snapshot uses
-`dfeccom2` when supplied and falls back to `date` for older inputs. Its other
-metadata fields, calculation timing, and populated legacy comparison remain
-unverified, so every row is marked partial.
+`dfeccom2` when supplied and falls back to `date` for older inputs. It emits
+`document_date`, `first_commit_date`, `last_commit_date`, and `due_date` for
+`A1FECDOC`, `A1FECCOM1`, `A1FECCOM2`, and `A1FECVEN`. Source date values accept
+SQL timestamps and `DD/MM/YYYY`, then render as ISO dates. A blank due date
+falls back to the document date. The first commitment date uses the first
+journal row for the key; the last commitment date uses the last included row
+in journal order. The recovered SQL result order, calculation timing, and
+populated legacy comparison remain unverified, so every row is marked partial.
 When `te_amount` is present, it also emits `te_balance` from the same
 debit-minus-credit grouping, corresponding to CTANAC `A1TESALDO`. The report
 does not carry the configured currency code, and the SQL handler's remaining
