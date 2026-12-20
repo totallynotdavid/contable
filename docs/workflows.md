@@ -9297,13 +9297,17 @@ regenerating them. The command refuses a sequence collision, including
 unmarked 8000-series lines in imported legacy data.
 
 `balances.csv` groups finalized journal details by account and annex. It stores
-the prior-month and selected-month net debit-minus-credit balances in MN and
-US. It accepts journals with `currency,amount` rows or bimonetary
+the balance entering the selected month and the balance through that month in
+MN and US. Rows whose subjournal starts with `00` contribute to the entering
+balance even when the selected month is January. This matches the recovered
+SQL accumulator's prior-balance treatment. It accepts journals with
+`currency,amount` rows or bimonetary
 `mn_amount,us_amount` rows. The account chart supplies each row's annex type.
 Contable validates consolidated voucher history through the selected month
 before writing the snapshot. Accounts and annexes with no journal details are
-omitted. Opening balances must be present in the journal. CTANAR accumulator
-mapping and populated legacy balance parity remain unverified.
+omitted. Opening balances must be present in the journal. The snapshot does not
+expose CTANAR's `AAUSSALI` or `AAMNSALI` opening fields; other accumulator
+semantics and populated legacy balance parity remain unverified.
 
 Pass `--transfers transfers.csv` after the optional document-type catalog to
 apply the transfer table during consolidation. This option requires the
