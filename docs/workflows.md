@@ -9332,6 +9332,16 @@ before writing the snapshot. Accounts and annexes with no journal details are
 omitted. Opening balances must be present in the journal. Other CTANAR
 accumulator semantics and populated legacy balance parity remain unverified.
 
+If the journal also has an optional `te_amount` column, the account snapshot
+adds `te_opening_balance`, `te_prior_balance`, and `te_balance`, accumulated
+with the same side and month rules. The recovered SQL routine reads this third
+amount from `DTEIMPOR` and writes the corresponding CTANAR fields. The
+`PUTERM` currency code is not carried by this input, so these amounts remain
+labelled `TE`; exact currency selection and report presentation parity remain
+unverified. Without `te_amount`, the account snapshot keeps its existing
+two-currency columns. The standard voucher CSV template does not create
+`te_amount`; mapping `DTEIMPOR` through that import path remains open.
+
 `document-balances.csv` groups finalized journal details for accounts with
 balance level 3 by `account`, `annex`, `document_type`, and `document_number`.
 It stores cumulative MN and US debit-minus-credit balances through the selected
@@ -9341,6 +9351,10 @@ month, including active `00` subjournal rows. This key and the
 accumulator uses a document commit-date cutoff; the native snapshot currently
 uses journal date. Its metadata fields, calculation timing, and populated
 legacy comparison remain unverified, so every row is marked partial.
+When `te_amount` is present, it also emits `te_balance` from the same
+debit-minus-credit grouping, corresponding to CTANAC `A1TESALDO`. The report
+does not carry the configured currency code, and the SQL handler's remaining
+TE selection and layout behavior are unverified.
 
 Pass `--transfers transfers.csv` after the optional document-type catalog to
 apply the transfer table during consolidation. This option requires the
