@@ -9401,6 +9401,10 @@ fields for TE, corresponding to `A1TEDEBE`/`A1TEHABER`, plus `te_balance` for
 legacy comparison remain unverified, so every row is marked partial. The
 report does not carry the configured currency code, and the SQL handler's
 remaining TE selection and layout behavior are unverified.
+When `te_amount` exists, the output also includes `legacy_te_initial_amount`
+as `0.00`. Recovered `fCTANACTE` defines `A1TEIMPO1` with a zero default, and
+`CreaCTDOCUTE` omits it from its insert; this field does not copy `DTEIMPOR`
+(recovered source lines 238674–238716 and 238780–238808).
 
 The snapshot also carries first-row document metadata in `first_glosa`,
 `first_detail_currency`, `first_area`, `account_annex_type`,

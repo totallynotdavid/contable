@@ -238,7 +238,11 @@ native fields because CTANAC stores only the ending balance and movements.
 When `te_amount` exists, the same fields map to `A1TEDEBE`/`A1TEHABER` and
 `A1TESALDO` (recovered `RSLIB07.CreaCTDOCU` and `CreaCTDOCUTE`, source lines
 236980–237046 and 238674–238716). The SQL result's row ordering, calculation
-timing, and populated-result parity remain open. The snapshot also carries the
+timing, and populated-result parity remain open. When `te_amount` exists, the
+snapshot also exposes `legacy_te_initial_amount` as `0.00`: `fCTANACTE` gives
+`A1TEIMPO1` a zero default, and `CreaCTDOCUTE` omits it from the insert, so
+`DTEIMPOR` is not copied there (recovered source lines 238674–238716 and
+238780–238808). The snapshot also carries the
 first journal row's `DXGLOSA`, `DCODMON`, `DAREA`, `DSUBDIA`, `DCOMPRO`,
 `DUSIMPOR`, and `DMNIMPOR` as `first_glosa`, `first_detail_currency`,
 `first_area`, `first_subjournal`, `first_voucher`, `first_us_amount`, and
