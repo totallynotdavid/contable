@@ -1,4 +1,4 @@
-use crate::contabilidad::importes::money;
+use crate::contabilidad::importes::{cents, money};
 use crate::contabilidad::{
     balance_dimensions::BalanceLevel, comprobantes, consolidacion, ctcier01, ctutil22,
     lado_asiento::LadoAsiento, numeracion_comprobantes, periodos, plan_de_cuentas,
@@ -255,8 +255,13 @@ pub fn generar(
         prior_annexes,
         prior_document_types,
     )?;
-    let balances =
-        calcular_saldos_de_apertura(prior_journal, &accounts, period.prior_month, currency)?;
+    let balances = calcular_saldos_de_apertura(
+        prior_journal,
+        prior_accounts,
+        &accounts,
+        period.prior_month,
+        currency,
+    )?;
     escribir_plantilla(&balances, opening_date, &period.subjournal, currency, out)
 }
 
@@ -307,10 +312,20 @@ pub fn generar_por_moneda(
         prior_annexes,
         prior_document_types,
     )?;
-    let mn_balances =
-        calcular_saldos_de_apertura(prior_journal, &accounts, period.prior_month, "MN")?;
-    let us_balances =
-        calcular_saldos_de_apertura(prior_journal, &accounts, period.prior_month, "US")?;
+    let mn_balances = calcular_saldos_de_apertura(
+        prior_journal,
+        prior_accounts,
+        &accounts,
+        period.prior_month,
+        "MN",
+    )?;
+    let us_balances = calcular_saldos_de_apertura(
+        prior_journal,
+        prior_accounts,
+        &accounts,
+        period.prior_month,
+        "US",
+    )?;
     let templates =
         plantillas_por_moneda(&mn_balances, &us_balances, opening_date, &period.subjournal)?;
     validar_entradas_sin_cambios(&snapshot)?;
@@ -466,10 +481,20 @@ pub fn generar_y_registrar_por_moneda(
         prior_annexes,
         prior_document_types,
     )?;
-    let mn_balances =
-        calcular_saldos_de_apertura(prior_journal, &accounts, period.prior_month, "MN")?;
-    let us_balances =
-        calcular_saldos_de_apertura(prior_journal, &accounts, period.prior_month, "US")?;
+    let mn_balances = calcular_saldos_de_apertura(
+        prior_journal,
+        prior_accounts,
+        &accounts,
+        period.prior_month,
+        "MN",
+    )?;
+    let us_balances = calcular_saldos_de_apertura(
+        prior_journal,
+        prior_accounts,
+        &accounts,
+        period.prior_month,
+        "US",
+    )?;
     let templates =
         plantillas_por_moneda(&mn_balances, &us_balances, opening_date, &period.subjournal)?;
     let mut numbering_data = numeracion_comprobantes::read_or_empty(numbering)?;
@@ -621,6 +646,7 @@ pub fn generar_con_equivalencias(
     )?;
     let balances = calcular_saldos_de_apertura_mapeado(
         prior_journal,
+        prior_accounts,
         &prior,
         &current,
         &mappings,
@@ -689,6 +715,7 @@ pub fn generar_con_equivalencias_por_moneda(
     )?;
     let mn_balances = calcular_saldos_de_apertura_mapeado(
         prior_journal,
+        prior_accounts,
         &prior,
         &current,
         &mappings,
@@ -697,6 +724,7 @@ pub fn generar_con_equivalencias_por_moneda(
     )?;
     let us_balances = calcular_saldos_de_apertura_mapeado(
         prior_journal,
+        prior_accounts,
         &prior,
         &current,
         &mappings,
@@ -822,6 +850,7 @@ fn validar_campos_requeridos_mapeados(
 
 fn calcular_saldos_de_apertura(
     prior_journal: &Path,
+    prior_accounts_path: &Path,
     accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     prior_month: periodos::MesContable,
     currency: &str,
@@ -832,6 +861,7 @@ fn calcular_saldos_de_apertura(
         .collect();
     calcular_saldos_de_apertura_mapeado(
         prior_journal,
+        prior_accounts_path,
         accounts,
         accounts,
         &mappings,
@@ -842,6 +872,7 @@ fn calcular_saldos_de_apertura(
 
 fn calcular_saldos_de_apertura_mapeado(
     prior_journal: &Path,
+    prior_accounts_path: &Path,
     prior_accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     current_accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
     mappings: &HashMap<String, String>,
@@ -975,12 +1006,221 @@ fn calcular_saldos_de_apertura_mapeado(
                 .ok_or("opening balance overflow")?;
         }
     }
+
+    let snapshot_balances = cargar_saldos_snapshot_apertura(
+        prior_journal,
+        prior_accounts_path,
+        prior_accounts,
+        current_accounts,
+        mappings,
+        prior_month,
+    )?;
+    for (key, balance) in &mut balances {
+        let account_code = key.first().ok_or("opening balance account is missing")?;
+        let settings = current_accounts
+            .get(account_code)
+            .ok_or_else(|| format!("mapped account {account_code} was not found"))?;
+        let base_dimensions = match settings.balance_level {
+            BalanceLevel::Unspecified | BalanceLevel::Account => 1,
+            BalanceLevel::Annex => 2,
+            BalanceLevel::Document => 4,
+        };
+        if key.len() != base_dimensions {
+            continue;
+        }
+        let snapshot = snapshot_balances.get(key).ok_or_else(|| {
+            format!("opening balance snapshot is missing for account {account_code}")
+        })?;
+        let selected = match currency {
+            "MN" => [snapshot[0], 0],
+            "US" => [0, snapshot[1]],
+            _ => *snapshot,
+        };
+        if balance.currencies != selected {
+            return Err(format!(
+                "opening balance snapshot differs from journal for account {account_code}"
+            )
+            .into());
+        }
+        balance.currencies = selected;
+    }
+    totals = balances
+        .values()
+        .try_fold([0_i128; 2], |mut totals, balance| {
+            for (total, amount) in totals.iter_mut().zip(balance.currencies) {
+                *total = total
+                    .checked_add(amount)
+                    .ok_or("opening balance overflow")?;
+            }
+            Ok::<_, Box<dyn Error>>(totals)
+        })?;
     Ok(SaldosApertura {
         headers,
         detail_fields,
         balances,
         totals,
     })
+}
+
+fn cargar_saldos_snapshot_apertura(
+    prior_journal: &Path,
+    prior_accounts_path: &Path,
+    prior_accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    current_accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    mappings: &HashMap<String, String>,
+    prior_month: periodos::MesContable,
+) -> Result<BTreeMap<Vec<String>, [i128; 2]>, Box<dyn Error>> {
+    let mut account_snapshot = Vec::new();
+    consolidacion::escribir_saldos_cuenta_verificados(
+        prior_journal,
+        prior_accounts_path,
+        prior_month,
+        &mut account_snapshot,
+    )?;
+    let mut document_snapshot = Vec::new();
+    consolidacion::escribir_saldos_documento_verificados(
+        prior_journal,
+        prior_accounts_path,
+        prior_month,
+        &mut document_snapshot,
+    )?;
+
+    let mut totals = BTreeMap::new();
+    agregar_saldos_snapshot_apertura(
+        &account_snapshot,
+        prior_month,
+        false,
+        prior_accounts,
+        current_accounts,
+        mappings,
+        &mut totals,
+    )?;
+    agregar_saldos_snapshot_apertura(
+        &document_snapshot,
+        prior_month,
+        true,
+        prior_accounts,
+        current_accounts,
+        mappings,
+        &mut totals,
+    )?;
+    Ok(totals)
+}
+
+fn agregar_saldos_snapshot_apertura(
+    data: &[u8],
+    prior_month: periodos::MesContable,
+    document_snapshot: bool,
+    prior_accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    current_accounts: &HashMap<String, plan_de_cuentas::AccountSettings>,
+    mappings: &HashMap<String, String>,
+    totals: &mut BTreeMap<Vec<String>, [i128; 2]>,
+) -> Result<(), Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
+    let headers = reader.headers()?.clone();
+    let month = column(&headers, "month")?;
+    let account = column(&headers, "account")?;
+    let annex = column(&headers, "annex")?;
+    let document_type = document_snapshot
+        .then(|| column(&headers, "document_type"))
+        .transpose()?;
+    let document_number = document_snapshot
+        .then(|| column(&headers, "document_number"))
+        .transpose()?;
+    let balance_level = (!document_snapshot)
+        .then(|| column(&headers, "balance_level"))
+        .transpose()?;
+    let mn_balance = column(&headers, "mn_balance")?;
+    let us_balance = column(&headers, "us_balance")?;
+    let expected_month = prior_month.code();
+
+    for (index, result) in reader.records().enumerate() {
+        let row = result?;
+        let line = index + 2;
+        if row.len() != headers.len() {
+            return Err(
+                format!("balance snapshot row {line} has the wrong number of columns").into(),
+            );
+        }
+        if row.get(month) != Some(expected_month.as_str()) {
+            return Err(format!(
+                "balance snapshot row {line} does not match prior month {}",
+                expected_month
+            )
+            .into());
+        }
+        let source_code = row
+            .get(account)
+            .ok_or("balance snapshot account is missing")?;
+        let source = prior_accounts
+            .get(source_code)
+            .ok_or_else(|| format!("balance snapshot contains unknown account {source_code}"))?;
+        if !matches!(
+            source.kind,
+            plan_de_cuentas::TipoCuenta::A | plan_de_cuentas::TipoCuenta::P
+        ) {
+            continue;
+        }
+        if document_snapshot != (source.balance_level == BalanceLevel::Document) {
+            continue;
+        }
+        if let Some(level_column) = balance_level {
+            let stored_level = row
+                .get(level_column)
+                .ok_or("balance snapshot level is missing")?;
+            if stored_level != source.balance_level.code() {
+                return Err(format!(
+                    "balance snapshot level differs from chart for account {source_code}"
+                )
+                .into());
+            }
+        }
+        let Some(target_code) = mappings.get(source_code) else {
+            continue;
+        };
+        let target = current_accounts
+            .get(target_code)
+            .ok_or_else(|| format!("mapped account {target_code} was not found"))?;
+        if target.balance_level != source.balance_level
+            || !matches!(
+                target.kind,
+                plan_de_cuentas::TipoCuenta::A | plan_de_cuentas::TipoCuenta::P
+            )
+        {
+            continue;
+        }
+
+        let annex_value = row.get(annex).unwrap_or_default().trim().to_owned();
+        let mut key = vec![target_code.clone()];
+        match target.balance_level {
+            BalanceLevel::Unspecified | BalanceLevel::Account => {}
+            BalanceLevel::Annex => key.push(annex_value),
+            BalanceLevel::Document => {
+                key.push(annex_value);
+                key.push(
+                    row.get(document_type.ok_or("document type column is missing")?)
+                        .unwrap_or_default()
+                        .trim()
+                        .to_owned(),
+                );
+                key.push(
+                    row.get(document_number.ok_or("document number column is missing")?)
+                        .unwrap_or_default()
+                        .trim()
+                        .to_owned(),
+                );
+            }
+        }
+        let amount = [
+            cents(row.get(mn_balance).ok_or("MN balance is missing")?)?,
+            cents(row.get(us_balance).ok_or("US balance is missing")?)?,
+        ];
+        let balance = totals.entry(key).or_default();
+        for (total, value) in balance.iter_mut().zip(amount) {
+            *total = total.checked_add(value).ok_or("opening balance overflow")?;
+        }
+    }
+    Ok(())
 }
 
 fn escribir_plantilla(

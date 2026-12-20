@@ -12188,9 +12188,14 @@ and numbering outputs. MN receives the next number before US. Exact empty-
 currency behavior and voucher ordering remain unverified against populated
 legacy output.
 
-The command checks the same prerequisites as `validar`, then derives balances
-for the selected currencies from finalized prior-year journal rows. It accepts
-`currency,amount` rows or bimonetary `mn_amount,us_amount` rows. It emits
+The command checks the same prerequisites as `validar`, then computes account
+and document balance snapshots in memory from the prior journal using the
+consolidation snapshot calculations. It checks each matching opening group
+against those amounts and uses the snapshot amounts. Journal groups with extra
+required posting dimensions or an account equivalence that changes the balance
+level keep their journal-derived amounts and metadata. The CLI does not accept
+persisted snapshot files. It accepts `currency,amount` rows or bimonetary
+`mn_amount,us_amount` rows. It emits
 balance accounts (`A` and `P`) as a voucher template. The grouping follows the
 account's configured balance level: level 1 by account, level 2 by account and
 annex, and level 3 by account, annex, document type, and document number

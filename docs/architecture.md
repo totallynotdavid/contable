@@ -1771,9 +1771,10 @@ retains `ctmovi25 reconstruir-saldos` as a native balance-snapshot rebuild
 command. The rebuild validates consolidated history through a cutoff and writes
 account and document balance snapshots for each recorded month from the
 journal. Root `balances.csv` and `document-balances.csv` contain the cutoff
-snapshots. CTMOVI25's opening generator still reads the prior journal directly.
-The legacy CBA0213, CCT0213, CCA0213, and CCM0213 accumulator-file behavior
-remains unported.
+snapshots. The opening generator reuses consolidation's account and document
+balance calculations for matching account, annex, and document groups while
+retaining journal details for posting metadata. The legacy CBA0213, CCT0213,
+CCA0213, and CCM0213 accumulator-file behavior remains unported.
 [balance_dimensions.rs](../src/contabilidad/balance_dimensions.rs) owns the
 shared balance-level enum and the annex/document fields used to group journal
 rows. `asientos_apertura` uses the enum for opening-entry grouping. Table 55
