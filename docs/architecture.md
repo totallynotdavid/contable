@@ -237,6 +237,10 @@ the annex type comes from chart `PVANEXO`. They map to CTANAC `A1GLOSA`,
 `A1CODMON`, `A1AREA`, `A1VANEXO`, `A1SUBDIA`, `A1COMPRO`, `A1USIMPO1`, and
 `A1MNIMPO1`. The snapshot also emits prior balances and current-month MN/US
 debit and credit totals.
+When the journal has `te_amount`, `legacy_te_initial_amount` is `0.00`.
+Recovered `fCTANACTE` gives `A1TEIMPO1` a zero default, and `CreaCTDOCUTE`
+omits it from its insert; the source `DTEIMPOR` is not copied into this field
+(recovered source lines 238674–238716 and 238780–238808).
 Prior balances include `00`-prefixed opening subjournals; current-month debit
 and credit totals exclude them. Those totals correspond to CTANAC
 `A1MNDEBE`/`A1MNHABER` and `A1USDEBE`/`A1USHABER`; the prior balances are a

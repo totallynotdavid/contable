@@ -325,4 +325,5 @@ fn document_balances_separate_prior_and_monthly_debit_credit_by_currency() {
     assert_eq!(row.get(field("te_debit")), Some("0.30"));
     assert_eq!(row.get(field("te_credit")), Some("0.05"));
     assert_eq!(row.get(field("te_balance")), Some("1.05"));
+    assert_eq!(row.get(field("legacy_te_initial_amount")), Some("0.00"));
 }
