@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 124 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 104 are indexed and 298 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 125 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 105 are indexed and 297 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -105,6 +105,16 @@ to the native voucher-delete command, which checks the open period and voucher
 state, verifies finalized hashes and currency balances, and writes new journal
 and state CSVs without changing its inputs. SQL persistence, legacy screen and
 confirmation behavior, and populated-result parity remain unverified.
+
+The recovered CTMOVI32 form exposes a drive and directory picker, a `*.dbf`
+file list, an exercise label, and a load action. Manual §12.13.4 describes
+loading interface-generated CC/CD voucher files. The `ctmovi32` route accepts
+normalized CC/CD CSV exports, joins voucher keys, orders details by sequence,
+preserves optional per-detail DCTAORI, and imports through the shared voucher
+registrar. A direct CLI regression covers a balanced two-line voucher and
+checks the new journal and state CSVs. Direct DBF loading, exact legacy
+validation and UI behavior, and comparison with populated legacy output remain
+unverified.
 
 The SQL menu maps CTMOVI14 to missing-voucher reporting. `ctmovi14` exposes the
 manual's inclusive voucher range and all/missing selection over CSV status
