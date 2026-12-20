@@ -242,7 +242,13 @@ timing, and populated-result parity remain open. When `te_amount` exists, the
 snapshot also exposes `legacy_te_initial_amount` as `0.00`: `fCTANACTE` gives
 `A1TEIMPO1` a zero default, and `CreaCTDOCUTE` omits it from the insert, so
 `DTEIMPOR` is not copied there (recovered source lines 238674–238716 and
-238780–238808). The snapshot also carries the
+238780–238808). A normalized journal may carry the configured `PUTERM` code
+in `te_currency`. When that column is present, active nonzero `te_amount`
+rows need a code; nonblank codes must match and differ from `MN` and `US`.
+Deleted rows do not participate. The code is not checked against Table 03.
+Both snapshots expose `te_currency` when `te_amount` exists and leave it blank
+when the journal has no identity. The CTMOVI40 importer does not populate this
+setting. The snapshot also carries the
 first journal row's `DXGLOSA`, `DCODMON`, `DAREA`, `DSUBDIA`, `DCOMPRO`,
 `DUSIMPOR`, and `DMNIMPOR` as `first_glosa`, `first_detail_currency`,
 `first_area`, `first_subjournal`, `first_voucher`, `first_us_amount`, and
