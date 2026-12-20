@@ -930,12 +930,15 @@ fn calcular_saldos_de_apertura_mapeado(
         let (mut mn_amount, mut us_amount) = amounts
             .both(&row, line)
             .map_err(|error| format!("journal row {line}: {error}"))?;
+        let te_amount = amounts
+            .te_amount_if_present(&row, line)?
+            .unwrap_or_default();
         if currency == "MN" {
             us_amount = 0;
         } else if currency == "US" {
             mn_amount = 0;
         }
-        if mn_amount == 0 && us_amount == 0 {
+        if mn_amount == 0 && us_amount == 0 && te_amount == 0 {
             continue;
         }
         let account_code = &row[account];
@@ -966,9 +969,6 @@ fn calcular_saldos_de_apertura_mapeado(
                 us_amount.checked_neg().ok_or("opening balance overflow")?,
             ],
         };
-        let te_amount = amounts
-            .te_amount_if_present(&row, line)?
-            .unwrap_or_default();
         let signed_te_amount = match side {
             LadoAsiento::Debe => te_amount,
             LadoAsiento::Haber => te_amount.checked_neg().ok_or("opening balance overflow")?,
