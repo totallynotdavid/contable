@@ -233,6 +233,10 @@ fn load_rows(
             column(&headers, "AAMNSALDO")?,
         )
     };
+    let balance_level_column = if native { "balance_level" } else { "AAVNIVEL" };
+    let balance_level = headers
+        .iter()
+        .position(|header| header == balance_level_column);
     let month = native.then(|| column(&headers, "month")).transpose()?;
     let is_deleted = if native {
         headers.iter().position(|header| header == "_deleted")
@@ -300,6 +304,16 @@ fn load_rows(
                 "balance row {source_row} annex type does not match account {account_code}"
             )
             .into());
+        }
+        if let Some(balance_level) = balance_level {
+            let snapshot_level = row[balance_level].trim();
+            let chart_level = account_settings.balance_level.code();
+            if snapshot_level != chart_level {
+                return Err(format!(
+                    "balance row {source_row} balance level {snapshot_level} does not match account {account_code} level {chart_level}"
+                )
+                .into());
+            }
         }
         if selected_annex_type.is_some_and(|selected| annex_type != selected) {
             continue;
