@@ -12278,9 +12278,10 @@ agrees across the rows in its group. MN and US balances are checked
 independently. If one account has opposite debit/credit balances across the
 two currencies, the template writes separate lines so each line has one side.
 When the journal contains `te_amount`, the generator accumulates it by opening
-group using the journal debit/credit side. A nonzero group balance stops
-generation. CTMOVI25 exposes only MN and US opening amounts, and the terminal
-currency identity is unavailable; blank or zero terminal amounts are ignored.
+group using the journal debit/credit side, including rows whose MN and US
+amounts are zero. A nonzero group balance stops generation. CTMOVI25 exposes
+only MN and US opening amounts, and the terminal currency identity is
+unavailable. Blank or zero `te_amount` contributes nothing to this check.
 The date is the opening date; the subjournal is `00` in January and `92` in
 another month. The voucher number is `AUTO`; `registrar-auto` assigns one
 number to both currencies and writes one pending voucher. A mode with no

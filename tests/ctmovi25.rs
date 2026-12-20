@@ -781,12 +781,13 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
         &terminal_journal,
         concat!(
             "date,subjournal,voucher,currency,account,side,amount,source_ref,te_amount\n",
-            "2024-12-31,99,120001,MN,101,D,100.00,cash-mn,1.00\n",
-            "2024-12-31,99,120001,MN,201,H,100.00,equity-mn,1.00\n",
+            "2024-12-31,99,120001,MN,101,D,100.00,cash-mn,\n",
+            "2024-12-31,99,120001,MN,201,H,100.00,equity-mn,\n",
             "2024-12-31,99,120001,MN,301,D,10.00,revenue-debit,\n",
             "2024-12-31,99,120001,MN,301,H,10.00,revenue-credit,\n",
             "2024-12-31,99,120001,US,101,H,5.00,cash-us,\n",
             "2024-12-31,99,120001,US,201,D,5.00,equity-us,\n",
+            "2024-12-31,99,120001,MN,101,D,0.00,terminal-only,1.00\n",
         ),
     )
     .unwrap();
