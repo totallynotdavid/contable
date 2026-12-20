@@ -84,7 +84,7 @@ pub(crate) const CTMOVI40_METADATA_HEADERS: [&str; 5] = [
 
 const CTMOVI40_DETAIL_METADATA_HEADERS_V1: [&str; 1] = ["legacy_dcodmon"];
 
-pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS: [&str; 16] = [
+const CTMOVI40_DETAIL_METADATA_HEADERS_V2: [&str; 16] = [
     "legacy_dcodmon",
     "legacy_dcodarc",
     "legacy_dtipcam",
@@ -103,7 +103,27 @@ pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS: [&str; 16] = [
     "legacy_dmaqref",
 ];
 
-pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE: [&str; 17] = [
+pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS: [&str; 17] = [
+    "legacy_dcodmon",
+    "legacy_dcodarc",
+    "legacy_dtipcam",
+    "legacy_dmoncom",
+    "legacy_dcolcom",
+    "legacy_dbascom",
+    "legacy_dinacom",
+    "legacy_digvcom",
+    "legacy_dtpconv",
+    "legacy_dflgcom",
+    "legacy_danecom",
+    "legacy_dtipaco",
+    "legacy_dtidref",
+    "legacy_dndoref",
+    "legacy_dfecref",
+    "legacy_dmaqref",
+    "dfeccom2",
+];
+
+const CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_V1: [&str; 17] = [
     "legacy_dcodmon",
     "legacy_dcodarc",
     "legacy_dtipcam",
@@ -121,6 +141,27 @@ pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE: [&str; 17] = [
     "legacy_dfecref",
     "legacy_dmaqref",
     "te_amount",
+];
+
+pub(crate) const CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE: [&str; 18] = [
+    "legacy_dcodmon",
+    "legacy_dcodarc",
+    "legacy_dtipcam",
+    "legacy_dmoncom",
+    "legacy_dcolcom",
+    "legacy_dbascom",
+    "legacy_dinacom",
+    "legacy_digvcom",
+    "legacy_dtpconv",
+    "legacy_dflgcom",
+    "legacy_danecom",
+    "legacy_dtipaco",
+    "legacy_dtidref",
+    "legacy_dndoref",
+    "legacy_dfecref",
+    "legacy_dmaqref",
+    "te_amount",
+    "dfeccom2",
 ];
 
 pub(crate) const CTMOVI54_DETAIL_METADATA_HEADERS: [&str; 7] = [
@@ -257,10 +298,16 @@ pub struct Outputs<'a> {
 struct Group {
     source_subjournal: String,
     source_voucher: String,
+    dfeccom2_column: Option<usize>,
     first: Vec<String>,
     rows: Vec<Vec<String>>,
     row_lines: Vec<usize>,
     first_line: usize,
+}
+
+struct ImportedGroups {
+    groups: Vec<Group>,
+    metadata_headers: Vec<&'static str>,
 }
 
 struct Assignment {
@@ -572,12 +619,10 @@ fn build(
     if numbering == Numbering::Preserve && sources.numbering.is_some() {
         return Err("preserved numbering uses - and does not read a numbering file".into());
     }
-    let groups = read_groups(input)?;
-    let metadata_headers = groups
-        .first()
-        .map(|group| metadata_headers_for_len(group.first.len()))
-        .transpose()?
-        .unwrap_or_default();
+    let ImportedGroups {
+        groups,
+        metadata_headers,
+    } = read_groups(input)?;
     let mut journal = extend_journal(&fs::read(sources.journal)?, &metadata_headers)?;
     let mut states = fs::read(sources.states)?;
     let accounts = fs::read(sources.accounts)?;
@@ -995,30 +1040,20 @@ fn validate_group_document_references(
     Ok(())
 }
 
-fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {
+fn read_groups(data: &[u8]) -> Result<ImportedGroups, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let base_headers_match = headers.iter().take(INPUT_HEADERS.len()).eq(INPUT_HEADERS);
     if !base_headers_match {
         return Err("CSV columns must match the exported voucher-import template in order".into());
     }
-    let metadata_headers = metadata_headers_for_len(headers.len())?;
-    if !headers
-        .iter()
-        .skip(INPUT_HEADERS.len())
-        .eq(metadata_headers.iter().copied())
-    {
-        return Err(
-            "voucher-import metadata columns must match a supported CTMOVI32, CTMOVI40, or CTMOVI54 layout"
-                .into(),
-        );
-    }
+    let metadata_headers = metadata_headers_for_headers(&headers)?;
     let mut seen = HashSet::new();
     if headers.iter().any(|header| !seen.insert(header)) {
         return Err("voucher-import CSV has duplicate columns".into());
     }
     let mut groups: Vec<Group> = Vec::new();
-    let detail_metadata_len = detail_metadata_len(headers.len());
+    let detail_metadata_len = detail_metadata_len(&metadata_headers);
     let header_metadata_end = headers.len() - detail_metadata_len;
     let mut positions = HashMap::new();
     let mut closed = HashSet::new();
@@ -1077,6 +1112,7 @@ fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {
             groups.push(Group {
                 source_subjournal: subjournal,
                 source_voucher: voucher,
+                dfeccom2_column: headers.iter().position(|header| header == "dfeccom2"),
                 first: row.clone(),
                 rows: vec![row],
                 row_lines: vec![index + 2],
@@ -1087,11 +1123,14 @@ fn read_groups(data: &[u8]) -> Result<Vec<Group>, Box<dyn Error>> {
     if groups.is_empty() {
         return Err("voucher-import CSV has no detail rows".into());
     }
-    Ok(groups)
+    Ok(ImportedGroups {
+        groups,
+        metadata_headers,
+    })
 }
 
 pub(crate) fn validar_ejercicio(input: &Path, year: &str) -> Result<(), Box<dyn Error>> {
-    let groups = read_groups(&fs::read(input)?)?;
+    let groups = read_groups(&fs::read(input)?)?.groups;
     let year_prefix = format!("{year}-");
     for group in groups {
         if group.first[2].is_empty() {
@@ -1384,7 +1423,7 @@ fn render_group(
                 "voucher_description" => group.first[4].as_str(),
                 "voucher_conversion" => "N",
                 "voucher_source_currency" => group.first[3].as_str(),
-                _ => input_value(row, header).unwrap_or(""),
+                _ => input_value(row, header, group.dfeccom2_column).unwrap_or(""),
             };
             output.push(value.to_owned());
         }
@@ -1393,9 +1432,16 @@ fn render_group(
     Ok(writer.into_inner()?)
 }
 
-fn input_value<'a>(row: &'a [String], header: &str) -> Option<&'a str> {
+fn input_value<'a>(
+    row: &'a [String],
+    header: &str,
+    dfeccom2_column: Option<usize>,
+) -> Option<&'a str> {
     if header == "original_amount" {
         return Some(&row[13]);
+    }
+    if header == "dfeccom2" {
+        return dfeccom2_column.and_then(|column| row.get(column).map(String::as_str));
     }
     if let Some((_, index)) = EXTRA_FIELDS.iter().find(|(name, _)| *name == header) {
         return Some(&row[*index]);
@@ -1503,104 +1549,79 @@ fn extend_journal(data: &[u8], metadata_headers: &[&str]) -> Result<Vec<u8>, Box
     Ok(writer.into_inner()?)
 }
 
-fn metadata_headers_for_len(length: usize) -> Result<Vec<&'static str>, Box<dyn Error>> {
-    match length {
-        value if value == INPUT_HEADERS.len() => Ok(Vec::new()),
-        value if value == INPUT_HEADERS.len() + CTMOVI32_METADATA_HEADERS.len() => {
-            Ok(CTMOVI32_METADATA_HEADERS.to_vec())
-        }
-        value
-            if value
-                == INPUT_HEADERS.len()
-                    + CTMOVI32_METADATA_HEADERS.len()
-                    + CTMOVI40_METADATA_HEADERS.len() =>
-        {
-            Ok(CTMOVI32_METADATA_HEADERS
-                .into_iter()
-                .chain(CTMOVI40_METADATA_HEADERS)
-                .collect())
-        }
-        value
-            if value
-                == INPUT_HEADERS.len()
-                    + CTMOVI32_METADATA_HEADERS.len()
-                    + CTMOVI40_METADATA_HEADERS.len()
-                    + CTMOVI40_DETAIL_METADATA_HEADERS_V1.len() =>
-        {
-            Ok(CTMOVI32_METADATA_HEADERS
-                .into_iter()
-                .chain(CTMOVI40_METADATA_HEADERS)
-                .chain(CTMOVI40_DETAIL_METADATA_HEADERS_V1)
-                .collect())
-        }
-        value
-            if value
-                == INPUT_HEADERS.len()
-                    + CTMOVI32_METADATA_HEADERS.len()
-                    + CTMOVI40_METADATA_HEADERS.len()
-                    + CTMOVI40_DETAIL_METADATA_HEADERS.len() =>
-        {
-            Ok(CTMOVI32_METADATA_HEADERS
-                .into_iter()
-                .chain(CTMOVI40_METADATA_HEADERS)
-                .chain(CTMOVI40_DETAIL_METADATA_HEADERS)
-                .collect())
-        }
-        value
-            if value
-                == INPUT_HEADERS.len()
-                    + CTMOVI32_METADATA_HEADERS.len()
-                    + CTMOVI40_METADATA_HEADERS.len()
-                    + CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE.len() =>
-        {
-            Ok(CTMOVI32_METADATA_HEADERS
-                .into_iter()
-                .chain(CTMOVI40_METADATA_HEADERS)
-                .chain(CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE)
-                .collect())
-        }
-        value
-            if value
-                == INPUT_HEADERS.len()
-                    + CTMOVI32_METADATA_HEADERS.len()
-                    + CTMOVI54_DETAIL_METADATA_HEADERS.len() =>
-        {
-            Ok(CTMOVI32_METADATA_HEADERS
-                .into_iter()
-                .chain(CTMOVI54_DETAIL_METADATA_HEADERS)
-                .collect())
-        }
-        _ => Err("CSV columns must match the exported voucher-import template, optionally followed by CTMOVI32, CTMOVI40, or CTMOVI54 metadata".into()),
-    }
+fn metadata_headers_for_headers(
+    headers: &csv::StringRecord,
+) -> Result<Vec<&'static str>, Box<dyn Error>> {
+    let actual = headers.iter().skip(INPUT_HEADERS.len()).collect::<Vec<_>>();
+    let ctmovi32_40 = combined_metadata(&[&CTMOVI32_METADATA_HEADERS, &CTMOVI40_METADATA_HEADERS]);
+    let ctmovi32_40_detail_v1 = combined_metadata(&[
+        &CTMOVI32_METADATA_HEADERS,
+        &CTMOVI40_METADATA_HEADERS,
+        &CTMOVI40_DETAIL_METADATA_HEADERS_V1,
+    ]);
+    let ctmovi32_40_detail_v2 = combined_metadata(&[
+        &CTMOVI32_METADATA_HEADERS,
+        &CTMOVI40_METADATA_HEADERS,
+        &CTMOVI40_DETAIL_METADATA_HEADERS_V2,
+    ]);
+    let ctmovi32_40_detail_v2_te = combined_metadata(&[
+        &CTMOVI32_METADATA_HEADERS,
+        &CTMOVI40_METADATA_HEADERS,
+        &CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_V1,
+    ]);
+    let ctmovi32_40_detail = combined_metadata(&[
+        &CTMOVI32_METADATA_HEADERS,
+        &CTMOVI40_METADATA_HEADERS,
+        &CTMOVI40_DETAIL_METADATA_HEADERS,
+    ]);
+    let ctmovi32_40_detail_te = combined_metadata(&[
+        &CTMOVI32_METADATA_HEADERS,
+        &CTMOVI40_METADATA_HEADERS,
+        &CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE,
+    ]);
+    let ctmovi32_54 = combined_metadata(&[
+        &CTMOVI32_METADATA_HEADERS,
+        &CTMOVI54_DETAIL_METADATA_HEADERS,
+    ]);
+    let layouts = [
+        Vec::new(),
+        CTMOVI32_METADATA_HEADERS.to_vec(),
+        ctmovi32_40,
+        ctmovi32_40_detail_v1,
+        ctmovi32_40_detail_v2,
+        ctmovi32_40_detail_v2_te,
+        ctmovi32_40_detail,
+        ctmovi32_40_detail_te,
+        ctmovi32_54,
+    ];
+    layouts
+        .into_iter()
+        .find(|expected| expected == &actual)
+        .ok_or_else(|| {
+            "voucher-import metadata columns must match a supported CTMOVI32, CTMOVI40, or CTMOVI54 layout"
+                .into()
+        })
 }
 
-fn detail_metadata_len(input_length: usize) -> usize {
-    if input_length
-        == INPUT_HEADERS.len()
-            + CTMOVI32_METADATA_HEADERS.len()
-            + CTMOVI40_METADATA_HEADERS.len()
-            + CTMOVI40_DETAIL_METADATA_HEADERS_V1.len()
-    {
-        CTMOVI40_DETAIL_METADATA_HEADERS_V1.len()
-    } else if input_length
-        == INPUT_HEADERS.len()
-            + CTMOVI32_METADATA_HEADERS.len()
-            + CTMOVI40_METADATA_HEADERS.len()
-            + CTMOVI40_DETAIL_METADATA_HEADERS.len()
-    {
-        CTMOVI40_DETAIL_METADATA_HEADERS.len()
-    } else if input_length
-        == INPUT_HEADERS.len()
-            + CTMOVI32_METADATA_HEADERS.len()
-            + CTMOVI40_METADATA_HEADERS.len()
-            + CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE.len()
-    {
+fn combined_metadata(sections: &[&[&'static str]]) -> Vec<&'static str> {
+    sections
+        .iter()
+        .flat_map(|section| section.iter().copied())
+        .collect()
+}
+
+fn detail_metadata_len(metadata_headers: &[&str]) -> usize {
+    if metadata_headers.ends_with(&CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE) {
         CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE.len()
-    } else if input_length
-        == INPUT_HEADERS.len()
-            + CTMOVI32_METADATA_HEADERS.len()
-            + CTMOVI54_DETAIL_METADATA_HEADERS.len()
-    {
+    } else if metadata_headers.ends_with(&CTMOVI40_DETAIL_METADATA_HEADERS) {
+        CTMOVI40_DETAIL_METADATA_HEADERS.len()
+    } else if metadata_headers.ends_with(&CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_V1) {
+        CTMOVI40_DETAIL_METADATA_HEADERS_WITH_TE_V1.len()
+    } else if metadata_headers.ends_with(&CTMOVI40_DETAIL_METADATA_HEADERS_V2) {
+        CTMOVI40_DETAIL_METADATA_HEADERS_V2.len()
+    } else if metadata_headers.ends_with(&CTMOVI40_DETAIL_METADATA_HEADERS_V1) {
+        CTMOVI40_DETAIL_METADATA_HEADERS_V1.len()
+    } else if metadata_headers.ends_with(&CTMOVI54_DETAIL_METADATA_HEADERS) {
         CTMOVI54_DETAIL_METADATA_HEADERS.len()
     } else {
         0

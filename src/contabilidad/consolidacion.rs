@@ -681,6 +681,7 @@ pub(crate) fn escribir_saldos_documento_verificados(
     let mut reader = csv::Reader::from_path(journal)?;
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
+    let document_commit_date = headers.iter().position(|header| header == "dfeccom2");
     let account = column(&headers, "account")?;
     let has_te_amount = headers.iter().any(|header| header == "te_amount");
     let mut document_columns = None;
@@ -707,11 +708,19 @@ pub(crate) fn escribir_saldos_documento_verificados(
             if vouchers::journal_row_is_deleted(&row, deleted, line)? {
                 continue;
             }
-            let row_date = row.get(date).ok_or("journal date is missing")?;
-            if !comprobantes::valid_date(row_date) {
+            let journal_date = row.get(date).ok_or("journal date is missing")?;
+            if !comprobantes::valid_date(journal_date) {
                 return Err(format!("journal row {line}: invalid date").into());
             }
-            if accounting_month_from_date(row_date)? > month {
+            let balance_date = document_commit_date
+                .and_then(|column| row.get(column))
+                .map(str::trim)
+                .filter(|date| !date.is_empty())
+                .unwrap_or(journal_date);
+            if !comprobantes::valid_date(balance_date) {
+                return Err(format!("journal row {line}: invalid DFECCOM2 date").into());
+            }
+            if accounting_month_from_date(balance_date)? > month {
                 continue;
             }
             let account_code = row.get(account).ok_or("journal account is missing")?;
