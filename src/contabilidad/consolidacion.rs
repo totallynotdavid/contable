@@ -801,6 +801,7 @@ fn escribir_saldos_cuenta_verificados(
         "month",
         "account",
         "annex_type",
+        "balance_level",
         "annex",
         "mn_opening_balance",
         "mn_prior_balance",
@@ -811,10 +812,16 @@ fn escribir_saldos_cuenta_verificados(
         "parity_status",
     ])?;
     for ((account, annex_type, annex), balance) in totals {
+        let balance_level = account_settings
+            .get(&account)
+            .ok_or_else(|| format!("balance account {account} is missing from the chart"))?
+            .balance_level
+            .code();
         writer.write_record([
             month_code.as_str(),
             account.as_str(),
             annex_type.as_str(),
+            balance_level,
             annex.as_str(),
             money(balance.mn_opening).as_str(),
             money(balance.mn_prior).as_str(),
