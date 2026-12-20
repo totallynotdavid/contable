@@ -6,7 +6,13 @@ pub(super) fn route(args: &mut [OsString]) {
         && args.get(2).is_some_and(|operation| {
             matches!(
                 operation.to_str(),
-                Some("validar" | "generar" | "generar-registrar")
+                Some(
+                    "validar"
+                        | "generar"
+                        | "generar-por-moneda"
+                        | "generar-registrar"
+                        | "generar-registrar-por-moneda"
+                )
             )
         })
     {

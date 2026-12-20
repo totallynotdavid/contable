@@ -1,15 +1,15 @@
 use crate::contabilidad::importes::money;
 use crate::contabilidad::{
     balance_dimensions::BalanceLevel, comprobantes, consolidacion, ctcier01, ctutil22,
-    lado_asiento::LadoAsiento, periodos, plan_de_cuentas,
+    lado_asiento::LadoAsiento, numeracion_comprobantes, periodos, plan_de_cuentas,
 };
 use crate::vouchers::{self, column};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     error::Error,
     fs,
-    io::Write,
-    path::Path,
+    io::{self, Write},
+    path::{Path, PathBuf},
 };
 
 struct PeriodoApertura {
@@ -261,6 +261,67 @@ pub fn generar(
 }
 
 #[allow(clippy::too_many_arguments)]
+pub fn generar_por_moneda(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_accounts: &Path,
+    closing_rules: &Path,
+    opening_date: &str,
+    mn_output: &Path,
+    us_output: &Path,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let inputs = apertura_inputs(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    );
+    let snapshot = capturar_entradas(&inputs)?;
+    let period = periodo_apertura(opening_date)?;
+    let accounts = validar_requisitos(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        &period,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    )?;
+    let mn_balances =
+        calcular_saldos_de_apertura(prior_journal, &accounts, period.prior_month, "MN")?;
+    let us_balances =
+        calcular_saldos_de_apertura(prior_journal, &accounts, period.prior_month, "US")?;
+    let templates =
+        plantillas_por_moneda(&mn_balances, &us_balances, opening_date, &period.subjournal)?;
+    validar_entradas_sin_cambios(&snapshot)?;
+    comprobantes::write_new_files(
+        &[(mn_output, &templates[0]), (us_output, &templates[1])],
+        &inputs,
+    )?;
+    escribir_resumen_plantillas_por_moneda(&templates, mn_output, us_output, out)
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn generar_y_registrar(
     prior_periods: &Path,
     prior_states: &Path,
@@ -339,6 +400,126 @@ pub fn generar_y_registrar(
         &additional_inputs,
         out,
     )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn generar_y_registrar_por_moneda(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_states: &Path,
+    current_journal: &Path,
+    current_accounts: &Path,
+    closing_rules: &Path,
+    numbering: &Path,
+    subjournals: &Path,
+    opening_date: &str,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+    current_cost_centers: Option<&Path>,
+    current_annexes: Option<&Path>,
+    current_document_types: Option<&Path>,
+    journal_output: &Path,
+    states_output: &Path,
+    numbering_output: &Path,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let inputs = [
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_states,
+        current_journal,
+        current_accounts,
+        closing_rules,
+        numbering,
+        subjournals,
+    ]
+    .into_iter()
+    .chain(prior_cost_centers)
+    .chain(prior_annexes)
+    .chain(prior_document_types)
+    .chain(current_cost_centers)
+    .chain(current_annexes)
+    .chain(current_document_types)
+    .collect::<Vec<_>>();
+    let snapshot = capturar_entradas(&inputs)?;
+    let period = periodo_apertura(opening_date)?;
+    let accounts = validar_requisitos(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        &period,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    )?;
+    let mn_balances =
+        calcular_saldos_de_apertura(prior_journal, &accounts, period.prior_month, "MN")?;
+    let us_balances =
+        calcular_saldos_de_apertura(prior_journal, &accounts, period.prior_month, "US")?;
+    let templates =
+        plantillas_por_moneda(&mn_balances, &us_balances, opening_date, &period.subjournal)?;
+    let mut numbering_data = numeracion_comprobantes::read_or_empty(numbering)?;
+    let subjournal_data = fs::read(subjournals)?;
+    let mut voucher_templates = Vec::new();
+    let mut voucher_currencies = Vec::new();
+    for (currency, template) in [
+        ("MN", templates[0].as_slice()),
+        ("US", templates[1].as_slice()),
+    ] {
+        if plantilla_tiene_detalles(template)? {
+            let (_, numbered, updated_numbering) =
+                comprobantes::number_voucher(template, &numbering_data, &subjournal_data)?;
+            numbering_data = updated_numbering;
+            voucher_templates.push(numbered);
+            voucher_currencies.push(currency);
+        }
+    }
+    if voucher_templates.is_empty() {
+        return Err("no opening balances for either currency".into());
+    }
+    let (journal_data, states_data, registered) = comprobantes::registrar_secuencia(
+        current_periods,
+        current_states,
+        current_journal,
+        &voucher_templates,
+        current_accounts,
+        subjournals,
+        current_cost_centers,
+        current_annexes,
+        current_document_types,
+        None,
+        false,
+    )?;
+    validar_entradas_sin_cambios(&snapshot)?;
+    comprobantes::write_new_files(
+        &[
+            (journal_output, &journal_data),
+            (states_output, &states_data),
+            (numbering_output, &numbering_data),
+        ],
+        &inputs,
+    )?;
+    let mut writer = csv::Writer::from_writer(&mut out);
+    writer.write_record(["currency", "subjournal", "voucher"])?;
+    for ((subjournal, voucher), currency) in registered.iter().zip(voucher_currencies) {
+        writer.write_record([currency, subjournal, voucher])?;
+    }
+    writer.flush()?;
+    Ok(())
 }
 
 pub fn validar_con_equivalencias(
@@ -447,6 +628,89 @@ pub fn generar_con_equivalencias(
         currency,
     )?;
     escribir_plantilla(&balances, opening_date, &period.subjournal, currency, out)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn generar_con_equivalencias_por_moneda(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_accounts: &Path,
+    closing_rules: &Path,
+    equivalences: &Path,
+    opening_date: &str,
+    mn_output: &Path,
+    us_output: &Path,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut inputs = apertura_inputs(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    );
+    inputs.push(equivalences);
+    let snapshot = capturar_entradas(&inputs)?;
+    let period = periodo_apertura(opening_date)?;
+    let (prior, current, mappings) = validar_requisitos_con_equivalencias(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        equivalences,
+        &period,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    )?;
+    validar_mapeos_con_diario(
+        prior_journal,
+        &prior,
+        &current,
+        &mappings,
+        period.prior_month,
+    )?;
+    let mn_balances = calcular_saldos_de_apertura_mapeado(
+        prior_journal,
+        &prior,
+        &current,
+        &mappings,
+        period.prior_month,
+        "MN",
+    )?;
+    let us_balances = calcular_saldos_de_apertura_mapeado(
+        prior_journal,
+        &prior,
+        &current,
+        &mappings,
+        period.prior_month,
+        "US",
+    )?;
+    let templates =
+        plantillas_por_moneda(&mn_balances, &us_balances, opening_date, &period.subjournal)?;
+    validar_entradas_sin_cambios(&snapshot)?;
+    comprobantes::write_new_files(
+        &[(mn_output, &templates[0]), (us_output, &templates[1])],
+        &inputs,
+    )?;
+    escribir_resumen_plantillas_por_moneda(&templates, mn_output, us_output, out)
 }
 
 fn validar_requisitos_con_equivalencias(
@@ -638,6 +902,9 @@ fn calcular_saldos_de_apertura_mapeado(
         } else if currency == "US" {
             mn_amount = 0;
         }
+        if mn_amount == 0 && us_amount == 0 {
+            continue;
+        }
         let account_code = &row[account];
         let source_settings = prior_accounts
             .get(account_code)
@@ -746,20 +1013,7 @@ fn escribir_plantilla(
         .enumerate()
         .map(|(position, (name, _))| (name.as_str(), position))
         .collect();
-    let mut output_headers = Vec::new();
-    let mut amount_columns_written = false;
-    for name in &saldos.headers {
-        match name.as_ref() {
-            "currency" => {}
-            "amount" | "mn_amount" | "us_amount" if !amount_columns_written => {
-                output_headers.push("mn_amount".to_owned());
-                output_headers.push("us_amount".to_owned());
-                amount_columns_written = true;
-            }
-            "amount" | "mn_amount" | "us_amount" => {}
-            _ => output_headers.push(name.to_owned()),
-        }
-    }
+    let output_headers = encabezados_plantilla(saldos);
     let mut output_rows = Vec::new();
     for balances in saldos.balances.values() {
         let mn_balance = if includes_currency(currency, "MN") {
@@ -819,6 +1073,143 @@ fn escribir_plantilla(
     writer.write_record(&output_headers)?;
     for row in output_rows {
         writer.write_record(row)?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
+fn encabezados_plantilla(saldos: &SaldosApertura) -> Vec<String> {
+    let mut output_headers = Vec::new();
+    let mut amount_columns_written = false;
+    for name in &saldos.headers {
+        match name.as_ref() {
+            "currency" => {}
+            "amount" | "mn_amount" | "us_amount" if !amount_columns_written => {
+                output_headers.push("mn_amount".to_owned());
+                output_headers.push("us_amount".to_owned());
+                amount_columns_written = true;
+            }
+            "amount" | "mn_amount" | "us_amount" => {}
+            _ => output_headers.push(name.to_owned()),
+        }
+    }
+    output_headers
+}
+
+fn plantillas_por_moneda(
+    mn_saldos: &SaldosApertura,
+    us_saldos: &SaldosApertura,
+    opening_date: &str,
+    subjournal: &str,
+) -> Result<[Vec<u8>; 2], Box<dyn Error>> {
+    Ok([
+        plantilla_por_moneda(mn_saldos, opening_date, subjournal, "MN")?,
+        plantilla_por_moneda(us_saldos, opening_date, subjournal, "US")?,
+    ])
+}
+
+fn plantilla_por_moneda(
+    saldos: &SaldosApertura,
+    opening_date: &str,
+    subjournal: &str,
+    currency: &str,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let has_balance = saldos.balances.values().any(|balance| match currency {
+        "MN" => balance.currencies[0] != 0,
+        "US" => balance.currencies[1] != 0,
+        _ => false,
+    });
+    let mut template = Vec::new();
+    if has_balance {
+        escribir_plantilla(saldos, opening_date, subjournal, currency, &mut template)?;
+    } else {
+        let mut writer = csv::Writer::from_writer(&mut template);
+        writer.write_record(encabezados_plantilla(saldos))?;
+        writer.flush()?;
+    }
+    Ok(template)
+}
+
+fn plantilla_tiene_detalles(template: &[u8]) -> Result<bool, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(template);
+    Ok(reader.records().next().transpose()?.is_some())
+}
+
+fn apertura_inputs<'a>(
+    prior_periods: &'a Path,
+    prior_states: &'a Path,
+    prior_journal: &'a Path,
+    prior_accounts: &'a Path,
+    prior_rates: &'a Path,
+    current_periods: &'a Path,
+    current_accounts: &'a Path,
+    closing_rules: &'a Path,
+    prior_cost_centers: Option<&'a Path>,
+    prior_annexes: Option<&'a Path>,
+    prior_document_types: Option<&'a Path>,
+) -> Vec<&'a Path> {
+    [
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+    ]
+    .into_iter()
+    .chain(prior_cost_centers)
+    .chain(prior_annexes)
+    .chain(prior_document_types)
+    .collect()
+}
+
+fn capturar_entradas(inputs: &[&Path]) -> Result<Vec<(PathBuf, Option<Vec<u8>>)>, Box<dyn Error>> {
+    inputs
+        .iter()
+        .map(|path| Ok(((*path).to_owned(), leer_entrada_opcional(path)?)))
+        .collect()
+}
+
+fn validar_entradas_sin_cambios(
+    snapshot: &[(PathBuf, Option<Vec<u8>>)],
+) -> Result<(), Box<dyn Error>> {
+    for (path, original) in snapshot {
+        if &leer_entrada_opcional(path)? != original {
+            return Err(format!(
+                "opening inputs changed during generation: {}; retry with a stable dataset",
+                path.display()
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
+fn leer_entrada_opcional(path: &Path) -> Result<Option<Vec<u8>>, io::Error> {
+    match fs::read(path) {
+        Ok(data) => Ok(Some(data)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn escribir_resumen_plantillas_por_moneda(
+    templates: &[Vec<u8>; 2],
+    mn_output: &Path,
+    us_output: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["currency", "output", "detail_rows"])?;
+    for (currency, template, path) in [
+        ("MN", templates[0].as_slice(), mn_output),
+        ("US", templates[1].as_slice(), us_output),
+    ] {
+        let mut reader = csv::Reader::from_reader(template);
+        let rows = reader.records().count();
+        writer.write_record([currency, &path.display().to_string(), &rows.to_string()])?;
     }
     writer.flush()?;
     Ok(())

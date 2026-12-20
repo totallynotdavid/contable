@@ -90,12 +90,12 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
         &prior_journal,
         concat!(
             "date,subjournal,voucher,currency,account,side,amount,source_ref\n",
-            "2024-12-31,99,120001,MN,101,D,100.00,cash\n",
-            "2024-12-31,99,120001,MN,201,H,100.00,equity\n",
+            "2024-12-31,99,120001,MN,101,D,100.00,cash-mn\n",
+            "2024-12-31,99,120001,MN,201,H,100.00,equity-mn\n",
             "2024-12-31,99,120001,MN,301,D,10.00,revenue-debit\n",
             "2024-12-31,99,120001,MN,301,H,10.00,revenue-credit\n",
-            "2024-12-31,99,120001,US,101,H,5.00,cash\n",
-            "2024-12-31,99,120001,US,201,D,5.00,equity\n",
+            "2024-12-31,99,120001,US,101,H,5.00,cash-us\n",
+            "2024-12-31,99,120001,US,201,D,5.00,equity-us\n",
         ),
     )
     .unwrap();
@@ -200,8 +200,8 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
         String::from_utf8(opening_mn.stdout.clone()).unwrap(),
         concat!(
             "date,subjournal,voucher,account,side,mn_amount,us_amount,source_ref\n",
-            "2025-01-15,00,AUTO,101,D,100.00,,cash\n",
-            "2025-01-15,00,AUTO,201,H,100.00,,equity\n",
+            "2025-01-15,00,AUTO,101,D,100.00,,cash-mn\n",
+            "2025-01-15,00,AUTO,201,H,100.00,,equity-mn\n",
         )
     );
 
@@ -227,8 +227,8 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
         String::from_utf8(opening_us.stdout.clone()).unwrap(),
         concat!(
             "date,subjournal,voucher,account,side,mn_amount,us_amount,source_ref\n",
-            "2025-01-15,00,AUTO,101,H,,5.00,cash\n",
-            "2025-01-15,00,AUTO,201,D,,5.00,equity\n",
+            "2025-01-15,00,AUTO,101,H,,5.00,cash-us\n",
+            "2025-01-15,00,AUTO,201,D,,5.00,equity-us\n",
         )
     );
 
@@ -254,10 +254,10 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
         String::from_utf8(opening_bimonetary.stdout.clone()).unwrap(),
         concat!(
             "date,subjournal,voucher,account,side,mn_amount,us_amount,source_ref\n",
-            "2025-01-15,00,AUTO,101,D,100.00,,cash\n",
-            "2025-01-15,00,AUTO,101,H,,5.00,cash\n",
-            "2025-01-15,00,AUTO,201,D,,5.00,equity\n",
-            "2025-01-15,00,AUTO,201,H,100.00,,equity\n",
+            "2025-01-15,00,AUTO,101,D,100.00,,\n",
+            "2025-01-15,00,AUTO,101,H,,5.00,\n",
+            "2025-01-15,00,AUTO,201,D,,5.00,\n",
+            "2025-01-15,00,AUTO,201,H,100.00,,\n",
         )
     );
 
@@ -312,6 +312,177 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
         ),
     )
     .unwrap();
+
+    let mn_template_path = dir.join("opening-per-currency-mn.csv");
+    let us_template_path = dir.join("opening-per-currency-us.csv");
+    let separate_templates = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctmovi25", "generar-por-moneda"])
+        .arg(&prior_periods)
+        .arg(&prior_states)
+        .arg(&prior_journal)
+        .arg(&prior_accounts)
+        .arg(&prior_rates)
+        .arg(&current_periods)
+        .arg(&current_accounts)
+        .arg(prior_journal.with_file_name("closing.csv"))
+        .arg("2025-01-15")
+        .arg(&mn_template_path)
+        .arg(&us_template_path)
+        .args(["-", "-", "-"])
+        .output()
+        .unwrap();
+    assert!(
+        separate_templates.status.success(),
+        "{}",
+        String::from_utf8_lossy(&separate_templates.stderr)
+    );
+    assert_eq!(
+        fs::read_to_string(&mn_template_path).unwrap(),
+        concat!(
+            "date,subjournal,voucher,account,side,mn_amount,us_amount,source_ref\n",
+            "2025-01-15,00,AUTO,101,D,100.00,,cash-mn\n",
+            "2025-01-15,00,AUTO,201,H,100.00,,equity-mn\n",
+        )
+    );
+    assert_eq!(
+        fs::read_to_string(&us_template_path).unwrap(),
+        concat!(
+            "date,subjournal,voucher,account,side,mn_amount,us_amount,source_ref\n",
+            "2025-01-15,00,AUTO,101,H,,5.00,cash-us\n",
+            "2025-01-15,00,AUTO,201,D,,5.00,equity-us\n",
+        )
+    );
+
+    let equivalences = dir.join("account-equivalences.csv");
+    fs::write(
+        &equivalences,
+        "source_account,target_account\n101,101\n201,201\n301,301\n",
+    )
+    .unwrap();
+    let mapped_mn = dir.join("mapped-opening-mn.csv");
+    let mapped_us = dir.join("mapped-opening-us.csv");
+    let mapped_templates = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctutil30", "generar-por-moneda"])
+        .arg(&prior_periods)
+        .arg(&prior_states)
+        .arg(&prior_journal)
+        .arg(&prior_accounts)
+        .arg(&prior_rates)
+        .arg(&current_periods)
+        .arg(&current_accounts)
+        .arg(prior_journal.with_file_name("closing.csv"))
+        .arg(&equivalences)
+        .arg("2025-01-15")
+        .arg(&mapped_mn)
+        .arg(&mapped_us)
+        .args(["-", "-", "-"])
+        .output()
+        .unwrap();
+    assert!(
+        mapped_templates.status.success(),
+        "{}",
+        String::from_utf8_lossy(&mapped_templates.stderr)
+    );
+    assert_eq!(
+        fs::read_to_string(&mapped_mn).unwrap(),
+        fs::read_to_string(&mn_template_path).unwrap()
+    );
+    assert_eq!(
+        fs::read_to_string(&mapped_us).unwrap(),
+        fs::read_to_string(&us_template_path).unwrap()
+    );
+
+    let separate_journal = dir.join("current-journal-per-currency.csv");
+    let separate_states = dir.join("current-states-per-currency.csv");
+    let separate_numbering = dir.join("current-numbering-per-currency.csv");
+    let separate_registration = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctmovi25", "generar-registrar-por-moneda"])
+        .arg(&prior_periods)
+        .arg(&prior_states)
+        .arg(&prior_journal)
+        .arg(&prior_accounts)
+        .arg(&prior_rates)
+        .arg(&current_periods)
+        .arg(&current_states)
+        .arg(&current_journal)
+        .arg(&current_accounts)
+        .arg(prior_journal.with_file_name("closing.csv"))
+        .arg(&current_numbering)
+        .arg(&subjournals)
+        .arg("2025-01-15")
+        .args(["-", "-", "-", "-", "-", "-"])
+        .arg(&separate_journal)
+        .arg(&separate_states)
+        .arg(&separate_numbering)
+        .output()
+        .unwrap();
+    assert!(
+        separate_registration.status.success(),
+        "{}",
+        String::from_utf8_lossy(&separate_registration.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(separate_registration.stdout).unwrap(),
+        concat!(
+            "currency,subjournal,voucher\n",
+            "MN,00,010001\n",
+            "US,00,010002\n",
+        )
+    );
+    let separate_journal_data = fs::read_to_string(&separate_journal).unwrap();
+    assert!(separate_journal_data.contains("2025-01-15,00,010001,MN,101,D,100.00"));
+    assert!(separate_journal_data.contains("2025-01-15,00,010002,US,101,H,5.00"));
+    assert!(separate_journal_data.contains("2025-01-15,00,010002,US,201,D,5.00"));
+    assert!(separate_journal_data.contains("2025-01-15,00,010001,MN,101,D,100.00,cash-mn"));
+    assert!(separate_journal_data.contains("2025-01-15,00,010002,US,101,H,5.00,cash-us"));
+    assert_eq!(
+        fs::read_to_string(&separate_states).unwrap(),
+        concat!(
+            "date,subjournal,voucher,status,finalized_hash\n",
+            "2025-01-15,00,010001,P,\n",
+            "2025-01-15,00,010002,P,\n",
+        )
+    );
+    assert_eq!(
+        fs::read_to_string(&separate_numbering).unwrap(),
+        "month,subjournal,last_number\n2025-01,00,0002\n"
+    );
+
+    let exhausted_numbering = dir.join("exhausted-numbering.csv");
+    fs::write(
+        &exhausted_numbering,
+        "month,subjournal,last_number\n2025-01,00,9998\n",
+    )
+    .unwrap();
+    let failed_journal = dir.join("failed-journal.csv");
+    let failed_states = dir.join("failed-states.csv");
+    let failed_numbering = dir.join("failed-numbering.csv");
+    let failed_registration = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["asientos-apertura", "generar-registrar-por-moneda"])
+        .arg(&prior_periods)
+        .arg(&prior_states)
+        .arg(&prior_journal)
+        .arg(&prior_accounts)
+        .arg(&prior_rates)
+        .arg(&current_periods)
+        .arg(&current_states)
+        .arg(&current_journal)
+        .arg(&current_accounts)
+        .arg(prior_journal.with_file_name("closing.csv"))
+        .arg(&exhausted_numbering)
+        .arg(&subjournals)
+        .arg("2025-01-15")
+        .args(["-", "-", "-", "-", "-", "-"])
+        .arg(&failed_journal)
+        .arg(&failed_states)
+        .arg(&failed_numbering)
+        .output()
+        .unwrap();
+    assert!(!failed_registration.status.success());
+    assert!(String::from_utf8_lossy(&failed_registration.stderr).contains("numbering exhausted"));
+    assert!(!failed_journal.exists());
+    assert!(!failed_states.exists());
+    assert!(!failed_numbering.exists());
 
     let bimonetary_template = dir.join("opening-bimonetary.csv");
     fs::write(&bimonetary_template, opening_bimonetary.stdout).unwrap();
