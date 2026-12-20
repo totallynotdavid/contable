@@ -12007,7 +12007,10 @@ The cutoff month must have a recorded consolidation. The command verifies
 consolidated history and finalized voucher hashes through that month, then
 writes `balances-YYYY-MM.csv` for each recorded month and `balances.csv` for
 the cutoff into a new output directory. `rebuild.csv` lists the snapshots and
-their parity status. The command does not modify its input files.
+their parity status. Before publishing, the command compares the period file
+and each dataset input with the values captured at the start. A changed input
+aborts the rebuild and removes staging. The command does not modify its input
+files.
 
 Manual §12.9 p.535 describes initializing the legacy CBA0213, CCT0213,
 CCA0213, and CCM0213 files after corruption, then consolidating each month
