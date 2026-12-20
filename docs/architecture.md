@@ -1986,6 +1986,15 @@ debit, credit, and net amounts separate. It interprets the account range as
 destination center accounts and groups them by a two- or three-digit prefix.
 The voucher-date period, range target, prefix grouping, net formula, opening
 balance, consolidation, and exact legacy report behavior remain unverified.
+[ctcost14.rs](../src/contabilidad/ctcost14.rs) adds the period form of the
+cost-element workpaper. It validates the complete journal and chart through the
+shared adapters, then selects cost-center accounts by the chosen currency,
+inclusive month and account ranges, and 2-, 3-, or combined account prefixes.
+It orders accounts by configured debit and credit destinations. Class-6
+consolidation is rejected while its calculation is unknown. The report shows
+movement net for the selected range; it has no recovered opening-balance rule.
+Its [Typst report](../reports/ctcost14.typ) marks calculation and layout parity
+partial.
 [elementos_costo.rs](../src/contabilidad/elementos_costo.rs) reads the supplied
 journal rows and emits movement and debit/credit balance totals by account and
 cost center for accounts marked as requiring a center. It orders rows by the

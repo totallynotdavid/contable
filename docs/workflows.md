@@ -7339,6 +7339,26 @@ The range target, voucher-date field, prefix grouping, net formula, opening
 balances, consolidation, and exact printed layout remain unverified, so the
 workpaper marks parity partial.
 
+Emit the period cost-element workpaper:
+
+```sh
+contable ctcost14 journal.csv accounts.csv centers.csv \
+  2025-01 2025-03 MN 60000 69999 both N S > ctcost14.csv
+typst compile --root / --input data=/path/to/ctcost14.csv \
+  reports/ctcost14.typ ctcost14.pdf
+```
+
+The period endpoints are inclusive. The workpaper selects the chosen currency
+and chart accounts marked `requires_cost_center`, then groups their journal
+movement by account and cost center. `2`, `3`, or `both` groups account codes
+by prefix. `N` leaves class-6 consolidation off; `S` is rejected because the
+legacy consolidation formula is not recovered. The period filter uses the
+journal `date` field as a native choice. Debit and credit show movement across
+the selected range. Net movement is not an opening or carried balance. The
+manual does not establish the account-range target, date basis, balance rule,
+prefix grouping, or exact printed layout, so both CSV and PDF mark the result
+partial.
+
 Report movements and balances for cost-center accounts:
 
 ```sh
