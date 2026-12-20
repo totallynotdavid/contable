@@ -1744,12 +1744,13 @@ registration templates from finalized balance-account rows
 grouped by configured balance level: account, account plus annex, or account
 plus annex and document identity. Required posting controls remain grouping
 dimensions. Conflicting optional journal fields are blanked within a group.
-Separate MN or US vouchers and one combined bimonetary voucher are supported;
-the currencies balance independently. It parses journal month prefixes as
-`MesContable` before comparing them with the prior-year cutoff. Its
-`generar-registrar` sends the generated template through the shared automatic
-registrar, which validates the target dataset, assigns the subjournal number,
-and writes journal, pending state, and numbering files together. It accepts
+Separate MN and US templates and one combined bimonetary template are
+supported; the currencies balance independently. `generar-por-moneda` writes
+one template for each currency and resolves optional fields within each
+currency. `generar-registrar-por-moneda` numbers and validates each nonempty
+template with the shared voucher sequence writer, then writes journal, pending
+state, and numbering files together. It parses journal month prefixes as
+`MesContable` before comparing them with the prior-year cutoff. It accepts
 source-year and target-year catalogs separately.
 [ctmovi25.rs](../src/cli/ctmovi25.rs) routes the legacy CTMOVI25 opening-entry
 commands to `asientos_apertura.rs`; its accounting rules stay in

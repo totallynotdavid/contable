@@ -12134,6 +12134,40 @@ contable comprobantes registrar-auto \
   subjournals.csv
 ```
 
+To create the legacy “un asiento por moneda” mode, generate separate MN and US
+templates. Use `-` for an unavailable prior catalog:
+
+```sh
+contable ctmovi25 generar-por-moneda \
+  prior-periods.csv prior-states.csv prior-journal.csv prior-accounts.csv \
+  prior-rates.csv current-periods.csv current-accounts.csv closing.csv \
+  2025-01-01 opening-mn.csv opening-us.csv \
+  - prior-annexes.csv prior-document-types.csv
+```
+
+The command writes one CSV per currency. A currency without opening balances
+gets a header-only CSV. The combined `AMBAS` template remains one voucher.
+For CTUTIL30, use `ctutil30 generar-por-moneda` with the same prior inputs,
+the equivalence CSV, and the two output paths.
+
+Register both currency templates in one operation with CTMOVI25:
+
+```sh
+contable ctmovi25 generar-registrar-por-moneda \
+  prior-periods.csv prior-states.csv prior-journal.csv prior-accounts.csv \
+  prior-rates.csv current-periods.csv current-states.csv current-journal.csv \
+  current-accounts.csv closing.csv numbering.csv subjournals.csv 2025-01-01 \
+  - prior-annexes.csv prior-document-types.csv \
+  - current-annexes.csv current-document-types.csv \
+  journal-next.csv states-next.csv numbering-next.csv
+```
+
+The command numbers and registers each nonempty currency template in one
+operation. It stages both vouchers before writing the journal, pending states,
+and numbering outputs. MN receives the next number before US. Exact empty-
+currency behavior and voucher ordering remain unverified against populated
+legacy output.
+
 The command checks the same prerequisites as `validar`, then derives balances
 for the selected currencies from finalized prior-year journal rows. It accepts
 `currency,amount` rows or bimonetary `mn_amount,us_amount` rows. It emits
@@ -12143,12 +12177,13 @@ annex, and level 3 by account, annex, document type, and document number
 (manual §4.1.1, pp.20–21; recovered CTMOVI25 and `A1CUENTA+A1CODANE+A1TIPDOC+A1NUMDOC`
 key). Required cost-center, area, due-date, document-reference, and payment
 method fields remain separate posting dimensions so registration can validate
-them. Optional detail fields are retained when their values agree within a
-group and blanked when they conflict. MN and US balances are kept separate and
-checked independently. If one account has opposite debit/credit balances across
-the two currencies, the template writes separate lines so each line has one
-side. The date is the opening date; the subjournal is `00` in January and `92`
-in another month. The voucher number is `AUTO`; `registrar-auto` assigns one
+them. Separate currency templates resolve optional detail fields from rows in
+their own currency. A combined template retains a detail value only when it
+agrees across the rows in its group. MN and US balances are checked
+independently. If one account has opposite debit/credit balances across the
+two currencies, the template writes separate lines so each line has one side.
+The date is the opening date; the subjournal is `00` in January and `92` in
+another month. The voucher number is `AUTO`; `registrar-auto` assigns one
 number to both currencies and writes one pending voucher. A mode with no
 nonzero balances in its selected currencies produces an error.
 

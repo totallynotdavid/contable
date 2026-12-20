@@ -7426,6 +7426,25 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             optional_path(&args, 16),
             io::stdout().lock(),
         )
+    } else if args.len() == 18 && args[1] == "ctutil30" && args[2] == "generar-por-moneda" {
+        contabilidad::ctutil30::generar_por_moneda(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            &args[12].to_string_lossy(),
+            Path::new(&args[13]),
+            Path::new(&args[14]),
+            optional_path(&args, 15),
+            optional_path(&args, 16),
+            optional_path(&args, 17),
+            io::stdout().lock(),
+        )
     } else if matches!(args.len(), 12 | 13 | 16)
         && args[1] == "asientos-apertura"
         && args[2] == "validar"
@@ -7477,6 +7496,54 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             cost_centers,
             annexes,
             document_types,
+            io::stdout().lock(),
+        )
+    } else if args.len() == 25
+        && args[1] == "asientos-apertura"
+        && args[2] == "generar-registrar-por-moneda"
+    {
+        contabilidad::asientos_apertura::generar_y_registrar_por_moneda(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            Path::new(&args[13]),
+            Path::new(&args[14]),
+            &args[15].to_string_lossy(),
+            optional_path(&args, 16),
+            optional_path(&args, 17),
+            optional_path(&args, 18),
+            optional_path(&args, 19),
+            optional_path(&args, 20),
+            optional_path(&args, 21),
+            Path::new(&args[22]),
+            Path::new(&args[23]),
+            Path::new(&args[24]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 17 && args[1] == "asientos-apertura" && args[2] == "generar-por-moneda"
+    {
+        contabilidad::asientos_apertura::generar_por_moneda(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            &args[11].to_string_lossy(),
+            Path::new(&args[12]),
+            Path::new(&args[13]),
+            optional_path(&args, 14),
+            optional_path(&args, 15),
+            optional_path(&args, 16),
             io::stdout().lock(),
         )
     } else if args.len() == 26 && args[1] == "asientos-apertura" && args[2] == "generar-registrar" {
@@ -10140,7 +10207,13 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ctmovi25|asientos-apertura generar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES OPENING_DATE MN|US|AMBAS [PRIOR_COST_CENTERS] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
+            "       contable ctmovi25|asientos-apertura generar-por-moneda PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES OPENING_DATE MN_OUTPUT US_OUTPUT PRIOR_COST_CENTERS|- PRIOR_ANNEXES|- PRIOR_DOCUMENT_TYPES|-"
+        );
+        eprintln!(
             "       contable ctmovi25|asientos-apertura generar-registrar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_STATES CURRENT_JOURNAL CURRENT_ACCOUNTS CLOSING_RULES NUMBERING SUBJOURNALS OPENING_DATE MN|US|AMBAS PRIOR_COST_CENTERS|- PRIOR_ANNEXES|- PRIOR_DOCUMENT_TYPES|- CURRENT_COST_CENTERS|- CURRENT_ANNEXES|- CURRENT_DOCUMENT_TYPES|- JOURNAL_OUT STATES_OUT NUMBERING_OUT"
+        );
+        eprintln!(
+            "       contable ctmovi25|asientos-apertura generar-registrar-por-moneda PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_STATES CURRENT_JOURNAL CURRENT_ACCOUNTS CLOSING_RULES NUMBERING SUBJOURNALS OPENING_DATE PRIOR_COST_CENTERS|- PRIOR_ANNEXES|- PRIOR_DOCUMENT_TYPES|- CURRENT_COST_CENTERS|- CURRENT_ANNEXES|- CURRENT_DOCUMENT_TYPES|- JOURNAL_OUT STATES_OUT NUMBERING_OUT"
         );
         eprintln!("       contable ctutil05 crear-ejercicio COMPANIES.csv CODE YYYY DATA_ROOT");
         eprintln!(
@@ -10218,6 +10291,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!(
             "       contable ctutil30 generar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES EQUIVALENCES.csv OPENING_DATE MN|US|AMBAS PRIOR_COST_CENTERS|- PRIOR_ANNEXES|- PRIOR_DOCUMENT_TYPES|-"
+        );
+        eprintln!(
+            "       contable ctutil30 generar-por-moneda PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES EQUIVALENCES.csv OPENING_DATE MN_OUTPUT US_OUTPUT PRIOR_COST_CENTERS|- PRIOR_ANNEXES|- PRIOR_DOCUMENT_TYPES|-"
         );
         eprintln!("       {ASIENTOS_CIERRE_GENERAR_USAGE}");
         eprintln!("       {ASIENTOS_CIERRE_GENERAR_REGISTRAR_USAGE}");

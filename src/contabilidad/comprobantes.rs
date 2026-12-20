@@ -47,15 +47,12 @@ use metadata::{
     prepare_detail_conversion_schema, require_detail_conversion_metadata_for_modify,
     split_voucher_metadata,
 };
-use registro::{
-    Operacion, guardar_datos, normalize_voucher, number_voucher, optional_cents,
-    validate_edit_status,
-};
+use registro::{Operacion, guardar_datos, normalize_voucher, optional_cents, validate_edit_status};
 pub use registro::{
     PaymentProgramContext, agregar, agregar_automatico, modificar, registrar, registrar_automatico,
 };
 pub(crate) use registro::{
-    fixed_destination_rows, prepare_journal_automatic_schema,
+    fixed_destination_rows, number_voucher, prepare_journal_automatic_schema,
     prepare_journal_fixed_destination_schema, registrar_automatico_desde_datos,
     registrar_secuencia, unique_columns, write_voucher_rows,
 };

@@ -1199,7 +1199,7 @@ pub(super) fn guardar_datos(
     Ok(merged)
 }
 
-pub(super) fn number_voucher(
+pub(crate) fn number_voucher(
     template: &[u8],
     numbering: &[u8],
     subjournals: &[u8],
