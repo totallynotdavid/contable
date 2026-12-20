@@ -7781,7 +7781,10 @@ contable ctmovi40 plantilla year-map 2016 > year-map.csv
 The year-map template maps the exercise's two-digit suffix to that four-digit
 year. Add mappings for other years when the source contains dates from them.
 Populate the CC and CD templates from the corresponding SQL interface tables,
-then preview, validate, or import them:
+then preview, validate, or import them. The CD template includes `DTEIMPOR`.
+The importer also accepts older 41-column CD exports without it. When present,
+`DTEIMPOR` carries into the journal's `te_amount` field for consolidation
+snapshots.
 
 ```sh
 contable ctmovi40 previsualizar 2016 CC000116.csv CD000116.csv year-map.csv \
