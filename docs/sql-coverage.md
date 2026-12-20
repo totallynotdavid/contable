@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 121 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 101 are indexed and 301 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 122 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 102 are indexed and 300 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -105,6 +105,13 @@ manual's inclusive voucher range and all/missing selection over CSV status
 rows. The first voucher in the accounting month must exist. Status exports do
 not preserve whether a missing number was deleted or never used; SQL selection
 and persistence and exact report layout remain unverified.
+
+The SQL menu maps `CTVARI04` to the monthly voucher-detail report. Its recovered
+form exposes inclusive month and voucher ranges, a subjournal, and one/two-line
+spacing. The `ctvari04` route filters the native journal by voucher date and
+reuses the CSV/Typst voucher-detail report. The legacy month filter's date
+basis, SQL query behavior, amount projection, and printed layout remain
+unverified.
 
 The SQL menu maps `CTLIST13` to manual §7.6.6.9, Comparativo de Ventas por
 Cliente. The `ctlist13` command reads one CTREGV12 monthly CSV archive per month

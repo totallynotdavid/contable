@@ -1427,6 +1427,10 @@ unverified. The
 [ctmovi06.rs](../src/contabilidad/ctmovi06.rs) module exposes this report under
 the recovered SQL menu name. SQL selection and printed layout remain
 unverified. The
+[ctvari04.rs](../src/contabilidad/ctvari04.rs) module filters the shared report
+by an inclusive month range, subjournal, and voucher range. It uses the same
+CSV builder and Typst template; the legacy month-filter date basis remains
+unverified. The
 [detalle.rs](../src/contabilidad/comprobantes/detalle.rs) module validates
 configured annexes and supplied document references against the native annex
 and document type catalogs. Account settings make document references and due
