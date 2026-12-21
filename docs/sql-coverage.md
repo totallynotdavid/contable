@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 163 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 143 are indexed and 259 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 164 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 144 are indexed and 258 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
@@ -667,6 +667,14 @@ separate debit/credit totals. Rows labeled `MN/US` contribute the selected
 currency fields. It emits no opening or net balance. The recovered query,
 opening treatment, accumulator use, ordering, printed layout, and populated SQL
 comparison remain unverified.
+
+Manual §8.5.4 p.423 maps `CTCUEN04` to the annual month-by-account report. The
+exact `ctcuen04` CLI test checks currency, inclusive account and month ranges,
+opening and monthly balances, source preservation, and rendered Typst text.
+The route validates the complete journal against the chart before applying
+report filters. It uses journal dates and subjournal 00 as opening. Other
+opening-journal rules, status filtering, exact printed layout, and populated
+legacy comparison remain unverified.
 
 The recovered `CTMAYO06` form selects a month, currency, inclusive account
 range, class-separated sheets, standard or 6.1 heading mode, and one- or
