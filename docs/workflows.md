@@ -12181,7 +12181,8 @@ into a new output directory. `rebuild.csv` lists the snapshots and their
 parity status. Before publishing, the command compares the period file and
 each dataset input with the values captured at the start. A changed input
 aborts the rebuild and removes staging. The command does not modify its input
-files.
+files. Snapshot amounts must fit the recovered SQL `Numeric(14,2)` fields in
+CTANAR and CTANAC.
 
 Manual §12.9 p.535 describes initializing the legacy CBA0213, CCT0213,
 CCA0213, and CCM0213 files after corruption, then consolidating each month
