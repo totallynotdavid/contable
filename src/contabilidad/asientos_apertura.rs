@@ -34,6 +34,7 @@ struct SaldoApertura {
 #[derive(Default)]
 struct SaldoSnapshotApertura {
     amounts: [i128; 2],
+    document_date: Option<String>,
     legacy_dfecven2: Option<String>,
 }
 
@@ -1078,6 +1079,22 @@ fn calcular_saldos_de_apertura_mapeado(
         }
         balance.currencies = selected;
         if settings.balance_level == BalanceLevel::Document {
+            if let (Some(document_date), Some(position)) = (
+                snapshot.document_date.as_ref(),
+                detail_fields
+                    .iter()
+                    .position(|(name, _)| name == "document_date"),
+            ) {
+                balance.details[position] = Some(document_date.clone());
+            }
+            if let (Some(document_date), Some(position)) = (
+                snapshot.document_date.as_ref(),
+                detail_fields
+                    .iter()
+                    .position(|(name, _)| name == "legacy_dfecdoc2"),
+            ) {
+                balance.details[position] = Some(document_date.clone());
+            }
             if let (Some(legacy_dfecven2), Some(position)) = (
                 snapshot.legacy_dfecven2.as_ref(),
                 detail_fields
@@ -1170,6 +1187,9 @@ fn agregar_saldos_snapshot_apertura(
         .transpose()?;
     let document_number = document_snapshot
         .then(|| column(&headers, "document_number"))
+        .transpose()?;
+    let document_date = document_snapshot
+        .then(|| column(&headers, "document_date"))
         .transpose()?;
     let document_due_date = document_snapshot
         .then(|| column(&headers, "due_date"))
@@ -1265,6 +1285,16 @@ fn agregar_saldos_snapshot_apertura(
         let balance = totals.entry(key).or_default();
         for (total, value) in balance.amounts.iter_mut().zip(amount) {
             *total = total.checked_add(value).ok_or("opening balance overflow")?;
+        }
+        if balance.document_date.is_none() {
+            if let Some(column) = document_date {
+                balance.document_date = Some(
+                    row.get(column)
+                        .ok_or("balance snapshot document date is missing")?
+                        .trim()
+                        .to_owned(),
+                );
+            }
         }
         if balance.legacy_dfecven2.is_none() {
             if let Some(column) = document_due_date {
