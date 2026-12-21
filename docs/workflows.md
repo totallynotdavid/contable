@@ -5575,6 +5575,25 @@ contable ctcone12 consultar BANK_ACCOUNTS.csv STATEMENTS.csv 011 000101
 The SQL menu dump contains only the generic menu form for CTCONE12. Its SQL
 filters, persistence, and exact screen behavior remain unverified.
 
+### Import a BBVA statement with CTCONC10
+
+The SQL `frmCTCONC10` form selects a bank statement file and offers a
+`Consolidar ITF` checkbox. The Rust command accepts a normalized CSV using the
+`ctfoes02 importar` source columns. Supply bank, statement, source-account, and
+opening-balance values explicitly:
+
+```sh
+contable ctconc10 importar bank-accounts.csv document-types.csv \
+  statements.csv statement-movements.csv 011 000101 001234567890 500.00 \
+  bank-source.csv statements-new.csv statement-movements-new.csv \
+  --consolidar-itf
+```
+
+Omitting the ITF option keeps flagged rows separate. Pass
+`--sin-consolidar-itf` to state that mode explicitly. The form metadata does
+not establish the checkbox's initial value. The BBVA raw-file mapping, SQL
+persistence, and populated legacy comparison remain unverified.
+
 Register the reconciliation items still pending at the end of the month before
 reconciliation starts. Start from a header-only CSV and add one entry per
 document:

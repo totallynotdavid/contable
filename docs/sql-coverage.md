@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 127 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 107 are indexed and 295 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 128 unique module IDs. Of the
+403 unique IDs in the recovered SQL menu, 108 are indexed and 295 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -547,6 +547,12 @@ command, and CTBALC17 reads its selected line detail.
 That is 100% by module presence only. These workflows remain partial, CTMOVI02
 SQL parity is unverified, and no populated SQL result has been compared. Module
 presence is not behavioral parity.
+
+The recovered SQL `frmCTCONC10` form selects a statement file and offers the
+`Consolidar ITF` checkbox. The `ctconc10 importar` command passes normalized
+CSV rows through the shared CTFOES02 importer. BBVA raw-file mapping, the
+checkbox's initial value, SQL persistence, and populated-result parity remain
+unverified.
 
 `sql-coverage.csv` tracks the probe set and these separately recovered
 workflows. Probe evidence is in the supplied Concar folder under
