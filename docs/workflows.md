@@ -8266,11 +8266,11 @@ sales columns plus `source_row`, `record_status`, `legacy_status`,
 status `F`, conversion type `M`, conversion flag `N`, and debit/credit totals
 `1000.00`. It also records the receivable account and side for the one-sided
 legacy detail. The source sale total remains in that audit row. The canonical
-journal detail uses M conversion and amount zero, so the imported voucher does
-not change ledger balances. This preserves the legacy header and detail facts
-without posting the legacy one-sided amount. Other zero-total sales rows remain
-invalid. Populated SQL results have not been compared, so posting, conversion,
-and reference parity remain partial.
+journal detail uses M conversion, retains the source currency, and has amount
+zero, so the imported voucher does not change ledger balances. This preserves
+the legacy header and detail facts without posting the legacy one-sided amount.
+Other zero-total sales rows remain invalid. Populated SQL results have not been
+compared, so posting, conversion, and reference parity remain partial.
 
 ## Consolidate vouchers from common companies
 
