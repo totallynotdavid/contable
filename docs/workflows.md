@@ -6321,8 +6321,7 @@ List accumulated bank-accounting movements with their latest definitive
 reconciliation situation:
 
 ```sh
-contable conciliacion consultas movimiento-contable-banco \
-  bank-movements.csv reconciliation-history.csv \
+contable ctconc01 bank-movements.csv reconciliation-history.csv [QUERY] \
   > bank-movements-with-status.csv
 ```
 
