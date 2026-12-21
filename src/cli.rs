@@ -6044,6 +6044,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
     contabilidad::ctdocu08::route(&mut args);
     contabilidad::ctmovi17::route(&mut args);
     contabilidad::ctcuafp1::route(&mut args);
+    contabilidad::ut0060::route(&mut args);
     contabilidad::ut1030::route(&mut args);
     contabilidad::ctdetra01::route(&mut args);
     contabilidad::ctbala09::route(&mut args);
