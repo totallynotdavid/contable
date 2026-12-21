@@ -9,7 +9,9 @@
   gap and keep parity partial until populated legacy results support a match.
 - Integrate a workflow's module export, public CLI route, usage, workflow docs,
   and SQL coverage row together. Test through the real CLI or import path and
-  assert output plus source and target file effects.
+  assert output plus source and target file effects. For a legacy-named SQL
+  route, call that exact name in the test; testing only the shared workflow
+  does not cover route registration.
 - Give parallel tests unique temporary paths. A test must not share a
   hard-coded scratch directory or output filename with another test.
 - Read every caller before changing a shared producer or import contract. Keep

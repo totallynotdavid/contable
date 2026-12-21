@@ -316,8 +316,10 @@ legacy output-file layout, and populated-result comparison remain unverified.
 
 The recovered SQL menu also maps CTBALS03 (§11.5.2, `frmCTBALS03`) to company
 account-to-SUNAT account assignment. The `ctbals03` Rust route uses the shared
-CSV mapping workflow. SQL storage, interactive grid behavior, and comparison
-with populated legacy assignments remain unverified.
+CSV mapping workflow. A direct CLI regression exercises initialization,
+assignment, and joined lookup through that legacy name and preserves both
+account catalogs. SQL storage, interactive grid behavior, and comparison with
+populated legacy assignments remain unverified.
 
 The recovered SQL menu lists CTPLAB01 as “Mantenimiento Plan Cuentas SUNAT.”
 The `ctplab01` route exposes the chart import, validation, list, ordering,
