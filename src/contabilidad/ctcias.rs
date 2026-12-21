@@ -45,13 +45,21 @@ fn normalize_empty_fields(row: &mut Row) {
     }
 }
 
+pub(crate) fn validate_company_code(value: &str) -> Result<(), Box<dyn Error>> {
+    if value.is_empty()
+        || value.len() > 4
+        || !value.bytes().all(|byte| byte.is_ascii_alphanumeric())
+    {
+        return Err("company code must contain 1 to 4 letters or digits".into());
+    }
+    Ok(())
+}
+
 fn validate(row: &[String], line: usize) -> Result<(), Box<dyn Error>> {
     if row.len() != HEADERS.len() {
         return Err(format!("row {line}: expected {} fields", HEADERS.len()).into());
     }
-    if row[0].len() != 2 || !row[0].bytes().all(|byte| byte.is_ascii_alphanumeric()) {
-        return Err(format!("row {line}: company_code must contain two letters or digits").into());
-    }
+    validate_company_code(&row[0]).map_err(|error| format!("row {line}: {error}"))?;
     for (index, label) in [(1, "display_name"), (3, "report_name")] {
         if row[index].trim().is_empty() || row[index].chars().any(char::is_control) {
             return Err(format!("row {line}: {label} must be a non-empty single line").into());
@@ -85,12 +93,9 @@ fn validate(row: &[String], line: usize) -> Result<(), Box<dyn Error>> {
         .into());
     }
     if source_required {
-        if row[10].len() != 2
-            || !row[10].bytes().all(|byte| byte.is_ascii_alphanumeric())
-            || row[10] == row[0]
-        {
+        if validate_company_code(&row[10]).is_err() || row[10] == row[0] {
             return Err(format!(
-                "row {line}: chart_plan_source must name another two-character company"
+                "row {line}: chart_plan_source must name another company with a 1 to 4 letter or digit code"
             )
             .into());
         }

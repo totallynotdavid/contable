@@ -3,6 +3,10 @@
 The `ut1030` command exposes the CSV profile workflow under the SQL menu name.
 SQL-specific field and persistence behavior remains unverified.
 
+The `ut0060` command exposes the CSV company-assignment workflow under the SQL
+menu name. Company codes contain one to four letters or digits to preserve the
+four-character IDs in the supplied CTCIAS data.
+
 Initialize the user and access catalogs. Create the first administrator in the
 same way as any other user; the account file must have been initialized first.
 

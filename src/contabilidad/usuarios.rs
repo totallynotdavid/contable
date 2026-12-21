@@ -204,10 +204,7 @@ fn read_company_grants(path: &Path) -> Result<Vec<CompanyGrant>, Box<dyn Error>>
 }
 
 fn validate_company_code(value: &str) -> Result<(), Box<dyn Error>> {
-    if value.len() != 2 || !value.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
-        return Err("company code must contain two letters or digits".into());
-    }
-    Ok(())
+    crate::contabilidad::ctcias::validate_company_code(value)
 }
 
 fn active_user<'a>(users: &'a [User], code: &str) -> Result<&'a User, Box<dyn Error>> {
