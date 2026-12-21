@@ -22,8 +22,10 @@
   does not cover route registration. Treat each CSV input and output as its
   own schema, name column indexes by schema, and assert emitted field values,
   not only row counts.
-- Give parallel tests unique temporary paths. A test must not share a
-  hard-coded scratch directory or output filename with another test.
+- Give parallel tests unique temporary paths. Build each path from a process ID
+  and an atomic per-process counter, create it atomically, and retry on
+  `AlreadyExists`; timestamps alone can collide across test processes. Do not
+  share a hard-coded scratch directory or output filename between tests.
 - Read every caller before changing a shared producer or import contract. Keep
   existing callers working and exercise each affected public workflow.
 - Mark review workpapers as partial when parity is unverified. Keep fixed
