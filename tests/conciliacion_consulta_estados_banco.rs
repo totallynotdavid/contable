@@ -2,8 +2,10 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
 
 const HISTORY_HEADERS: [&str; 24] = [
     "record",
@@ -55,12 +57,9 @@ struct Fixture {
 impl Fixture {
     fn new() -> Self {
         let dir = std::env::temp_dir().join(format!(
-            "contable-consulta-estados-banco-{}-{}",
+            "contable-ctconc02-{}-{}",
             std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
+            NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir(&dir).unwrap();
         let fixture = Self {
@@ -132,7 +131,7 @@ impl Fixture {
 
     fn query(&self, search: Option<&str>) -> Output {
         let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
-        command.args(["conciliacion", "consultas", "movimientos-estado-banco"]);
+        command.arg("ctconc02");
         command
             .arg(&self.banks)
             .arg(&self.types)
@@ -224,6 +223,17 @@ fn matched_carried_statement_row() -> Vec<String> {
 #[test]
 fn lists_statement_movements_with_carried_reconciliation_status() {
     let fixture = Fixture::new();
+    let source_paths = [
+        &fixture.banks,
+        &fixture.types,
+        &fixture.statements,
+        &fixture.movements,
+        &fixture.history,
+    ];
+    let source_before = source_paths
+        .iter()
+        .map(|path| fs::read(path).unwrap())
+        .collect::<Vec<_>>();
     let result = fixture.query(None);
     assert!(
         result.status.success(),
@@ -254,6 +264,9 @@ fn lists_statement_movements_with_carried_reconciliation_status() {
         .collect();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].get(4), Some("EN-DEP-1"));
+    for (path, original) in source_paths.iter().zip(source_before) {
+        assert_eq!(fs::read(path).unwrap(), original);
+    }
 }
 
 #[test]
