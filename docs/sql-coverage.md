@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 179 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 159 are indexed and 243 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 180 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 160 are indexed and 242 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTPLAN01 to main chart maintenance. A direct CLI regression
@@ -251,12 +251,13 @@ The SQL menu maps `CTANAC01` to the §8.4.6 document statement. The legacy
 module route reuses the native `estado-cuenta documento` selection and its
 CSV/Typst report; the date-field and printed-layout parity limits remain open.
 
-CTMOVI03's recovered XML/PDF attachment export is a separate manual-mapped
-workflow, not a thirteenth probe result. Its `consulta-sql` command applies the
-recovered period, status, subjournal, document-type, and document-number
-filters to CSV exports of CTCOMC, CTTABL, CPCARX, and UTFREC, then emits rows
-for the existing attachment exporter. SQL Server collation, populated-result
-comparison, and exact output parity remain open.
+The SQL menu maps CTMOVI03 to `frmCTMOVI03`, standard voucher entry without
+whole-voucher conversion (manual §5.2, pp.104–106). Its exact route supports
+per-detail conversion, manual MN/US voucher registration, and the recovered
+XML/PDF attachment query and export. A direct CLI regression checks converted
+detail amounts, registered journal values, attachment filters and bytes, and
+unchanged source CSVs. SQL persistence, interaction and ordering parity, SQL
+Server collation, and populated-result comparison remain open.
 
 The SQL menu maps CTMOVI05 to voucher deletion. The `ctmovi05` route delegates
 to the native voucher-delete command, which checks the open period and voucher
