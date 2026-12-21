@@ -7,6 +7,9 @@ The `ut0060` command exposes the CSV company-assignment workflow under the SQL
 menu name. Company codes contain one to four letters or digits to preserve the
 four-character IDs in the supplied CTCIAS data.
 
+The `ut1060` command exposes the CSV program-access workflow under the SQL
+menu name. Program codes contain one to eight letters or digits.
+
 Initialize the user and access catalogs. Create the first administrator in the
 same way as any other user; the account file must have been initialized first.
 
@@ -51,15 +54,17 @@ Assign menu program access to operators. The program code is the legacy menu
 module code, such as `CTMOVI12`.
 
 ```sh
-contable usuarios programas asignar users.csv program-access.csv \
+contable ut1060 asignar users.csv program-access.csv \
   program-access-new.csv OP01 CTMOVI12 S
-contable usuarios programas listar users.csv program-access-new.csv OP01
+contable ut1060 listar users.csv program-access-new.csv OP01
 ```
 
 `S` grants access; `N` records a disabled option. `Master` and `Supervisor`
 accounts already have access to all program codes and cannot receive operator
 grants. The catalog columns are
-`user_code,program_code,allowed,_deleted`.
+`user_code,program_code,allowed,_deleted`. Use `ut1060 eliminar` to remove an
+operator's program grant. The descriptive `usuarios programas` command uses
+the same CSV workflow.
 
 Assign company access to any role. The company code must be active in the
 native `companies.csv` catalog.

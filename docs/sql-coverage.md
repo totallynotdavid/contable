@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 161 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 141 are indexed and 261 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 162 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 142 are indexed and 260 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
@@ -225,6 +225,18 @@ preservation with company IDs `0001` and `0002`. The supplied DBF defines
 codes. Manual §12.5 describes two-character company codes. The version change,
 SQL-specific mapping, audit fields, search order, and populated-result parity
 remain unverified; see [Users and access](users-and-access.md).
+
+The SQL menu inventory lists UT1060 on `frmMENU`. CTMENUW separately recovers
+`frmUT1060`, titled Mantenimiento de Usuarios/Programa, and its companion form
+`frmUT106001`. The UT1060 handler reads UT0030 user rows and UT0040 grant rows,
+keyed by `UP_ALIAS+UP_PROGRA`. The supplied UT0040 schema stores `UP_PROGRA`
+as C(8). Manual §12.7 (pp. 532–
+533) assigns menu options to operator users. The `ut1060` route exposes the CSV
+program-access workflow. Its direct CLI regression checks initialization,
+operator assignment, list values, disabled state, removal, code width, and
+source preservation. The program-option catalog and ordering, SQL loading and
+persistence, audit fields, exact checkbox storage, and populated-result
+comparison remain unverified; see [Users and access](users-and-access.md).
 
 The SQL menu maps `CTDETRA01` to the recovered detraction-code migration.
 `ctdetra01 migrar` exposes the existing 26-pair CSV migration under that menu
