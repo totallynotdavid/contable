@@ -443,6 +443,10 @@ menu's BBVA statement import through the normalized CSV importer in
 [ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs). The module keeps
 CTCONC10's ITF consolidation choice. Its raw BBVA file mapping and SQL
 persistence remain unverified.
+[ctbcp10.rs](../src/contabilidad/conciliacion/ctbcp10.rs) exposes the SQL
+menu's BCP statement import through the same typed normalized-CSV contract and
+shared CTFOES02 importer. The recovered form also offers ITF consolidation;
+its raw BCP file mapping and SQL persistence remain unverified.
 [ctfoes01.rs](../src/contabilidad/conciliacion/ctfoes01.rs) lists bank
 statement import models by joining `CTFOES.csv` with Table S3 in `CTTABL.csv`.
 Its create command adds a model and the default C/D format rows; its modify

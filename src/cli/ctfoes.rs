@@ -11,6 +11,7 @@ const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK CTFE
 const CTFOES03_USAGE: &str = "contable ctfoes03 previsualizar|validar BANK_ACCOUNTS DOCUMENT_TYPES BANK WORKBOOK CTFESC.csv CTFESD.csv FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf]";
 const CTFOES04_USAGE: &str = "contable ctfoes04 previsualizar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv BANK SOURCE_ACCOUNT_NUMBER OPENING_BALANCE YYYY SOURCE.csv [--sin-consolidar-itf]";
 const CTCONC10_USAGE: &str = "contable ctconc10 importar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv STATEMENTS.csv MOVEMENTS.csv BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--consolidar-itf|--sin-consolidar-itf]";
+const CTBCP10_USAGE: &str = "contable ctbcp10 importar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv STATEMENTS.csv MOVEMENTS.csv BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--consolidar-itf|--sin-consolidar-itf]";
 const CTFOES041_USAGE: &str =
     "contable ctfoes041 listar BANK_ACCOUNTS.csv STATEMENTS.csv BANK YYYY-MM";
 const CTFOES042_USAGE: &str = "contable ctfoes042 consultar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv STATEMENTS.csv MOVEMENTS.csv BANK STATEMENT";
@@ -36,6 +37,7 @@ pub(super) fn matches(args: &[OsString]) -> bool {
                         | "ctfoes044"
                         | "ctfoes045"
                         | "ctconc10"
+                        | "ctbcp10"
                 )
             })
 }
@@ -47,6 +49,7 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
         Some("ctfoes03") => ejecutar_ctfoes03(args),
         Some("ctfoes04") => ejecutar_ctfoes04(args),
         Some("ctconc10") => ejecutar_ctconc10(args),
+        Some("ctbcp10") => ejecutar_ctbcp10(args),
         Some("ctfoes041") => ejecutar_ctfoes041(args),
         Some("ctfoes042") => ejecutar_ctfoes042(args),
         Some("ctfoes043") => ejecutar_ctfoes043(args),
@@ -56,24 +59,30 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
     }
 }
 
-fn opciones_ctconc10(
+type ImportadorCsvEstadoCuenta = for<'a> fn(
+    contabilidad::conciliacion::ctfoes02::CsvImportInput<'a>,
+    contabilidad::conciliacion::ctfoes02::CsvItfMode,
+) -> Result<(), Box<dyn Error>>;
+
+fn opciones_importar_estado_cuenta(
     args: &[std::ffi::OsString],
     start: usize,
+    usage: &'static str,
 ) -> Result<
     (
         Option<PathBuf>,
-        contabilidad::conciliacion::ctconc10::ItfMode,
+        contabilidad::conciliacion::ctfoes02::CsvItfMode,
     ),
     &'static str,
 > {
     let mut column_map = None;
-    let mut itf_mode = contabilidad::conciliacion::ctconc10::ItfMode::KeepSeparate;
+    let mut itf_mode = contabilidad::conciliacion::ctfoes02::CsvItfMode::KeepSeparate;
     let mut seen_consolidation = false;
     let mut index = start;
     while index < args.len() {
         match args[index].to_str() {
             Some("--consolidar-itf") if !seen_consolidation => {
-                itf_mode = contabilidad::conciliacion::ctconc10::ItfMode::Consolidate;
+                itf_mode = contabilidad::conciliacion::ctfoes02::CsvItfMode::Consolidate;
                 seen_consolidation = true;
                 index += 1;
             }
@@ -84,26 +93,30 @@ fn opciones_ctconc10(
             Some("--column-map") if column_map.is_none() && index + 1 < args.len() => {
                 let path = &args[index + 1];
                 if path.to_string_lossy().starts_with("--") {
-                    return Err(CTCONC10_USAGE);
+                    return Err(usage);
                 }
                 column_map = Some(PathBuf::from(path));
                 index += 2;
             }
-            _ => return Err(CTCONC10_USAGE),
+            _ => return Err(usage),
         }
     }
     Ok((column_map, itf_mode))
 }
 
-fn ejecutar_ctconc10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn Error>> {
+fn ejecutar_importar_estado_cuenta(
+    args: &[std::ffi::OsString],
+    usage: &'static str,
+    importar: ImportadorCsvEstadoCuenta,
+) -> Result<(), Box<dyn Error>> {
     if !(14..=17).contains(&args.len())
         || args.get(2).and_then(|arg| arg.to_str()) != Some("importar")
     {
-        return Err(CTCONC10_USAGE.into());
+        return Err(usage.into());
     }
-    let (column_map, itf_mode) = opciones_ctconc10(args, 14).map_err(|_| CTCONC10_USAGE)?;
-    contabilidad::conciliacion::ctconc10::importar(
-        contabilidad::conciliacion::ctconc10::ImportInput {
+    let (column_map, itf_mode) = opciones_importar_estado_cuenta(args, 14, usage)?;
+    importar(
+        contabilidad::conciliacion::ctfoes02::CsvImportInput {
             bank_accounts: Path::new(&args[3]),
             document_types: Path::new(&args[4]),
             statements: Path::new(&args[5]),
@@ -118,6 +131,22 @@ fn ejecutar_ctconc10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn Error>> 
             movements_out: Path::new(&args[13]),
         },
         itf_mode,
+    )
+}
+
+fn ejecutar_ctconc10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn Error>> {
+    ejecutar_importar_estado_cuenta(
+        args,
+        CTCONC10_USAGE,
+        contabilidad::conciliacion::ctconc10::importar,
+    )
+}
+
+fn ejecutar_ctbcp10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn Error>> {
+    ejecutar_importar_estado_cuenta(
+        args,
+        CTBCP10_USAGE,
+        contabilidad::conciliacion::ctbcp10::importar,
     )
 }
 
