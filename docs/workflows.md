@@ -4946,8 +4946,7 @@ the replacement tables to a new directory. CTFESD conditions require search
 text and either a column (`COL`) or literal value (`DAT`).
 `validar-preliminar` mirrors the recovered model-editor check: every D mapping
 row needs a nonblank `FC_CNROCOL`. It emits the selected model's readiness and
-any missing detail sequences as CSV. The actual CTFOES03 workbook preview is
-still unported.
+any missing detail sequences as CSV.
 `importar` reads one-line SQL `INSERT INTO ... VALUES` statements for CTFOES,
 CTFESC, and CTFESD. It accepts UTF-8 or Windows-1252 input and normalizes
 day/month/year dates to ISO form. Existing named models and their child rows
@@ -5141,12 +5140,19 @@ amounts, sets ITF consolidation fields from matching CTFESD rows, and writes
 the importer's standard CSV columns. When the selected format has no
 `FC_CCONDIC=S` D-block rows, pass `-` and the command does not read CTFESD.
 Otherwise, `CTFESD.csv` must include `FD_CCOLVAL` and `FD_CPALAB2` when it has
-matching condition rows. Pass
+matching condition rows. For M03 and M04, a nonzero amount in column H emits an
+ND/0909 movement before the mapped row in the default mode. Pass
+`--sin-consolidar-itf` to add column H to the mapped charge instead. The
+generated row keeps the source workbook row number. Pass
 `--tables CTTABL.csv` loads the row with `TCOD=93,TCLAVE=CNTLINEA`. The
 extractor parses `TDESCRI`'s first five characters with the recovered `Val`
 conversion and rounds to an integer. A missing or zero value uses five. Without
 the file, the default is five. Pass `--max-invalid-date-rows N` to override the
 table value. Passing zero uses five.
+
+When a separate `ctfoes02 importar` command consumes this output, pass the same
+`--sin-consolidar-itf` setting to both commands. M03/M04 column H is transformed
+during extraction.
 
 Use `bank-source.csv` with `ctfoes02 validar` or `ctfoes02 importar`. The
 extractor scans the whole input without the legacy prompt after each 30-row
@@ -5211,10 +5217,11 @@ The command extracts the source account and opening balance from the C block,
 then applies D-block mappings and conditions to workbook movements. It checks
 the source account against the selected bank and validates movement types
 against Table 15. It preserves workbook row numbers, source order, and optional
-ITF consolidation. The balance starts at the configured opening balance and
+ITF consolidation. For M03 and M04, a nonzero column H amount becomes an
+ND/0909 movement before the mapped row. `--sin-consolidar-itf` adds that amount
+to the mapped charge. The balance starts at the configured opening balance and
 subtracts charges before adding credits. Use `--sheet` to select a workbook
-sheet, `--tables` to load the invalid-date row limit from Table 93, and
-`--sin-consolidar-itf` to show flagged movements separately.
+sheet and `--tables` to load the invalid-date row limit from Table 93.
 
 If the C block has no opening balance, M03 and M04 read cell I26. Other formats
 derive it from the first movement's source balance plus charge minus credit.

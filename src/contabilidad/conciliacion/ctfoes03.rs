@@ -53,6 +53,7 @@ pub fn previsualizar(
         max_invalid_date_rows,
         table_general_path,
         selected_sheet,
+        matches!(mode, ConsolidationMode::Consolidate),
         &mut source_csv,
     )?;
     let (movements, first_movement) = ctfoes02::movimientos_preliminares_con_primero(

@@ -340,6 +340,7 @@ pub fn validar_workbook(
         max_invalid_date_rows,
         table_general_path,
         selected_sheet,
+        consolidate_itf,
         &mut source_csv,
     )?;
     let account_source_cell = (!parameters.source_account_column.is_empty()
@@ -1019,6 +1020,7 @@ pub fn importar_workbook(
         max_invalid_date_rows,
         table_general_path,
         selected_sheet,
+        consolidate_itf,
         &mut source_csv,
     )?;
     let document_sides = tipos_documento::load_bank_sides(document_types_path)?;
@@ -1444,6 +1446,7 @@ pub fn extraer_movimientos(
     max_invalid_date_rows: Option<usize>,
     table_general_path: Option<&Path>,
     selected_sheet: Option<&str>,
+    consolidate_itf: bool,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     modelo::extraer_movimientos(
@@ -1456,6 +1459,7 @@ pub fn extraer_movimientos(
         selected_sheet,
         false,
         false,
+        consolidate_itf,
         out,
     )
 }
@@ -1468,6 +1472,7 @@ pub(super) fn extraer_movimientos_para_previsualizar(
     max_invalid_date_rows: Option<usize>,
     table_general_path: Option<&Path>,
     selected_sheet: Option<&str>,
+    consolidate_itf: bool,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     modelo::extraer_movimientos(
@@ -1480,6 +1485,7 @@ pub(super) fn extraer_movimientos_para_previsualizar(
         selected_sheet,
         false,
         true,
+        consolidate_itf,
         out,
     )
 }
@@ -1492,6 +1498,7 @@ fn extraer_movimientos_for_validation(
     max_invalid_date_rows: Option<usize>,
     table_general_path: Option<&Path>,
     selected_sheet: Option<&str>,
+    consolidate_itf: bool,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     modelo::extraer_movimientos(
@@ -1504,6 +1511,7 @@ fn extraer_movimientos_for_validation(
         selected_sheet,
         true,
         false,
+        consolidate_itf,
         out,
     )
 }
@@ -1690,7 +1698,10 @@ fn read_source(
         if consolidate_itf && consolidate_value && columns.itf_key.is_none() {
             return Err("bank import CSV needs an itf_key column to consolidate ITF rows".into());
         }
-        if consolidate_itf && consolidate_value && itf_key_value.is_empty() {
+        // The recovered M03/M04 loader tags generated ND/0909 rows even with a blank keyword.
+        let generated_model_itf = document_type_value == "ND" && document_number_value == "0909";
+        if consolidate_itf && consolidate_value && itf_key_value.is_empty() && !generated_model_itf
+        {
             return Err(format!(
                 "row {row_number}: itf_key cannot be empty when consolidating ITF rows"
             )
@@ -1794,15 +1805,11 @@ fn consolidate(
             grouped.order = movement.order;
             grouped.row_number = movement.row_number;
             grouped.reference = "CONSOLIDADO ITF".to_owned();
-            grouped.document_number = "0".to_owned();
-            grouped.source_document_number = "0".to_owned();
         } else {
             let position = output.len();
             groups.insert(key, position);
             let mut movement = movement;
             movement.reference = "CONSOLIDADO ITF".to_owned();
-            movement.document_number = "0".to_owned();
-            movement.source_document_number = "0".to_owned();
             output.push(movement);
         }
     }

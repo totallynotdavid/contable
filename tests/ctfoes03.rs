@@ -62,6 +62,10 @@ fn fixture() -> Fixture {
 }
 
 fn command(fixture: &Fixture, action: &str, format: &str) -> Output {
+    command_with_options(fixture, action, format, &[])
+}
+
+fn command_with_options(fixture: &Fixture, action: &str, format: &str, options: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["ctfoes03", action])
         .arg(&fixture.banks)
@@ -71,8 +75,59 @@ fn command(fixture: &Fixture, action: &str, format: &str) -> Output {
         .arg(&fixture.format)
         .arg(&fixture.conditions)
         .arg(format)
+        .args(options)
         .output()
         .unwrap()
+}
+
+fn extract_movements(fixture: &Fixture, format: &str, options: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctfoes02", "extraer-movimientos"])
+        .arg(&fixture.workbook)
+        .arg(&fixture.format)
+        .arg(&fixture.conditions)
+        .arg(format)
+        .args(options)
+        .output()
+        .unwrap()
+}
+
+fn m03_m04_fixture(format_code: &str) -> Fixture {
+    let fixture = fixture();
+    let format = concat!(
+        "FC_CCODIGO,FC_CBLOQUE,FC_CSECUEN,FC_CCONCEP,FC_CNROCOL,FC_CNROFIL,FC_CPOSINI,FC_CPOSFIN,FC_CCONDIC,FC_CVALDEF,FC_CCONSOL\n",
+        "M03,C,01,,A,2,,,,,\n",
+        "M03,C,02,,B,2,,,,,\n",
+        "M03,D,01,Fecha,C,,,,,,\n",
+        "M03,D,02,Referencia,D,,,,,,\n",
+        "M03,D,03,Tipo Documento,E,,,,,,\n",
+        "M03,D,04,Numero Documento,F,,,,,,\n",
+        "M03,D,05,Monto Cargo (-),G,,,,,,\n",
+        "M03,D,06,Monto Abono (+),I,,,,,,\n",
+        "M03,D,07,Saldo,J,,,,,,\n",
+    );
+    let conditions = CONDITIONS;
+    fs::write(&fixture.format, format.replace("M03", format_code)).unwrap();
+    fs::write(&fixture.conditions, conditions).unwrap();
+    fs::write(
+        &fixture.document_types,
+        concat!(
+            "table,code,name,side\n",
+            "15,ND,Debit,H\n",
+            "15,EN,Entry,H\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &fixture.workbook,
+        concat!(
+            ",,,,,,,,,\n",
+            "001234567890,500.00,,,,,,,,\n",
+            ",,2025-02-03,ITF bank fee,EN,1001,40.00,7.50,0.00,460.00\n",
+        ),
+    )
+    .unwrap();
+    fixture
 }
 
 fn available(program: &str, argument: &str) -> bool {
@@ -215,6 +270,78 @@ fn uses_i26_for_m03_when_the_c_block_has_no_balance() {
     let rows: Vec<_> = reader.records().collect::<Result<_, _>>().unwrap();
     assert_eq!(&rows[0][8], "700.00");
     assert_eq!(&rows[0][9], "660.00");
+}
+
+#[test]
+fn applies_m03_itf_column_h_according_to_the_selected_mode() {
+    for format in ["M03", "M04"] {
+        let fixture = m03_m04_fixture(format);
+
+        let consolidated = command(&fixture, "previsualizar", format);
+        assert!(
+            consolidated.status.success(),
+            "{format}: {}",
+            String::from_utf8_lossy(&consolidated.stderr)
+        );
+        let mut reader = csv::Reader::from_reader(consolidated.stdout.as_slice());
+        let rows: Vec<_> = reader.records().collect::<Result<_, _>>().unwrap();
+        assert_eq!(rows.len(), 2, "{format}");
+        assert_eq!(&rows[0][4], "ND", "{format}");
+        assert_eq!(&rows[0][5], "0909", "{format}");
+        assert_eq!(&rows[0][6], "7.50", "{format}");
+        assert_eq!(&rows[0][1], "3", "{format}");
+        assert_eq!(&rows[1][4], "EN", "{format}");
+        assert_eq!(&rows[1][5], "1001", "{format}");
+        assert_eq!(&rows[1][6], "40.00", "{format}");
+        assert_eq!(&rows[1][1], "3", "{format}");
+
+        let separate =
+            command_with_options(&fixture, "previsualizar", format, &["--sin-consolidar-itf"]);
+        assert!(
+            separate.status.success(),
+            "{format}: {}",
+            String::from_utf8_lossy(&separate.stderr)
+        );
+        let mut reader = csv::Reader::from_reader(separate.stdout.as_slice());
+        let rows: Vec<_> = reader.records().collect::<Result<_, _>>().unwrap();
+        assert_eq!(rows.len(), 1, "{format}");
+        assert_eq!(&rows[0][4], "EN", "{format}");
+        assert_eq!(&rows[0][6], "47.50", "{format}");
+        assert_eq!(&rows[0][1], "3", "{format}");
+    }
+}
+
+#[test]
+fn exports_m03_itf_charge_rows_for_the_selected_mode() {
+    let fixture = m03_m04_fixture("M03");
+
+    let consolidated = extract_movements(&fixture, "M03", &[]);
+    assert!(
+        consolidated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&consolidated.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(consolidated.stdout.as_slice());
+    let rows: Vec<_> = reader.records().collect::<Result<_, _>>().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(&rows[0][2], "ND");
+    assert_eq!(&rows[0][3], "0909");
+    assert_eq!(&rows[0][4], "7.50");
+    assert_eq!(&rows[0][7], "S");
+    assert_eq!(&rows[1][2], "EN");
+    assert_eq!(&rows[1][4], "40.00");
+
+    let separate = extract_movements(&fixture, "M03", &["--sin-consolidar-itf"]);
+    assert!(
+        separate.status.success(),
+        "{}",
+        String::from_utf8_lossy(&separate.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(separate.stdout.as_slice());
+    let rows: Vec<_> = reader.records().collect::<Result<_, _>>().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(&rows[0][2], "EN");
+    assert_eq!(&rows[0][4], "47.50");
 }
 
 #[test]

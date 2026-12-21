@@ -7,7 +7,7 @@ use std::{
 };
 
 const CTFOES01_USAGE: &str = "contable ctfoes01 listar CTFOES.csv CTTABL.csv | crear CTFOES.csv CTFESC.csv CTFESD.csv CTTABL.csv CODE NAME BANK_CODE FILE USER YYYY-MM-DD OUT_DIR | modificar CTFOES.csv CTFESC.csv CTFESD.csv CTTABL.csv CODE NAME BANK_CODE FILE USER YYYY-MM-DD OUT_DIR | configurar-mapeo CTFOES.csv CTFESC.csv CTFESD.csv MODEL_CODE CTFESC-DRAFT.csv CTFESD-DRAFT.csv USER YYYY-MM-DD OUT_DIR | validar-preliminar CTFOES.csv CTFESC.csv MODEL_CODE | copiar CTFOES.csv CTFESC.csv CTFESD.csv SOURCE_CODE DEST_CODE DEST_NAME USER YYYY-MM-DD OUT_DIR | eliminar CTFOES.csv CTFESC.csv CTFESD.csv MODEL_CODE OUT_DIR | importar CTFOES.csv CTFESC.csv CTFESD.csv INPUT.sql OUT_DIR";
-const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-mapeo WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-movimientos WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] | validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | validar-workbook BANK_ACCOUNTS DOCUMENT_TYPES BANK WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar-workbook BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv [--allow-duplicate-period]";
+const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-mapeo WORKBOOK CTFESC.csv FORMAT [--sheet NAME] | extraer-movimientos WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | validar BANK_ACCOUNTS DOCUMENT_TYPES BANK SOURCE_ACCOUNT_NUMBER SOURCE.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | validar-workbook BANK_ACCOUNTS DOCUMENT_TYPES BANK WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | importar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--sin-consolidar-itf] | importar-workbook BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT WORKBOOK CTFESC.csv CTFESD.csv|- FORMAT STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf] | proyectar-sql BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT USER CREATED_DATE CTESTC_OUT.csv CTESTD_OUT.csv [--allow-duplicate-period]";
 const CTFOES03_USAGE: &str = "contable ctfoes03 previsualizar|validar BANK_ACCOUNTS DOCUMENT_TYPES BANK WORKBOOK CTFESC.csv CTFESD.csv FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf]";
 const CTFOES04_USAGE: &str = "contable ctfoes04 previsualizar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv BANK SOURCE_ACCOUNT_NUMBER OPENING_BALANCE YYYY SOURCE.csv [--sin-consolidar-itf]";
 const CTFOES041_USAGE: &str =
@@ -97,48 +97,6 @@ fn opcion_hoja_ctfoes02(
         return Err(CTFOES02_USAGE);
     }
     Ok(Some(sheet))
-}
-
-fn opciones_extraer_movimientos_ctfoes02(
-    args: &[std::ffi::OsString],
-    start: usize,
-) -> Result<(Option<String>, Option<PathBuf>, Option<usize>), Box<dyn std::error::Error>> {
-    let mut sheet = None;
-    let mut tables = None;
-    let mut max_invalid_date_rows = None;
-    let mut index = start;
-    while index < args.len() {
-        match args[index].to_str() {
-            Some("--sheet") if sheet.is_none() && index + 1 < args.len() => {
-                let value = args[index + 1].to_string_lossy().into_owned();
-                if value.is_empty() || value.starts_with("--") {
-                    return Err(CTFOES02_USAGE.into());
-                }
-                sheet = Some(value);
-                index += 2;
-            }
-            Some("--tables") if tables.is_none() && index + 1 < args.len() => {
-                let value = &args[index + 1];
-                if value.to_string_lossy().is_empty() || value.to_string_lossy().starts_with("--") {
-                    return Err(CTFOES02_USAGE.into());
-                }
-                tables = Some(PathBuf::from(value));
-                index += 2;
-            }
-            Some("--max-invalid-date-rows")
-                if max_invalid_date_rows.is_none() && index + 1 < args.len() =>
-            {
-                let value = args[index + 1]
-                    .to_string_lossy()
-                    .parse::<usize>()
-                    .map_err(|_| "maximum invalid date rows must be a nonnegative integer")?;
-                max_invalid_date_rows = Some(value);
-                index += 2;
-            }
-            _ => return Err(CTFOES02_USAGE.into()),
-        }
-    }
-    Ok((sheet, tables, max_invalid_date_rows))
 }
 
 fn opciones_importar_workbook_ctfoes02(
@@ -304,8 +262,8 @@ fn ejecutar_ctfoes02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
         if args.len() < 7 {
             return Err(CTFOES02_USAGE.into());
         }
-        let (sheet, tables, max_invalid_date_rows) =
-            opciones_extraer_movimientos_ctfoes02(args, 7)?;
+        let (sheet, tables, max_invalid_date_rows, consolidate_itf) =
+            opciones_importar_workbook_ctfoes02(args, 7)?;
         return contabilidad::conciliacion::ctfoes02::extraer_movimientos(
             Path::new(&args[3]),
             Path::new(&args[4]),
@@ -314,6 +272,7 @@ fn ejecutar_ctfoes02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
             max_invalid_date_rows,
             tables.as_deref(),
             sheet.as_deref(),
+            consolidate_itf,
             io::stdout().lock(),
         );
     }
