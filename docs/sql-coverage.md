@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 164 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 144 are indexed and 258 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 165 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 145 are indexed and 257 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
@@ -841,3 +841,12 @@ The form does not identify its date basis, so the command requires voucher or
 document date explicitly. SQL row selection, summary grouping, signs, ordering,
 and printed layout remain unverified; see
 the [CTCOST28 workflow](workflows.md#emit-the-sql-menus-monthly-annex-rubric-account-report).
+
+The SQL menu maps CTPBIS01 to the PLE 5.0 account goods/services default
+workflow. The public route filters and lists account settings, assigns codes
+1–5 or no default to an analytical account, and supports a bulk update by
+prefix and current value. Deleted chart rows are excluded; title accounts
+reject assignment. The `goods_services_type` default maps legacy `PVGLODET`
+and can supply missing PLE 8.1/8.2 metadata through CTCPL533. SQL persistence,
+catalog meanings, mixed-account resolution, exact screen behavior, and
+populated comparison remain open.
