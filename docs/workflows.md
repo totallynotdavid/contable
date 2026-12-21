@@ -5553,7 +5553,15 @@ The legacy menu names these statement functions `CTCONE01` through
 above: `ctcone01` registers headers and movements, `ctcone02` consults or
 searches headers, `ctcone03` emits the statement relation, `ctcone04` emits
 statement details, and `ctcone05` changes a movement between pending and manual
-reconciliation.
+reconciliation. The SQL menu's `CTCONE13` statement relation accepts the same
+number-or-bank range, date range, and currency selection through `ctcone13`:
+
+```sh
+contable ctcone13 relacion bank-accounts.csv statements.csv numero \
+  000101 000201 2025-01-01 2025-02-28 MN > statement-relation.csv
+```
+
+It uses the same CSV output and Typst report as `ctcone03`.
 
 Register the reconciliation items still pending at the end of the month before
 reconciliation starts. Start from a header-only CSV and add one entry per
