@@ -6208,8 +6208,7 @@ List canceled and pending documents for the latest definitive run of each bank
 in an inclusive currency and bank range:
 
 ```sh
-contable conciliacion reportes cancelacion-documentos \
-  reconciliation-history.csv bank-accounts.csv MN 011 099 \
+contable ctconr01 reconciliation-history.csv bank-accounts.csv MN 011 099 \
   > canceled-and-pending.csv
 typst compile --root / \
   --input data=/path/to/canceled-and-pending.csv \
