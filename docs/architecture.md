@@ -3511,10 +3511,9 @@ unverified. CTREGB01/02/03/04 use active chart rows for account labels and
 settings; `_deleted=true` tombstones do not enter their account maps.
 
 [cthonp01.rs](../src/contabilidad/cthonp01.rs) exposes the CTHONP01
-parameter-maintenance route through the shared
-[honorarios.rs](../src/contabilidad/honorarios.rs) implementation. That module
-maintains honorarios account settings and emits a draft from manually entered
-withholding. Receipts
+settings route through [honorarios.rs](../src/contabilidad/honorarios.rs) and
+pension tariff commands through
+[honorarios_pensiones.rs](../src/contabilidad/honorarios_pensiones.rs). Receipts
 may pass through the shared voucher conversion path to produce paired MN/US
 amounts and conversion metadata. Both voucher generators build the manual's
 default detail and header glosas from the H-annex name and `RH` receipt

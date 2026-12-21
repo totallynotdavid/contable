@@ -6484,6 +6484,77 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
                 .unwrap_or_default(),
             io::stdout().lock(),
         )
+    } else if args.len() == 4
+        && args[1] == "cthonp01"
+        && args[2] == "tarifas"
+        && args[3] == "inicializar"
+    {
+        contabilidad::cthonp01::inicializar_tarifas(io::stdout().lock())
+    } else if args.len() == 7
+        && args[1] == "cthonp01"
+        && args[2] == "tarifas"
+        && args[3] == "importar"
+    {
+        contabilidad::cthonp01::importar_tarifas(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 5
+        && args[1] == "cthonp01"
+        && args[2] == "tarifas"
+        && args[3] == "listar"
+    {
+        contabilidad::cthonp01::listar_tarifas(Path::new(&args[4]), io::stdout().lock())
+    } else if args.len() == 7
+        && args[1] == "cthonp01"
+        && args[2] == "tarifas"
+        && args[3] == "consultar"
+    {
+        contabilidad::cthonp01::consultar_tarifa(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 8
+        && args[1] == "cthonp01"
+        && args[2] == "tarifas"
+        && args[3] == "agregar"
+    {
+        contabilidad::cthonp01::agregar_tarifa(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 10
+        && args[1] == "cthonp01"
+        && args[2] == "tarifas"
+        && args[3] == "modificar"
+    {
+        contabilidad::cthonp01::modificar_tarifa(
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            Path::new(&args[9]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7
+        && args[1] == "cthonp01"
+        && args[2] == "tarifas"
+        && args[3] == "eliminar"
+    {
+        contabilidad::cthonp01::eliminar_tarifa(
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        )
     } else if args.len() == 3 && args[1] == "honorarios" && args[2] == "inicializar" {
         contabilidad::honorarios::inicializar(io::stdout().lock())
     } else if args.len() == 4
@@ -10240,6 +10311,16 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!(
             "       contable cthonp01 eliminar SETTINGS.csv SECTION CODE | listar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv [QUERY]"
         );
+        eprintln!("       contable cthonp01 tarifas inicializar | listar RATES.csv");
+        eprintln!("       contable cthonp01 tarifas importar SETTINGS.csv ANNEXES.csv CSISPEN.csv");
+        eprintln!("       contable cthonp01 tarifas consultar RATES.csv 01|02 INSTITUTION");
+        eprintln!(
+            "       contable cthonp01 tarifas agregar SETTINGS.csv ANNEXES.csv RATES.csv ENTRY.csv"
+        );
+        eprintln!(
+            "       contable cthonp01 tarifas modificar SETTINGS.csv ANNEXES.csv RATES.csv 01|02 INSTITUTION ENTRY.csv"
+        );
+        eprintln!("       contable cthonp01 tarifas eliminar RATES.csv 01|02 INSTITUTION");
         eprintln!(
             "       contable honorarios configurar SETTINGS.csv ACCOUNTS.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv SECTION CODE VALUE"
         );

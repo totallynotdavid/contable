@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 177 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 157 are indexed and 245 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 178 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 158 are indexed and 244 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTPLAN01 to main chart maintenance. A direct CLI regression
@@ -87,6 +87,17 @@ The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
 generator through the legacy module name. Automatic paid-receipt selection,
 legacy `PLANILLA.DBF` lookup, Libro 4.1 output, and populated legacy parity
 remain open; see the [PLAME workflow](honorarios-plame.md).
+
+The menu maps CTHONP01 to Parámetros de Registro de Honorarios. Its exact route
+initializes, configures, lists, and deletes normalized honorarios settings
+through the shared CSV implementation. Its `tarifas` commands import active
+CSISPEN rows, list and consult rates, and add, modify, or delete an institution
+rate. Direct CLI regressions check settings and rate values, deleted-rate
+filtering, and unchanged catalog and input files. Manual Pensiones Honorarios
+§C describes withholding thresholds, pension parameters, and AFP/ONP accounts.
+The recovered form shows five data grids for additional table maintenance.
+SQL persistence, the full grid-to-table mapping, exact form ordering, and
+populated legacy comparison remain unverified.
 
 The menu maps CTPDT01 to DAOT Compras. Its public command checks supplier
 identity fields across twelve monthly CTREGC22 archives and emits a partial
