@@ -456,6 +456,11 @@ control inquiry to the shared reconciliation-history query in
 [estado.rs](../src/contabilidad/conciliacion/estado.rs). The recovered SQL form
 shows a locked next-run field and a searchable grid, but not the SQL field
 binding.
+[ctconp03.rs](../src/contabilidad/conciliacion/ctconp03.rs) exposes the SQL
+movement-correction name through the shared accumulated-movement correction
+logic in [movimientos_contables.rs](../src/contabilidad/conciliacion/movimientos_contables.rs).
+Its recovered form has consultation, search, and modify controls over a grid;
+the grid's SQL binding remains unverified.
 [ctfoes01.rs](../src/contabilidad/conciliacion/ctfoes01.rs) lists bank
 statement import models by joining `CTFOES.csv` with Table S3 in `CTTABL.csv`.
 Its create command adds a model and the default C/D format rows; its modify
