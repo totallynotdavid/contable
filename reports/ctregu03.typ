@@ -101,7 +101,7 @@
       row.at(mn-debit), row.at(mn-credit), row.at(us-debit), row.at(us-credit),
     )).flatten(),
   )
-  #v(6pt)
+  v(6pt)
   table(
     columns: (2fr, 1fr, 1fr, 1fr, 1fr),
     align: (left, right, right, right, right),
