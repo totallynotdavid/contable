@@ -6050,6 +6050,12 @@ shared history by bank, month, run, or statement and emits the matching rows
 with the next run number. The SQL grid's field binding, order, and layout
 remain unverified.
 
+The recovered SQL `frmCTCONP03` form exposes consultation, search, and modify
+controls over accumulated movements. `ctconp03 corregir` accepts the movement
+CSV and selected movement key, then emits the corrected CSV to standard
+output. It supports changes to document type, document number, or document
+date. The SQL row-selection and persistence behavior remains unverified.
+
 The report, query, and year-transfer entries also use their menu names:
 
 - `CTCONR01` through `CTCONR05` expose the corresponding cancellation,
