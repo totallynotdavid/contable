@@ -66,10 +66,10 @@ fn validate_name(value: &str) -> Result<(), Box<dyn Error>> {
 
 fn validate_program(value: &str) -> Result<(), Box<dyn Error>> {
     if value.is_empty()
-        || value.len() > 20
+        || value.len() > 8
         || !value.bytes().all(|byte| byte.is_ascii_alphanumeric())
     {
-        return Err("program code must contain 1 to 20 letters or digits".into());
+        return Err("program code must contain 1 to 8 letters or digits".into());
     }
     Ok(())
 }

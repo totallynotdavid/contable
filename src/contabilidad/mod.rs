@@ -437,4 +437,5 @@ pub mod transferencias;
 pub mod usuarios;
 pub mod ut0060;
 pub mod ut1030;
+pub mod ut1060;
 pub mod ventas_por_cliente;
