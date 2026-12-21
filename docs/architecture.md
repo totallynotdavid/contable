@@ -435,6 +435,9 @@ owns statement headers, movements, queries, lists, and detail reports. Its
 consultation, relation, printing, and movement-status correction entries to
 the shared implementation. The SQL menu's CTCONE13 relation uses the
 [ctcone13.rs](../src/contabilidad/conciliacion/ctcone13.rs) alias.
+The SQL menu's CTCONE12 query uses the
+[ctcone12.rs](../src/contabilidad/conciliacion/ctcone12.rs) alias for the
+recovered CTMENUW CTCONE22 `frmCTCONE02` lookup and search behavior.
 [ctfoes01.rs](../src/contabilidad/conciliacion/ctfoes01.rs) lists bank
 statement import models by joining `CTFOES.csv` with Table S3 in `CTTABL.csv`.
 Its create command adds a model and the default C/D format rows; its modify
