@@ -1,7 +1,8 @@
 use super::estado::agregar_estado_pendiente;
 use super::{
-    Operacion, guardar_datos, normalize_voucher, number_voucher, prepare_detail_conversion_schema,
-    split_voucher_metadata, unique_columns, write_new_files,
+    Operacion, guardar_datos, normalize_voucher, normalize_voucher_preserving_zero_amount,
+    number_voucher, prepare_detail_conversion_schema, split_voucher_metadata, unique_columns,
+    write_new_files,
 };
 use crate::{
     contabilidad::{
@@ -436,7 +437,7 @@ pub fn validar(
     mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let input = fs::read(sources.input)?;
-    let batch = build(sources, numbering, &input, &[], None)?;
+    let batch = build(sources, numbering, &input, &[], None, &[])?;
     write_summary(&batch.assignments, &mut out)
 }
 
@@ -447,7 +448,7 @@ pub fn importar(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let input = fs::read(sources.input)?;
-    let batch = build(sources, numbering, &input, &[], None)?;
+    let batch = build(sources, numbering, &input, &[], None, &[])?;
     write_import(batch, numbering, outputs, &[], out)
 }
 
@@ -511,6 +512,7 @@ fn validar_desde_entrada_interno(
         input,
         additional_inputs,
         annexes_override,
+        &[],
     )?;
     let batch = finalize_imported_vouchers(
         batch,
@@ -566,6 +568,32 @@ pub(crate) fn importar_desde_entrada_con_salidas(
         outputs,
         additional_outputs,
         None,
+        &[],
+        out,
+    )
+}
+
+pub(crate) fn importar_desde_entrada_con_salidas_preservando_detalles_cero(
+    sources: Sources<'_>,
+    numbering: Numbering,
+    input: &[u8],
+    additional_inputs: &[&Path],
+    finalized_vouchers: &[(String, String)],
+    zero_amount_vouchers: &[(String, String)],
+    outputs: Outputs<'_>,
+    additional_outputs: &[(&Path, &[u8])],
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    importar_desde_entrada_interno(
+        sources,
+        numbering,
+        input,
+        additional_inputs,
+        finalized_vouchers,
+        outputs,
+        additional_outputs,
+        None,
+        zero_amount_vouchers,
         out,
     )
 }
@@ -590,6 +618,7 @@ pub(crate) fn importar_desde_entrada_con_salidas_y_anexos(
         outputs,
         additional_outputs,
         Some(annexes_override),
+        &[],
         out,
     )
 }
@@ -603,6 +632,7 @@ fn importar_desde_entrada_interno(
     outputs: Outputs<'_>,
     additional_outputs: &[(&Path, &[u8])],
     annexes_override: Option<&[u8]>,
+    zero_amount_vouchers: &[(String, String)],
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let periods = sources.periods;
@@ -617,6 +647,7 @@ fn importar_desde_entrada_interno(
         input,
         additional_inputs,
         annexes_override,
+        zero_amount_vouchers,
     )?;
     let batch = finalize_imported_vouchers(
         batch,
@@ -712,6 +743,7 @@ fn build(
     input: &[u8],
     additional_inputs: &[&Path],
     annexes_override: Option<&[u8]>,
+    zero_amount_vouchers: &[(String, String)],
 ) -> Result<Batch, Box<dyn Error>> {
     if numbering == Numbering::Preserve && sources.numbering.is_some() {
         return Err("preserved numbering uses - and does not read a numbering file".into());
@@ -775,7 +807,14 @@ fn build(
             &detail,
             metadata.conversion.as_deref(),
         )?;
-        let detail = normalize_voucher(&next_journal, &detail)?;
+        let zero_amount_voucher = zero_amount_vouchers.iter().any(|(subjournal, voucher)| {
+            subjournal == &group.source_subjournal && voucher == &group.source_voucher
+        });
+        let detail = if zero_amount_voucher {
+            normalize_voucher_preserving_zero_amount(&next_journal, &detail, &group.first[3])?
+        } else {
+            normalize_voucher(&next_journal, &detail)?
+        };
         let (detail, actual_number) = if numbering == Numbering::Generate {
             let (number, numbered, next_numbering) = number_voucher(
                 &detail,

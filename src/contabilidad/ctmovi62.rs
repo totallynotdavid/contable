@@ -194,12 +194,13 @@ pub fn registrar(
     if let Some(destination) = voided_sales_output {
         additional_outputs.push((destination, prepared.voided_sales.as_slice()));
     }
-    carga_csv::importar_desde_entrada_con_salidas(
+    carga_csv::importar_desde_entrada_con_salidas_preservando_detalles_cero(
         sources,
         Numbering::Preserve,
         &prepared.input,
         &additional_inputs,
         &prepared.vouchers,
+        &prepared.zero_amount_vouchers,
         outputs,
         &additional_outputs,
         out,
@@ -212,6 +213,7 @@ struct PreparedSales {
     document_references: Vec<Reference>,
     general_tables: Vec<u8>,
     added_general_tables: Vec<(&'static str, &'static str)>,
+    zero_amount_vouchers: Vec<(String, String)>,
     voided_sales: Vec<u8>,
     voided_rows: usize,
 }
@@ -277,6 +279,7 @@ fn preparar_entrada(
     let mut prepared = Writer::from_writer(Vec::new());
     let mut voided_sales = Writer::from_writer(Vec::new());
     let mut document_references = Vec::new();
+    let mut zero_amount_vouchers = Vec::new();
     let mut voided_rows = 0;
     prepared.write_record(carga_csv::INPUT_HEADERS)?;
     voided_sales.write_record(VOIDED_SALES_METADATA_HEADERS.into_iter().chain(HEADERS))?;
@@ -291,6 +294,7 @@ fn preparar_entrada(
         }
         config.validate_sale(sale, source_row, &tables, &accounts)?;
         if config.is_voided_customer(sale) {
+            zero_amount_vouchers.push((cell(sale, 0).to_owned(), cell(sale, 1).to_owned()));
             let side = receivable_side(&tables, cell(sale, 5), source_row)?;
             write_voided_sale(
                 &mut voided_sales,
@@ -327,6 +331,7 @@ fn preparar_entrada(
         document_references,
         general_tables: general_tables.csv,
         added_general_tables: general_tables.added,
+        zero_amount_vouchers,
         voided_sales: voided_sales.into_inner()?,
         voided_rows,
     })
