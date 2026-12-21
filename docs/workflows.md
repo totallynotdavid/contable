@@ -6153,8 +6153,7 @@ Transfer pending rows into a new year after the prior December run is
 definitive:
 
 ```sh
-contable conciliacion transferir-pendientes \
-  reconciliation-history.csv 011 2025 \
+contable ctconm01 reconciliation-history.csv 011 2025 \
   > reconciliation-history-transferred.csv
 ```
 
