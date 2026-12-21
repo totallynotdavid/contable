@@ -23,6 +23,7 @@ const CTCONP06_USAGE: &str = "contable ctconp06 comparar BANK_ACCOUNTS DOCUMENT_
 const CTCONP07_USAGE: &str = "contable ctconp07 eliminar MOVEMENTS YYYY-MM";
 const CTCONP08_USAGE: &str = "contable ctconp08 listar ENTRIES [QUERY] | imprimir ENTRIES | agregar|modificar ENTRIES BANK_ACCOUNTS DOCUMENT_TYPES BANK DATE VOUCHER SEQUENCE DOCUMENT_TYPE DOCUMENT_NUMBER DOCUMENT_DATE DESCRIPTION AMOUNT | eliminar ENTRIES BANK VOUCHER SEQUENCE";
 const CTCONP09_USAGE: &str = "contable ctconp09 carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | manuales COMPARISON BANK_START BANK_END DATE_START DATE_END";
+const CTCONP10_USAGE: &str = "contable ctconp10 carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | manuales COMPARISON BANK_START BANK_END DATE_START DATE_END";
 const CTCONR01_USAGE: &str = "contable ctconr01 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END";
 const CTCONR02_USAGE: &str = "contable ctconr02 PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const CTCONR03_USAGE: &str = "contable ctconr03 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END";
@@ -359,14 +360,30 @@ fn ejecutar_ctconp08(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 }
 
 fn ejecutar_ctconp09(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    ejecutar_ctconp(args, CTCONP09_USAGE, false)
+}
+
+fn ejecutar_ctconp10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    ejecutar_ctconp(args, CTCONP10_USAGE, true)
+}
+
+fn ejecutar_ctconp(
+    args: &[std::ffi::OsString],
+    usage: &str,
+    use_ctconp10: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
     if !matches!(
         args.get(2).and_then(|arg| arg.to_str()),
         Some("carga-inicial" | "pendientes" | "estado-cuenta" | "manuales")
     ) {
-        return Err(CTCONP09_USAGE.into());
+        return Err(usage.into());
     }
     let rewritten = argumentos_conciliacion_legacy(args, &["conciliacion", "reporte-documentos"]);
-    estado_conciliacion(&rewritten)
+    if use_ctconp10 {
+        estado_conciliacion_ctconp10(&rewritten)
+    } else {
+        estado_conciliacion(&rewritten)
+    }
 }
 
 fn ejecutar_ctconr01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
@@ -571,6 +588,19 @@ pub(super) fn movimientos_contables(
 pub(super) fn estado_conciliacion(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
+    estado_conciliacion_con_alias(args, false)
+}
+
+fn estado_conciliacion_ctconp10(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    estado_conciliacion_con_alias(args, true)
+}
+
+fn estado_conciliacion_con_alias(
+    args: &[std::ffi::OsString],
+    use_ctconp10: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
     let text = |index: usize| args[index].to_string_lossy().into_owned();
     let result = match args.get(2).and_then(|verb| verb.to_str()) {
         Some("control") if matches!(args.len(), 5 | 6) && args[3] == "consultar" => {
@@ -583,51 +613,7 @@ pub(super) fn estado_conciliacion(
                 io::stdout().lock(),
             )
         }
-        Some("reporte-documentos") if args.len() == 9 && args[3] == "carga-inicial" => {
-            contabilidad::conciliacion::ctconp09::carga_inicial(
-                Path::new(&args[4]),
-                &text(5),
-                &text(6),
-                &text(7),
-                &text(8),
-                io::stdout().lock(),
-            )
-        }
-        Some("reporte-documentos") if args.len() == 10 && args[3] == "pendientes" => {
-            contabilidad::conciliacion::ctconp09::movimientos_pendientes(
-                Path::new(&args[4]),
-                Path::new(&args[5]),
-                &text(6),
-                &text(7),
-                &text(8),
-                &text(9),
-                io::stdout().lock(),
-            )
-        }
-        Some("reporte-documentos") if args.len() == 13 && args[3] == "estado-cuenta" => {
-            contabilidad::conciliacion::ctconp09::movimientos_estado_cuenta(
-                Path::new(&args[4]),
-                Path::new(&args[5]),
-                Path::new(&args[6]),
-                Path::new(&args[7]),
-                Path::new(&args[8]),
-                &text(9),
-                &text(10),
-                &text(11),
-                &text(12),
-                io::stdout().lock(),
-            )
-        }
-        Some("reporte-documentos") if args.len() == 9 && args[3] == "manuales" => {
-            contabilidad::conciliacion::ctconp09::movimientos_manuales(
-                Path::new(&args[4]),
-                &text(5),
-                &text(6),
-                &text(7),
-                &text(8),
-                io::stdout().lock(),
-            )
-        }
+        Some("reporte-documentos") => ejecutar_reporte_documentos(args, use_ctconp10),
         Some("reportes") if args.len() == 9 && args[3] == "cancelacion-documentos" => {
             contabilidad::conciliacion::ctconr01::cancelacion_documentos(
                 Path::new(&args[4]),
@@ -749,6 +735,116 @@ pub(super) fn estado_conciliacion(
     result
 }
 
+fn ejecutar_reporte_documentos(
+    args: &[std::ffi::OsString],
+    use_ctconp10: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let text = |index: usize| args[index].to_string_lossy().into_owned();
+    let usage = if use_ctconp10 {
+        CTCONP10_USAGE
+    } else {
+        CTCONP09_USAGE
+    };
+    let result = match (args.get(3).and_then(|verb| verb.to_str()), args.len()) {
+        (Some("carga-inicial"), 9) => {
+            if use_ctconp10 {
+                contabilidad::conciliacion::ctconp10::carga_inicial(
+                    Path::new(&args[4]),
+                    &text(5),
+                    &text(6),
+                    &text(7),
+                    &text(8),
+                    io::stdout().lock(),
+                )
+            } else {
+                contabilidad::conciliacion::ctconp09::carga_inicial(
+                    Path::new(&args[4]),
+                    &text(5),
+                    &text(6),
+                    &text(7),
+                    &text(8),
+                    io::stdout().lock(),
+                )
+            }
+        }
+        (Some("pendientes"), 10) => {
+            if use_ctconp10 {
+                contabilidad::conciliacion::ctconp10::movimientos_pendientes(
+                    Path::new(&args[4]),
+                    Path::new(&args[5]),
+                    &text(6),
+                    &text(7),
+                    &text(8),
+                    &text(9),
+                    io::stdout().lock(),
+                )
+            } else {
+                contabilidad::conciliacion::ctconp09::movimientos_pendientes(
+                    Path::new(&args[4]),
+                    Path::new(&args[5]),
+                    &text(6),
+                    &text(7),
+                    &text(8),
+                    &text(9),
+                    io::stdout().lock(),
+                )
+            }
+        }
+        (Some("estado-cuenta"), 13) => {
+            if use_ctconp10 {
+                contabilidad::conciliacion::ctconp10::movimientos_estado_cuenta(
+                    Path::new(&args[4]),
+                    Path::new(&args[5]),
+                    Path::new(&args[6]),
+                    Path::new(&args[7]),
+                    Path::new(&args[8]),
+                    &text(9),
+                    &text(10),
+                    &text(11),
+                    &text(12),
+                    io::stdout().lock(),
+                )
+            } else {
+                contabilidad::conciliacion::ctconp09::movimientos_estado_cuenta(
+                    Path::new(&args[4]),
+                    Path::new(&args[5]),
+                    Path::new(&args[6]),
+                    Path::new(&args[7]),
+                    Path::new(&args[8]),
+                    &text(9),
+                    &text(10),
+                    &text(11),
+                    &text(12),
+                    io::stdout().lock(),
+                )
+            }
+        }
+        (Some("manuales"), 9) => {
+            if use_ctconp10 {
+                contabilidad::conciliacion::ctconp10::movimientos_manuales(
+                    Path::new(&args[4]),
+                    &text(5),
+                    &text(6),
+                    &text(7),
+                    &text(8),
+                    io::stdout().lock(),
+                )
+            } else {
+                contabilidad::conciliacion::ctconp09::movimientos_manuales(
+                    Path::new(&args[4]),
+                    &text(5),
+                    &text(6),
+                    &text(7),
+                    &text(8),
+                    io::stdout().lock(),
+                )
+            }
+        }
+        _ => return Err(usage.into()),
+    };
+    result
+}
+
 pub(super) fn movimiento_contable_bancario(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -840,6 +936,7 @@ pub(super) fn matches(args: &[OsString]) -> bool {
                         | "ctconp07"
                         | "ctconp08"
                         | "ctconp09"
+                        | "ctconp10"
                         | "ctconr01"
                         | "ctconr02"
                         | "ctconr03"
@@ -870,6 +967,7 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Box<dyn std::error::Error>> {
         Some("ctconp07") => ejecutar_ctconp07(args),
         Some("ctconp08") => ejecutar_ctconp08(args),
         Some("ctconp09") => ejecutar_ctconp09(args),
+        Some("ctconp10") => ejecutar_ctconp10(args),
         Some("ctconr01") => ejecutar_ctconr01(args),
         Some("ctconr02") => ejecutar_ctconr02(args),
         Some("ctconr03") => ejecutar_ctconr03(args),

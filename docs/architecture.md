@@ -562,10 +562,12 @@ the recovered update prompts remain unverified against populated legacy
 results.
 
 [conciliacion/ctconp01.rs](../src/contabilidad/conciliacion/ctconp01.rs)
-through [ctconp09.rs](../src/contabilidad/conciliacion/ctconp09.rs) expose the
+through [ctconp10.rs](../src/contabilidad/conciliacion/ctconp10.rs) expose the
 menu-named reconciliation process paths. They delegate accumulation, control
 lookup, movement correction, comparison, undo, manual matching, initial-entry
 maintenance, and document reports to the modules that own those workflows.
+CTCONP09 and CTCONP10 route their document reports through the same
+implementation.
 
 [conciliacion/ctconr01.rs](../src/contabilidad/conciliacion/ctconr01.rs)
 through [ctconr05.rs](../src/contabilidad/conciliacion/ctconr05.rs) expose the

@@ -6036,7 +6036,13 @@ The reconciliation process also accepts these menu names:
 - `CTCONP08` (`ctconp08 listar`, `imprimir`, `agregar`, `modificar`, or
   `eliminar`): maintain initial entries and prepare the full print listing.
 - `CTCONP09` (`ctconp09 carga-inicial`, `pendientes`, `estado-cuenta`, or
-  `manuales`): emit document reports.
+  `manuales`) and `CTCONP10` (the same verbs under `ctconp10`): emit document
+  reports.
+
+The recovered SQL form `frmCTCONP10` shows these four choices and the bank/date
+selectors. The SQL menu maps the title to CTCONP10; the older CTMENUW menu
+snapshot maps the same title to CTCONP09. Both aliases use the same report
+workflows while that legacy module mapping remains unresolved.
 
 Each alias takes the file paths and filters used by its corresponding workflow
 above. `ctconp06 comparar` requires a manual-pairs CSV and emits the same
