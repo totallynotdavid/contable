@@ -431,9 +431,10 @@ unverified.
 
 [conciliacion/estados_cuenta.rs](../src/contabilidad/conciliacion/estados_cuenta.rs)
 owns statement headers, movements, queries, lists, and detail reports. Its
-`ctcone01`–`ctcone05` module paths and CLI aliases map the sample menu's
-statement registration, consultation, relation, printing, and movement-status
-correction entries to the shared implementation.
+`ctcone01`–`ctcone05` module paths map the sample menu's registration,
+consultation, relation, printing, and movement-status correction entries to
+the shared implementation. The SQL menu's CTCONE13 relation uses the
+[ctcone13.rs](../src/contabilidad/conciliacion/ctcone13.rs) alias.
 [ctfoes01.rs](../src/contabilidad/conciliacion/ctfoes01.rs) lists bank
 statement import models by joining `CTFOES.csv` with Table S3 in `CTTABL.csv`.
 Its create command adds a model and the default C/D format rows; its modify

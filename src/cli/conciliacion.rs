@@ -11,6 +11,7 @@ const CTCONE02_USAGE: &str = "contable ctcone02 consultar BANK_ACCOUNTS STATEMEN
 const CTCONE03_USAGE: &str = "contable ctcone03 relacion BANK_ACCOUNTS STATEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END MN|US|-";
 const CTCONE04_USAGE: &str = "contable ctcone04 imprimir BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END";
 const CTCONE05_USAGE: &str = "contable ctcone05 situacion BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS BANK STATEMENT ITEM P|R";
+const CTCONE13_USAGE: &str = "contable ctcone13 relacion BANK_ACCOUNTS STATEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END MN|US|-";
 const CTCONP01_USAGE: &str = "contable ctconp01 JOURNAL ACCOUNTS BANK_ACCOUNTS DOCUMENT_TYPES YYYY-MM [COST_CENTERS|-] [ANNEXES|-]";
 const CTCONP02_USAGE: &str = "contable ctconp02 consultar HISTORY [QUERY]";
 const CTCONP03_USAGE: &str = "contable ctconp03 corregir MOVEMENTS DOCUMENT_TYPES BANK YYYY-MM DATE SUBJOURNAL VOUCHER SEQUENCE DOCUMENT_TYPE|- DOCUMENT_NUMBER|- DOCUMENT_DATE|-";
@@ -191,6 +192,24 @@ fn ejecutar_ctcone05(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     let rewritten =
         argumentos_conciliacion_legacy(args, &["conciliacion", "estados", "movimientos"]);
     movimientos_estado_cuenta(&rewritten)
+}
+
+fn ejecutar_ctcone13(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.get(2).and_then(|arg| arg.to_str()) != Some("relacion") || args.len() != 11 {
+        return Err(CTCONE13_USAGE.into());
+    }
+    let text = |index: usize| args[index].to_string_lossy().into_owned();
+    contabilidad::conciliacion::ctcone13::relacion(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        &text(5),
+        &text(6),
+        &text(7),
+        &text(8),
+        &text(9),
+        &text(10),
+        io::stdout().lock(),
+    )
 }
 
 fn ejecutar_ctconp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
@@ -790,6 +809,7 @@ pub(super) fn matches(args: &[OsString]) -> bool {
                         | "ctcone03"
                         | "ctcone04"
                         | "ctcone05"
+                        | "ctcone13"
                         | "ctconp01"
                         | "ctconp02"
                         | "ctconp03"
@@ -818,6 +838,7 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Box<dyn std::error::Error>> {
         Some("ctcone03") => ejecutar_ctcone03(args),
         Some("ctcone04") => ejecutar_ctcone04(args),
         Some("ctcone05") => ejecutar_ctcone05(args),
+        Some("ctcone13") => ejecutar_ctcone13(args),
         Some("ctconp01") => ejecutar_ctconp01(args),
         Some("ctconp02") => ejecutar_ctconp02(args),
         Some("ctconp03") => ejecutar_ctconp03(args),
