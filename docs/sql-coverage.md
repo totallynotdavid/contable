@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 178 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 158 are indexed and 244 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 179 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 159 are indexed and 243 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTPLAN01 to main chart maintenance. A direct CLI regression
@@ -81,6 +81,13 @@ skips deleted rows. Manual §5.8.1 pp.135–138 describes the movement and detai
 setup; recovered `frmCTMANB01` provides create, modify, search, and consult
 actions. SQL persistence, exact grid fields/order, interactive selection, and
 populated legacy comparison remain unverified.
+
+The menu maps CTMOVI01 to standard voucher entry with conversion. Its exact
+route uses the shared voucher registrar and whole-voucher conversion engine.
+A direct CLI regression converts an MN voucher with the configured M rate,
+checks the generated MN/US journal rows, and confirms that the rate and source
+voucher files remain unchanged. SQL persistence and exact legacy interaction,
+ordering, and output parity remain unverified.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
 `ctcuar01` route exposes the existing reviewed CSV maintenance and PLAME text
