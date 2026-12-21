@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 154 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 134 are indexed and 268 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 155 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 135 are indexed and 267 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
@@ -361,6 +361,15 @@ CLI regression checks deleted-row exclusion through CTCOA02 import, output
 fields, source immutability, and rendered invoice rows. Original ASC parsing,
 legacy grouping and totals, SQL selection, and populated legacy parity remain
 unverified. The manual marks §11.7 out of use.
+
+The recovered SQL menu maps CTCOA05 (§11.7.5) to monthly X61 supplier archive
+generation. The `ctcoa05` route groups CTREGC27 purchase rows for the selected
+month by RUC and writes sequential record numbers, RUCs, and provider names.
+The direct CLI regression checks month filtering, supplier grouping, the
+five-field X61 schema, and source immutability. The native output sorts by RUC
+and leaves `X61CINTER` and `X61ESTADO` blank. Legacy ordering and the supplier
+code and state mappings remain unverified, as does populated-result parity.
+The manual marks §11.7 out of use.
 
 The recovered SQL menu lists CTPLAB01 as “Mantenimiento Plan Cuentas SUNAT.”
 The `ctplab01` route exposes the chart import, validation, list, ordering,
