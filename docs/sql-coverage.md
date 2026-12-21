@@ -494,8 +494,11 @@ unverified.
 
 The SQL menu maps `CTREGU01` to exchange-difference candidate generation. The
 `ctregu01` route exposes the existing consolidated-journal CSV generator under
-the legacy module name. Account selection, balance formulas, SQL persistence,
-and comparison with populated SQL results remain unverified.
+the legacy module name. A direct CLI regression calls that exact route, checks
+representative account, annex, and document candidate fields, and confirms its
+period, state, journal, chart, rate, parameter, annex, and document-type inputs
+remain unchanged. Account selection, balance formulas, SQL persistence, and
+comparison with populated SQL results remain unverified.
 
 The SQL menu maps `CTREGU02` to consultation and deletion of regularization
 candidates. The `ctregu02` commands select by the recovered account, annex,
