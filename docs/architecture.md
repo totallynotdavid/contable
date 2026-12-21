@@ -438,6 +438,11 @@ the shared implementation. The SQL menu's CTCONE13 relation uses the
 The SQL menu's CTCONE12 query uses the
 [ctcone12.rs](../src/contabilidad/conciliacion/ctcone12.rs) alias for the
 recovered CTMENUW CTCONE22 `frmCTCONE02` lookup and search behavior.
+[ctconc10.rs](../src/contabilidad/conciliacion/ctconc10.rs) exposes the SQL
+menu's BBVA statement import through the normalized CSV importer in
+[ctfoes02.rs](../src/contabilidad/conciliacion/ctfoes02.rs). The module keeps
+CTCONC10's ITF consolidation choice. Its raw BBVA file mapping and SQL
+persistence remain unverified.
 [ctfoes01.rs](../src/contabilidad/conciliacion/ctfoes01.rs) lists bank
 statement import models by joining `CTFOES.csv` with Table S3 in `CTTABL.csv`.
 Its create command adds a model and the default C/D format rows; its modify

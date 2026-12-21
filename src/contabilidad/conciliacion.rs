@@ -10,6 +10,7 @@ pub mod carga_inicial;
 pub mod consultas;
 pub mod ctconc01;
 pub mod ctconc02;
+pub mod ctconc10;
 pub mod ctcone01;
 pub mod ctcone02;
 pub mod ctcone03;
