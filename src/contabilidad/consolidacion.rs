@@ -18,6 +18,17 @@ use std::{
     path::Path,
 };
 
+const SQL_NUMERIC_14_2_MAX_CENTS: u128 = 99_999_999_999_999;
+
+fn validate_sql_numeric_14_2(field: &str, key: &str, value: i128) -> Result<(), Box<dyn Error>> {
+    if value.unsigned_abs() > SQL_NUMERIC_14_2_MAX_CENTS {
+        return Err(
+            format!("{field} for {key} exceeds the recovered SQL Numeric(14,2) range").into(),
+        );
+    }
+    Ok(())
+}
+
 fn accounting_month_from_date(date: &str) -> Result<MesContable, Box<dyn Error>> {
     let month = date.get(..7).ok_or("month must be YYYY-MM")?;
     MesContable::parse(month)
@@ -1088,6 +1099,22 @@ fn escribir_saldos_documento(
         if !balance.included {
             continue;
         }
+        let key = format!("account {account}, document {annex}/{document_type}/{document_number}");
+        for (field, value) in [
+            ("A1USIMPO1", balance.first_us_amount),
+            ("A1MNIMPO1", balance.first_mn_amount),
+            ("A1USSALDO", balance.amounts[1]),
+            ("A1MNSALDO", balance.amounts[0]),
+            ("A1USDEBE", balance.debit_amounts[1]),
+            ("A1USHABER", balance.credit_amounts[1]),
+            ("A1MNDEBE", balance.debit_amounts[0]),
+            ("A1MNHABER", balance.credit_amounts[0]),
+            ("A1TESALDO", balance.amounts[2]),
+            ("A1TEDEBE", balance.debit_amounts[2]),
+            ("A1TEHABER", balance.credit_amounts[2]),
+        ] {
+            validate_sql_numeric_14_2(field, &key, value)?;
+        }
         let normalized_document_date = normalize_optional_legacy_date(
             Some(&balance.document_date_raw),
             "DFECDOC2",
@@ -1370,6 +1397,20 @@ fn escribir_saldos_cuenta_verificada(
     output_headers.push("parity_status");
     writer.write_record(output_headers)?;
     for ((account, annex_type, annex), balance) in totals {
+        let key = format!("account {account}, annex {annex}");
+        for (field, value) in [
+            ("AAMNSALI", balance.mn_opening),
+            ("AAMNSALAN", balance.mn_prior),
+            ("AAMNSALDO", balance.mn_current),
+            ("AAUSSALI", balance.us_opening),
+            ("AAUSSALAN", balance.us_prior),
+            ("AAUSSALDO", balance.us_current),
+            ("AATESALI", balance.te_opening),
+            ("AATESALAN", balance.te_prior),
+            ("AATESALDO", balance.te_current),
+        ] {
+            validate_sql_numeric_14_2(field, &key, value)?;
+        }
         let balance_level = account_settings
             .get(&account)
             .ok_or_else(|| format!("balance account {account} is missing from the chart"))?
