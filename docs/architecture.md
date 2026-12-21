@@ -1803,10 +1803,13 @@ parity remain unverified.
 person profile in one native CSV row from a single-entry CSV. The source's
 person-type choices and identity-document codes are supported; creation audit
 metadata and exact RUC validation parity remain unverified.
-[ctanex07.rs](../src/contabilidad/ctanex07.rs) merges a normalized source
-annex CSV into the current native annex CSV by `(type, code)`. Existing
-destination rows win; only missing keys are appended to a new output directory.
-Both files must have the same columns.
+[ctanex07.rs](../src/contabilidad/ctanex07.rs) reads a source `CANxx.DBF`,
+decodes its configured code page, and imports active annex rows through the
+annex type catalog. It appends only missing `(type, code)` keys into a new
+`ANEXOS.csv` directory and unions source and destination columns. Existing
+destination rows win. The prior normalized-CSV form remains under
+`cargar-csv`. The decompiled handler's companion CAO profile writes, source
+pairing, and populated-result parity remain unverified.
 [ctanex08.rs](../src/contabilidad/ctanex08.rs) replaces the SQL menu's Excel
 annex load with a CSV-native import. It validates source and current native
 annex files against the type catalog, then appends only missing keys to a new

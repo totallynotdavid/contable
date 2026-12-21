@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 162 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 142 are indexed and 260 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 163 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 143 are indexed and 259 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
@@ -113,6 +113,14 @@ and general tables. Its legacy-named route uses the verified four-file CSV
 bundle with a SHA-256 manifest. The bundle can be loaded into a new dataset;
 direct DBF file transfer, SQL persistence, and populated legacy comparison
 remain unverified.
+
+The SQL menu maps CTANEX07 to the §12.13.2 annex-load workflow. The route reads
+`CANxx.DBF` directly, imports active rows against the annex type catalog, and
+appends missing `(type, code)` keys into a new `ANEXOS.csv` directory. Manual
+§12.13.2 p.541 names the CAN file; the recovered handler also writes CAO profile
+fields, but the source pairing is unresolved. Paired CAO transfer and populated
+legacy comparison remain unverified; see the
+[CTANEX07 workflow](workflows.md#load-annexes-from-another-company-with-ctanex07).
 
 The SQL menu maps CTBACK01 to company/year backup. `ctback01 crear-lote` reads
 dataset selections from CSV and creates one verified ZIP per company/year.
