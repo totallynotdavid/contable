@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 181 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 161 are indexed and 241 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 182 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 162 are indexed and 240 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTPLAN01 to main chart maintenance. A direct CLI regression
@@ -258,6 +258,14 @@ XML/PDF attachment query and export. A direct CLI regression checks converted
 detail amounts, registered journal values, attachment filters and bytes, and
 unchanged source CSVs. SQL persistence, interaction and ordering parity, SQL
 Server collation, and populated-result comparison remain open.
+
+The SQL menu maps CTMOVI12 to `frmCTMOVI12` and manual §5.6 p.124. Its exact
+`ctmovi12 generar` route emits receivable, sales, and IGV rows from the
+prepared journal and sales CSVs. A direct CLI regression checks MN amounts,
+sales document metadata, and unchanged source CSVs. Boleta line allocation and
+rounding, discount sign, ICBPER calculation and account selection, SQL
+selection and persistence, exact interaction and printed layout, and
+populated-result parity remain open.
 
 The SQL menu maps CTMOVF09 to `frmCTMOVF09` and manual §5.5, pp.119–121. Its
 exact route runs the purchase generator without input IGV credit. It requires
