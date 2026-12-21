@@ -2,8 +2,11 @@ use std::{
     fs,
     path::PathBuf,
     process::Command,
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     directory: PathBuf,
@@ -65,12 +68,13 @@ impl Fixture {
         accounts: &str,
     ) -> Self {
         let directory = std::env::temp_dir().join(format!(
-            "contable-document-balances-{}-{}",
+            "contable-document-balances-{}-{}-{}",
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
-                .as_nanos()
+                .as_nanos(),
+            NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir(&directory).unwrap();
         let fixture = Self {
@@ -246,6 +250,79 @@ fn document_balances_cut_off_on_dfeccom2_when_available() {
     assert!(balances.contains("PAST"), "{balances}");
     assert!(!balances.contains("FUTURE"), "{balances}");
     assert!(balances.contains(",50.00,0.00,"), "{balances}");
+}
+
+#[test]
+fn account_snapshot_rejects_sql_numeric_14_2_overflow() {
+    let fixture = Fixture::with_journal_and_vouchers(
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date\n",
+            "2024-01-31,01,000001,MN,101,D,600000000000.00,H001,FA,A,2024-01-31\n",
+            "2024-01-31,01,000001,MN,201,H,600000000000.00,,,,\n",
+            "2024-01-31,01,000002,MN,101,D,600000000000.00,H001,FA,B,2024-01-31\n",
+            "2024-01-31,01,000002,MN,201,H,600000000000.00,,,,\n",
+        )
+        .to_owned(),
+        &[("01", "000001"), ("01", "000002")],
+    );
+
+    let output = fixture.run_rebuild_snapshots();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(!output.status.success());
+    assert!(
+        stderr.contains(
+            "AAMNSALDO for account 101, annex H001 exceeds the recovered SQL Numeric(14,2) range"
+        ),
+        "{stderr}"
+    );
+    assert!(!fixture.directory.join("rebuild").exists());
+}
+
+#[test]
+fn snapshots_accept_sql_numeric_14_2_maximum_in_both_signs() {
+    let fixture = Fixture::with_journal_and_vouchers(
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date\n",
+            "2024-01-31,01,000001,MN,101,H,999999999999.99,H001,FA,A,2024-01-31\n",
+            "2024-01-31,01,000001,MN,201,D,999999999999.99,,,,\n",
+        )
+        .to_owned(),
+        &[("01", "000001")],
+    );
+
+    let (account_balances, document_balances) = fixture.rebuild_snapshots();
+
+    assert!(document_balances.contains("-999999999999.99"));
+    assert!(account_balances.contains("-999999999999.99"));
+    assert!(account_balances.contains("-999999999999.99"));
+}
+
+#[test]
+fn document_snapshot_rejects_sql_numeric_14_2_overflow() {
+    let fixture = Fixture::with_journal_and_vouchers(
+        concat!(
+            "date,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date\n",
+            "2024-01-31,00,000001,MN,101,D,600000000000.00,H001,FA,A,2024-01-31\n",
+            "2024-01-31,00,000001,MN,201,H,600000000000.00,,,,\n",
+            "2024-01-31,00,000002,MN,101,D,600000000000.00,H001,FA,A,2024-01-31\n",
+            "2024-01-31,00,000002,MN,201,H,600000000000.00,,,,\n",
+            "2024-01-31,00,000003,MN,101,H,600000000000.00,H001,FA,B,2024-01-31\n",
+            "2024-01-31,00,000003,MN,201,D,600000000000.00,,,,\n",
+        )
+        .to_owned(),
+        &[("00", "000001"), ("00", "000002"), ("00", "000003")],
+    );
+
+    let output = fixture.run_rebuild_snapshots();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(!output.status.success());
+    assert!(
+        stderr.contains("A1MNSALDO for account 101, document H001/FA/A exceeds the recovered SQL Numeric(14,2) range"),
+        "{stderr}"
+    );
+    assert!(!fixture.directory.join("rebuild").exists());
 }
 
 #[test]
