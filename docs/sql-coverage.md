@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 167 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 147 are indexed and 255 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 168 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 148 are indexed and 254 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTPLAN01 to main chart maintenance. A direct CLI regression
@@ -11,6 +11,12 @@ delete; it checks legacy fields and journal input remain unchanged (PR #1068,
 merge fdfbc70). Native CSV provides the portable chart store. SQL persistence,
 menu-specific table selection, exact legacy validation and ordering, and
 populated-result parity remain open.
+
+The menu maps CTPLAN05 to general chart lookup. The exact `ctplan05` route lists
+code/name rows or applies a case-insensitive substring query to account codes
+and names. Direct CLI tests verify sorted full results, code and name queries,
+and unchanged source data (PR #1069, merge f564ca0). SQL selection, exact form
+fields and selection behavior, and populated legacy comparison remain open.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
 `ctcuar01` route exposes the existing reviewed CSV maintenance and PLAME text
