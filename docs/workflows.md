@@ -6807,7 +6807,8 @@ document, and subjournal descriptions come from their catalogs at list time.
 The same settings operations are available under the recovered module name
 `cthonp01`: `inicializar`, `configurar`, `eliminar`, and `listar` take the same
 arguments as the `honorarios` commands above. Both routes use the same native
-CSV settings contract.
+CSV settings contract. Pension institution rate operations also accept the
+`cthonp01 tarifas` prefix described below.
 
 ## Import Planilla honorarios tables
 
@@ -7039,14 +7040,14 @@ reference.
 Create the institution rate table:
 
 ```sh
-contable honorarios tarifas inicializar > pension-rates.csv
+contable cthonp01 tarifas inicializar > pension-rates.csv
 ```
 
 Import active rates from an exported legacy `CSISPEN.DBF` table:
 
 ```sh
 contable export cp1252 /data/CSISPEN.DBF > CSISPEN.csv
-contable honorarios tarifas importar honorarios.csv annexes.csv CSISPEN.csv \
+contable cthonp01 tarifas importar honorarios.csv annexes.csv CSISPEN.csv \
   > pension-rates.csv
 ```
 
@@ -7076,25 +7077,32 @@ row key, and edits keep that key unchanged. Each add or edit entry file has the
 same six-column header and exactly one row.
 
 ```sh
-contable honorarios tarifas listar pension-rates.csv
-contable honorarios tarifas consultar pension-rates.csv 02 0005
+contable cthonp01 tarifas listar pension-rates.csv
+contable cthonp01 tarifas consultar pension-rates.csv 02 0005
 ```
 
 Run one mutation, review the output, then replace the source:
 
 ```sh
-contable honorarios tarifas agregar honorarios.csv annexes.csv \
+contable cthonp01 tarifas agregar honorarios.csv annexes.csv \
   pension-rates.csv new-rate.csv > pension-rates.next.csv
 mv pension-rates.next.csv pension-rates.csv
 ```
 
-Use `modificar SETTINGS.csv ANNEXES.csv RATES.csv SYSTEM INSTITUTION ENTRY.csv`
-to edit an existing rate, or `eliminar RATES.csv SYSTEM INSTITUTION` to remove
-it. The manual describes creating, editing, and deleting rates by pension
-system and AFP/ONP annex. The CLI preserves file order and writes the updated
-CSV to stdout for review before replacement. Adding or editing a rate requires
-the settings and annex catalogs; the institution must exist under the
-configured `anexo-pension` annex type.
+Use these commands to edit or remove a rate:
+
+```sh
+contable cthonp01 tarifas modificar honorarios.csv annexes.csv pension-rates.csv \
+  02 0005 updated-rate.csv > pension-rates.next.csv
+contable cthonp01 tarifas eliminar pension-rates.csv 02 0005 \
+  > pension-rates.next.csv
+```
+
+The manual describes creating, editing, and deleting rates by pension system
+and AFP/ONP annex. The CLI preserves file order and writes the updated CSV to
+stdout for review before replacement. Adding or editing a rate requires the
+settings and annex catalogs; the institution must exist under the configured
+`anexo-pension` annex type.
 
 Prepare one receipt row with the base honorarios fields and calculation or
 conversion choices. The provider birth date, pension system, institution,
