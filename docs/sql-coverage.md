@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 156 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 136 are indexed and 266 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 157 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 137 are indexed and 265 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
@@ -28,6 +28,15 @@ twelve CTREGV12 archives and emits document details, monthly summaries, annual
 totals, and missing-month rows in CSV. The exact `3550<RUC>.TXT` import schema
 and accumulation formula remain unverified, so the workpaper is not a PDT
 import file; see the [PDT 3550 workflow](workflows.md).
+
+The menu maps CTPDB01 to PDB Compras. Its public route filters CTREGC22 rows by
+month, maps active Table 06 document codes, excludes SUNAT type 02 from supplier
+totals, and emits document details and consistency flags. Direct CLI tests
+exercise the report, alphabetical ordering, exact-RUC search, consistency view,
+and the 30-column PDB text export. The manual describes the PDB destination and
+external-purchase settings, but the recovered mapping and grouping rules remain
+incomplete. SQL persistence, exact legacy output, and populated legacy parity
+remain open; see the [PDB Compras workflow](workflows.md).
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
 `ctmovi48` CSV route selects valued PE item rows by inclusive document-date
