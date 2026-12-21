@@ -1,5 +1,14 @@
 # Export honorarios to PLAME
 
+The SQL menu module CTCUAR01 exposes the same reviewed CSV workflow under its
+legacy name. Replace `honorarios plame` with `ctcuar01` in the commands below.
+For example:
+
+```sh
+contable ctcuar01 inicializar > honorarios-plame.csv
+contable ctcuar01 generar 202503 20123456789 honorarios-plame.csv output
+```
+
 ```sh
 contable honorarios plame inicializar > honorarios-plame.csv
 ```
@@ -133,4 +142,8 @@ provider tax status, withholding, pension amounts, or total service amounts from
 the honorarios journal or `PLANILLA.DBF`. It preserves the supplied amount and
 does not convert currencies. The Anexo 3 structure does not specify a text
 encoding; the command writes UTF-8, and acceptance by the PDT PLAME importer
-remains unverified. Existing output files are not replaced.
+remains unverified. Existing output files are not replaced. CTCUAR01's automatic
+paid-receipt selection, `PLANILLA.DBF` address lookup, Libro 4.1 output, and
+exact legacy screen and file parity remain unimplemented or unverified. The
+fixed SUNAT text files do not contain a partial-parity marker; these limits are
+documented here.

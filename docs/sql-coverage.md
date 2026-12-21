@@ -1,9 +1,15 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 145 unique module IDs. Of the
-403 unique IDs in the recovered SQL menu, 125 are indexed and 278 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 146 unique module IDs. Of the
+403 unique IDs in the recovered SQL menu, 126 are indexed and 277 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
+
+The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
+`ctcuar01` route exposes the existing reviewed CSV maintenance and PLAME text
+generator through the legacy module name. Automatic paid-receipt selection,
+legacy `PLANILLA.DBF` lookup, Libro 4.1 output, and populated legacy parity
+remain open; see the [PLAME workflow](honorarios-plame.md).
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
 `ctmovi48` CSV route selects valued PE item rows by inclusive document-date
