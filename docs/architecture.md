@@ -451,6 +451,11 @@ its raw BCP file mapping and SQL persistence remain unverified.
 menu's Citibank statement import through the same CTFOES02 normalized-CSV
 contract. Its recovered form offers ITF consolidation, but its raw Citibank
 file mapping and SQL persistence remain unverified.
+[ctconp02.rs](../src/contabilidad/conciliacion/ctconp02.rs) maps the SQL
+control inquiry to the shared reconciliation-history query in
+[estado.rs](../src/contabilidad/conciliacion/estado.rs). The recovered SQL form
+shows a locked next-run field and a searchable grid, but not the SQL field
+binding.
 [ctfoes01.rs](../src/contabilidad/conciliacion/ctfoes01.rs) lists bank
 statement import models by joining `CTFOES.csv` with Table S3 in `CTTABL.csv`.
 Its create command adds a model and the default C/D format rows; its modify

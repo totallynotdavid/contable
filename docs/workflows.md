@@ -6044,6 +6044,12 @@ preview as `ctconp04 comparar`; it does not write definitive history. Both
 commands accept the optional `DATE_MODE` documented above. These routes expose
 the menu names, while legacy screen state and output parity remain unverified.
 
+The recovered SQL `frmCTCONP02` form has a locked next-reconciliation number,
+a search button, and a grid. `ctconp02 consultar HISTORY [QUERY]` searches the
+shared history by bank, month, run, or statement and emits the matching rows
+with the next run number. The SQL grid's field binding, order, and layout
+remain unverified.
+
 The report, query, and year-transfer entries also use their menu names:
 
 - `CTCONR01` through `CTCONR05` expose the corresponding cancellation,
