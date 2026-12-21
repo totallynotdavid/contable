@@ -34,13 +34,17 @@
 #if page-by-type not in ("S", "N") { panic("Invalid annex pagination option") }
 #let detail-rows = data-rows.filter(row => row.at(0) == "detail")
 #for row in detail-rows {
-  if row.len() != expected.len() or row.at(1) != "partial"
+  if (
+    row.len() != expected.len() or row.at(1) != "partial"
     or row.at(2) != selected-type or row.at(3) != sort-order
-    or row.at(4) != spacing or row.at(5) != page-by-type {
+    or row.at(4) != spacing or row.at(5) != page-by-type
+  ) {
     panic("CTANEX06 detail row does not match its criteria")
   }
-  if row.at(6).match(regex("^[A-Za-z0-9]$")) == none
-    or row.at(7) == "" or row.at(8) == "" or row.at(9) == "" {
+  if (
+    row.at(6).match(regex("^[A-Za-z0-9]$")) == none
+    or row.at(7) == "" or row.at(8) == "" or row.at(9) == ""
+  ) {
     panic("CTANEX06 row has an empty or invalid annex identity")
   }
   if selected-type != "-" and row.at(6) != selected-type {
