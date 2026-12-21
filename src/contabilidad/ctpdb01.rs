@@ -83,6 +83,7 @@ const HEADERS: [&str; 34] = [
 const PROVIDER: usize = 10;
 const RUC: usize = 11;
 const PROVIDER_NAME: usize = 12;
+const PURCHASE_CURRENCY: usize = 9;
 const DOCUMENT_TYPE: usize = 13;
 const DOCUMENT_NUMBER: usize = 14;
 const DOCUMENT_DATE: usize = 15;
@@ -104,7 +105,7 @@ const OUT_RUC: usize = 7;
 const PERSON_TYPE: usize = 8;
 const ID_TYPE: usize = 9;
 const ID_NUMBER: usize = 10;
-const CURRENCY: usize = 11;
+const OUT_CURRENCY: usize = 11;
 const OUT_DESTINATION: usize = 12;
 const OUT_EXTERNAL: usize = 13;
 const OUT_DOCUMENT_TYPE: usize = 14;
@@ -525,7 +526,7 @@ fn convertir_detalle_soles(
     row_number: usize,
     resolved_rates: &mut BTreeMap<String, (String, i128)>,
 ) -> Result<Vec<String>, Box<dyn Error>> {
-    let currency = source[CURRENCY].as_str();
+    let currency = source[OUT_CURRENCY].as_str();
     let (rate_date, rate_selection, rate_text, rate) = match currency {
         "MN" => (
             String::new(),
@@ -564,7 +565,7 @@ fn convertir_detalle_soles(
         (OUT_PROVIDER, SOLES_PROVIDER),
         (OUT_PROVIDER_NAME, SOLES_PROVIDER_NAME),
         (OUT_RUC, SOLES_RUC),
-        (CURRENCY, SOLES_CURRENCY),
+        (OUT_CURRENCY, SOLES_CURRENCY),
         (OUT_DESTINATION, SOLES_DESTINATION),
         (OUT_EXTERNAL, SOLES_EXTERNAL),
         (SUNAT_DOCUMENT_TYPE, SOLES_SUNAT_TYPE),
@@ -753,7 +754,7 @@ fn emitir_vista(
         let destination = row[PDB_DESTINATION].trim();
         let review_status = if sunat_type.is_empty()
             || destination.is_empty()
-            || row[CURRENCY] == "US"
+            || row[PURCHASE_CURRENCY] == "US"
             || identity_status != "available"
             || pjsr == "S"
             || pnsn == "S"
@@ -783,7 +784,7 @@ fn emitir_vista(
             person_type,
             identity_document_type,
             identity_document_number,
-            &row[CURRENCY],
+            &row[PURCHASE_CURRENCY],
             destination,
             &row[EXTERNAL_PURCHASE],
             &row[DOCUMENT_TYPE],
@@ -824,7 +825,7 @@ fn emitir_vista(
         if sunat_type != "02" && !sunat_type.is_empty() {
             let key = (
                 provider.to_owned(),
-                row[CURRENCY].clone(),
+                row[PURCHASE_CURRENCY].clone(),
                 destination.to_owned(),
                 row[EXTERNAL_PURCHASE].clone(),
             );
@@ -835,7 +836,7 @@ fn emitir_vista(
                 person_type: person_type.to_owned(),
                 identity_document_type: identity_document_type.to_owned(),
                 identity_document_number: identity_document_number.to_owned(),
-                currency: row[CURRENCY].clone(),
+                currency: row[PURCHASE_CURRENCY].clone(),
                 pdb_destination: destination.to_owned(),
                 external_purchase: row[EXTERNAL_PURCHASE].clone(),
                 pjsr: pjsr.to_owned(),
@@ -1035,7 +1036,7 @@ fn set_common(
     row[PERSON_TYPE] = person_type.into();
     row[ID_TYPE] = identity_document_type.into();
     row[ID_NUMBER] = identity_document_number.into();
-    row[CURRENCY] = currency.into();
+    row[OUT_CURRENCY] = currency.into();
     row[OUT_DESTINATION] = destination.into();
     row[OUT_EXTERNAL] = external_purchase.into();
     row[OUT_DOCUMENT_TYPE] = document_type.into();
