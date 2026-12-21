@@ -897,6 +897,45 @@ fn legacy_number_parts(value: &str) -> (String, String) {
     (text, number)
 }
 
+pub struct CsvImportInput<'a> {
+    pub bank_accounts: &'a Path,
+    pub document_types: &'a Path,
+    pub statements: &'a Path,
+    pub movements: &'a Path,
+    pub bank: &'a str,
+    pub statement: &'a str,
+    pub source_account_number: &'a str,
+    pub opening_balance: &'a str,
+    pub source: &'a Path,
+    pub column_map: Option<&'a Path>,
+    pub statements_out: &'a Path,
+    pub movements_out: &'a Path,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CsvItfMode {
+    Consolidate,
+    KeepSeparate,
+}
+
+pub fn importar_csv(input: CsvImportInput<'_>, itf_mode: CsvItfMode) -> Result<(), Box<dyn Error>> {
+    importar(
+        input.bank_accounts,
+        input.document_types,
+        input.statements,
+        input.movements,
+        input.bank,
+        input.statement,
+        input.source_account_number,
+        input.opening_balance,
+        input.source,
+        input.column_map,
+        input.statements_out,
+        input.movements_out,
+        itf_mode == CsvItfMode::Consolidate,
+    )
+}
+
 pub fn importar(
     bank_accounts_path: &Path,
     document_types_path: &Path,
