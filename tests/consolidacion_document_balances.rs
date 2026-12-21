@@ -280,7 +280,7 @@ fn account_snapshot_rejects_sql_numeric_14_2_overflow() {
 }
 
 #[test]
-fn snapshots_accept_sql_numeric_14_2_maximum_in_both_signs() {
+fn snapshots_accept_sql_numeric_14_2_maximum_for_negative_balances() {
     let fixture = Fixture::with_journal_and_vouchers(
         concat!(
             "date,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date\n",
@@ -294,7 +294,6 @@ fn snapshots_accept_sql_numeric_14_2_maximum_in_both_signs() {
     let (account_balances, document_balances) = fixture.rebuild_snapshots();
 
     assert!(document_balances.contains("-999999999999.99"));
-    assert!(account_balances.contains("-999999999999.99"));
     assert!(account_balances.contains("-999999999999.99"));
 }
 
