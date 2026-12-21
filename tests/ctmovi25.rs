@@ -1107,7 +1107,7 @@ fn opening_uses_dfeccom2_for_prior_balance_cutoff_and_falls_back_to_voucher_date
 }
 
 #[test]
-fn document_opening_uses_snapshot_due_date_fallback() {
+fn document_opening_uses_snapshot_document_and_due_dates() {
     let dir = std::env::temp_dir().join(format!(
         "contable-apertura-due-date-{}-{}",
         std::process::id(),
@@ -1139,7 +1139,7 @@ fn document_opening_uses_snapshot_due_date_fallback() {
         concat!(
             "date,subjournal,voucher,currency,account,side,amount,annex,document_type,document_number,document_date,due_date,legacy_dfecdoc2,legacy_dfecven2\n",
             "2024-12-31,99,120001,MN,101,D,60.00,H001,FA,INV-1,2024-12-01,,2024-12-01,\n",
-            "2024-12-31,99,120001,MN,101,D,40.00,H001,FA,INV-1,2024-12-01,2024-12-15,2024-12-01,2024-12-15\n",
+            "2024-12-31,99,120001,MN,101,D,40.00,H001,FA,INV-1,2024-12-02,2024-12-15,2024-12-02,2024-12-15\n",
             "2024-12-31,99,120001,MN,201,H,100.00,,,,,,,\n",
         ),
     )
@@ -1242,6 +1242,14 @@ fn document_opening_uses_snapshot_due_date_fallback() {
         .iter()
         .position(|header| header == "due_date")
         .unwrap();
+    let document_date = headers
+        .iter()
+        .position(|header| header == "document_date")
+        .unwrap();
+    let legacy_document_date = headers
+        .iter()
+        .position(|header| header == "legacy_dfecdoc2")
+        .unwrap();
     let legacy_due_date = headers
         .iter()
         .position(|header| header == "legacy_dfecven2")
@@ -1252,6 +1260,8 @@ fn document_opening_uses_snapshot_due_date_fallback() {
         .find(|row| row.get(account) == Some("101") && row.get(side) == Some("D"))
         .unwrap();
     assert_eq!(opening_line.get(due_date), Some(""));
+    assert_eq!(opening_line.get(document_date), Some("2024-12-01"));
+    assert_eq!(opening_line.get(legacy_document_date), Some("2024-12-01"));
     assert_eq!(opening_line.get(legacy_due_date), Some("2024-12-01"));
 
     fs::remove_dir_all(dir).unwrap();
