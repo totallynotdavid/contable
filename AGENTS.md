@@ -34,6 +34,10 @@
 - Mark review workpapers as partial when parity is unverified. Keep fixed
   machine-import formats unchanged and document their parity limits alongside
   the workflow.
+- A successful Typst compile proves only that the report builds. PDF report
+  regressions must extract and assert rendered text for the selected values,
+  ordering, and visible partial-parity notice when applicable. Claim legacy
+  page or layout parity only after comparing a populated legacy report.
 - Distinguish SQL menu inventory, implemented routes, and verified legacy
   parity. Update the relevant tracker counts after changing the SQL index.
 
