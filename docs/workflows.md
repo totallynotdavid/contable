@@ -6339,8 +6339,7 @@ reconciliation state.
 List bank-statement movements with their current reconciliation status:
 
 ```sh
-contable conciliacion consultas movimientos-estado-banco \
-  bank-accounts.csv document-types.csv statements.csv \
+contable ctconc02 bank-accounts.csv document-types.csv statements.csv \
   statement-movements.csv reconciliation-history.csv \
   > statement-movements-with-status.csv
 ```
