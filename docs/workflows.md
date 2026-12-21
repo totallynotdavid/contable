@@ -6374,20 +6374,36 @@ CSV produced by `contable export`, not the original DBF directly.
 
 ## Load annexes from another company with CTANEX07
 
-Export and normalize the source company's `CANxx.DBF`, then merge its annex
-rows into the current native annex CSV:
+Pass the source company's `CANxx.DBF`, the current native annex CSV, and the
+annex type catalog. The command defaults to the DBF's CP1252 encoding; pass
+`cp850` when that source uses CP850:
 
 ```sh
-contable export cp1252 /other/Concar80/CAN31.DBF > source-CAN.csv
-contable anexos importar source-CAN.csv annex-types.csv > source-annexes.csv
+contable ctanex07 cargar /other/Concar80/CAN31.DBF \
+  current-annexes.csv annex-types.csv loaded/
+contable ctanex07 cargar /other/Concar80/CAN31.DBF \
+  current-annexes.csv annex-types.csv loaded-cp850/ cp850
+```
+
+The command exports active DBF rows through the annex type catalog, writes
+`loaded/ANEXOS.csv`, and leaves all three inputs unchanged. It appends rows
+whose `(type, code)` key is missing from the current annexes; existing rows
+remain unchanged. It unions the source and current CSV columns so source legacy
+fields remain available. The output directory must not already exist.
+
+The recovered CTANEX07 handler also copies CAO profile fields when present, but
+the supplied manual describes selecting only `CANxx.DBF`, whose schema has no
+CAO profile fields. This route imports the CAN table only; paired CAO selection
+and transfer, exact destination table behavior, and populated-result parity
+remain unverified. The earlier normalized-CSV form remains available as
+`cargar-csv`; its previous `cargar` spelling is also accepted:
+
+```sh
+contable ctanex07 cargar-csv source-annexes.csv current-annexes.csv loaded/
 contable ctanex07 cargar source-annexes.csv current-annexes.csv loaded/
 ```
 
-The command writes `loaded/ANEXOS.csv` and leaves both input files unchanged.
-It appends rows whose `(type, code)` key is missing from the current annexes;
-existing rows remain unchanged. The source and current files must have the same
-columns. The command reads native annex CSVs produced by `anexos importar`; it
-does not read `CANxx.DBF` directly or replace the destination in place.
+The normalized-CSV form requires identical source and current columns.
 
 ### Import native annex CSVs with CTANEX08
 
