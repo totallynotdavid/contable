@@ -856,8 +856,8 @@ pub(crate) struct HonorarioPensionProfile {
     pub(crate) cuspp: String,
 }
 
-fn leer_complementaria(path: &Path) -> Result<ComplementaryTable, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_path(path)?;
+fn leer_complementaria(data: &[u8]) -> Result<ComplementaryTable, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let mut seen_headers = HashSet::new();
     if headers
@@ -946,8 +946,8 @@ fn leer_complementaria(path: &Path) -> Result<ComplementaryTable, Box<dyn Error>
     })
 }
 
-fn leer_perfil_pension(path: &Path) -> Result<PensionProfileTable, Box<dyn Error>> {
-    let mut reader = csv::Reader::from_path(path)?;
+fn leer_perfil_pension(data: &[u8]) -> Result<PensionProfileTable, Box<dyn Error>> {
+    let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let mut seen_headers = HashSet::new();
     if headers
@@ -1035,10 +1035,29 @@ pub fn importar(
     types_path: &Path,
     complementary_path: Option<&Path>,
     pension_profile_path: Option<&Path>,
-    out: impl Write,
+    mut out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
-    let types = read_types(types_path)?;
-    let mut reader = csv::Reader::from_path(path)?;
+    let data = fs::read(path)?;
+    let types_data = fs::read(types_path)?;
+    let complementary_data = complementary_path.map(fs::read).transpose()?;
+    let pension_profile_data = pension_profile_path.map(fs::read).transpose()?;
+    out.write_all(&importar_datos(
+        &data,
+        &types_data,
+        complementary_data.as_deref(),
+        pension_profile_data.as_deref(),
+    )?)?;
+    Ok(())
+}
+
+pub(crate) fn importar_datos(
+    data: &[u8],
+    types_data: &[u8],
+    complementary_data: Option<&[u8]>,
+    pension_profile_data: Option<&[u8]>,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    let types = parse_types(types_data)?;
+    let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
     let mut seen_headers = HashSet::new();
     if headers
@@ -1064,8 +1083,8 @@ pub fn importar(
         .filter(|(index, _)| !mapped.contains(index))
         .map(|(_, header)| format!("legacy_{}", header.to_ascii_lowercase()))
         .collect();
-    let complementary = complementary_path.map(leer_complementaria).transpose()?;
-    let pension_profiles = pension_profile_path.map(leer_perfil_pension).transpose()?;
+    let complementary = complementary_data.map(leer_complementaria).transpose()?;
+    let pension_profiles = pension_profile_data.map(leer_perfil_pension).transpose()?;
     if let Some(complementary) = &complementary {
         if complementary
             .headers
@@ -1185,13 +1204,15 @@ pub fn importar(
     {
         return Err(format!("pension profile refers to missing annex {kind}/{code}").into());
     }
+    let mut output = Vec::new();
     write(
         AnnexTable {
             legacy_headers,
             records,
         },
-        out,
-    )
+        &mut output,
+    )?;
+    Ok(output)
 }
 
 pub(crate) fn importar_sql_can(data: &[u8], types_data: &[u8]) -> Result<Vec<u8>, Box<dyn Error>> {

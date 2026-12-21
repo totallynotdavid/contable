@@ -20,6 +20,27 @@ pub(crate) struct MergeOutput {
 }
 
 pub fn cargar(
+    source_dbf: &Path,
+    current: &Path,
+    types: &Path,
+    output_dir: &Path,
+    encoding: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    validate_dbf_paths(source_dbf, current, types, output_dir)?;
+    let mut source_csv = Vec::new();
+    crate::export::export(source_dbf, encoding, &mut source_csv)?;
+    let source_annexes = super::anexos::importar_datos(&source_csv, &fs::read(types)?, None, None)?;
+    let current_data = fs::read(current)?;
+    let merged = merge_data_union(&source_annexes, &current_data)?;
+    write_csv_output_directory(output_dir, &merged.data)?;
+
+    writeln!(out, "annexes_added,already_present")?;
+    writeln!(out, "{},{}", merged.added, merged.already_present)?;
+    Ok(())
+}
+
+pub fn cargar_csv(
     source: &Path,
     current: &Path,
     output_dir: &Path,
@@ -210,7 +231,47 @@ pub(crate) fn merge_data_union(
     })
 }
 
+fn validate_dbf_paths(
+    source_dbf: &Path,
+    current: &Path,
+    types: &Path,
+    output_dir: &Path,
+) -> Result<(), Box<dyn Error>> {
+    validate_output_directory(output_dir)?;
+    let source_path = source_dbf.canonicalize()?;
+    let current_path = current.canonicalize()?;
+    let types_path = types.canonicalize()?;
+    if source_path == current_path || source_path == types_path || current_path == types_path {
+        return Err("source DBF, current annexes, and annex types must be different files".into());
+    }
+    let stem = source_dbf
+        .file_stem()
+        .ok_or("missing CAN table name")?
+        .to_string_lossy()
+        .to_ascii_uppercase();
+    let valid_table_name = stem == "CAN"
+        || (stem.len() == 5
+            && stem.starts_with("CAN")
+            && stem[3..].bytes().all(|byte| byte.is_ascii_digit()));
+    if !valid_table_name
+        || !source_dbf
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("dbf"))
+    {
+        return Err("CTANEX07 source must be a CANxx.DBF file".into());
+    }
+    Ok(())
+}
+
 fn validate_paths(source: &Path, current: &Path, output_dir: &Path) -> Result<(), Box<dyn Error>> {
+    validate_output_directory(output_dir)?;
+    if source.canonicalize()? == current.canonicalize()? {
+        return Err("source and current annex CSVs must be different files".into());
+    }
+    Ok(())
+}
+
+fn validate_output_directory(output_dir: &Path) -> Result<(), Box<dyn Error>> {
     match fs::symlink_metadata(output_dir) {
         Ok(_) => {
             return Err(format!("output directory {} already exists", output_dir.display()).into());
@@ -221,9 +282,6 @@ fn validate_paths(source: &Path, current: &Path, output_dir: &Path) -> Result<()
     let parent = parent_directory(output_dir);
     if !parent.is_dir() {
         return Err(format!("output parent {} is not a directory", parent.display()).into());
-    }
-    if source.canonicalize()? == current.canonicalize()? {
-        return Err("source and current annex CSVs must be different files".into());
     }
     Ok(())
 }

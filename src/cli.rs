@@ -7157,8 +7157,24 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             &args[7].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 6 && args[1] == "ctanex07" && args[2] == "cargar" {
+    } else if (args.len() == 7 || args.len() == 8) && args[1] == "ctanex07" && args[2] == "cargar" {
+        let encoding = args
+            .get(7)
+            .map(|value| value.to_string_lossy())
+            .unwrap_or_else(|| "cp1252".into());
         contabilidad::ctanex07::cargar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            &encoding,
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6
+        && args[1] == "ctanex07"
+        && (args[2] == "cargar" || args[2] == "cargar-csv")
+    {
+        contabilidad::ctanex07::cargar_csv(
             Path::new(&args[3]),
             Path::new(&args[4]),
             Path::new(&args[5]),
@@ -10701,7 +10717,10 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!("       contable ctcuar06 importar PLANILLA.DBF GENERAL_TABLES.csv");
         eprintln!(
-            "       contable ctanex07 cargar SOURCE_ANNEXES.csv CURRENT_ANNEXES.csv OUTPUT_DIR"
+            "       contable ctanex07 cargar SOURCE_CAN.DBF CURRENT_ANNEXES.csv ANNEX_TYPES.csv OUTPUT_DIR [cp1252|cp850]"
+        );
+        eprintln!(
+            "       contable ctanex07 cargar-csv SOURCE_ANNEXES.csv CURRENT_ANNEXES.csv OUTPUT_DIR"
         );
         eprintln!("       contable ctanex08 plantilla");
         eprintln!("       contable ctanex08 validar SOURCE.csv CURRENT.csv ANNEX_TYPES.csv");
