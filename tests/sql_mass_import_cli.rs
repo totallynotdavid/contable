@@ -2,23 +2,27 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture(PathBuf);
 
 impl Fixture {
     fn new() -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "contable-sql-mass-import-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .expect("system clock")
-                .as_nanos()
-        ));
-        fs::create_dir(&path).expect("create fixture directory");
-        Self(path)
+        loop {
+            let id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!(
+                "contable-sql-mass-import-{}-{id}",
+                std::process::id()
+            ));
+            match fs::create_dir(&path) {
+                Ok(()) => return Self(path),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("create fixture directory: {error}"),
+            }
+        }
     }
 
     fn path(&self, name: &str) -> PathBuf {
@@ -559,4 +563,303 @@ fn ctmovi62_cli_emits_the_sales_import_template() {
     assert_eq!(rows[0].len(), 31);
     assert_eq!(rows[0].get(0), Some("SubDiario"));
     assert_eq!(rows[0].get(30), Some("Anexo de Referencia"));
+}
+
+#[test]
+fn ctmovi62_registration_preserves_xanul_rows_and_zeroes_canonical_details() {
+    let fixture = Fixture::new();
+    let sales_path = fixture.path("sales.csv");
+    let periods_path = fixture.path("periods.csv");
+    let states_path = fixture.path("states.csv");
+    let journal_path = fixture.path("journal.csv");
+    let accounts_path = fixture.path("accounts.csv");
+    let subjournals_path = fixture.path("subjournals.csv");
+    let rates_path = fixture.path("rates.csv");
+    let annexes_path = fixture.path("annexes.csv");
+    let document_types_path = fixture.path("document-types.csv");
+    let tables_path = fixture.path("general-tables.csv");
+    let journal_output = fixture.path("journal-output.csv");
+    let states_output = fixture.path("states-output.csv");
+    let voided_output = fixture.path("voided-sales.csv");
+
+    let template = run(&["ctmovi62", "plantilla"]);
+    assert!(template.status.success());
+    let headers = csv_records(&template).pop().expect("sales template");
+    let mut sales = csv::Writer::from_path(&sales_path).unwrap();
+    sales.write_record(headers.iter()).unwrap();
+    for (voucher, document, currency, base, igv, total, custom_rate) in [
+        ("010001", "000001", "MN", "0.00", "0.00", "0.00", "2.50"),
+        (
+            "010002", "000002", "US", "100.00", "18.00", "118.00", "3.25",
+        ),
+    ] {
+        let mut row = vec![String::new(); headers.len()];
+        for (name, value) in [
+            ("SubDiario", "01"),
+            ("Moneda", currency),
+            ("Fecha de emisión de comprobante de pago", "2024-01-02"),
+            ("Fecha de vencimiento o fecha de pago", "2024-01-02"),
+            ("Tipo de documento", "01"),
+            ("Serie o Nro Maq Regist de documento", "F001"),
+            ("Tipo de documento de identidad", "1"),
+            ("Número de documento de identidad", "XANUL001"),
+            (
+                "Apellidos y Nombres, denominación o razón social del proveedor",
+                "Cliente anulado",
+            ),
+            ("Base imponible de la operación gravada", base),
+            ("IGV Y/O IPM", igv),
+            ("Importe total", total),
+            ("Tipo de Conversión", "C"),
+            ("Tipo de cambio", custom_rate),
+        ] {
+            let index = headers
+                .iter()
+                .position(|header| header == name)
+                .expect("sales template field");
+            row[index] = value.to_owned();
+        }
+        for (name, value) in [("Comprobante", voucher), ("Número de documento", document)] {
+            let index = headers
+                .iter()
+                .position(|header| header == name)
+                .expect("sales template field");
+            row[index] = value.to_owned();
+        }
+        sales.write_record(row).unwrap();
+    }
+    sales.flush().unwrap();
+
+    let mn_receivable = format!("{:<2}{:<7}{:<12}", "MN", "", "401001");
+    let us_receivable = format!("{:<2}{:<7}{:<12}", "US", "", "401002");
+    let mn_mapping = format!("{:<9}{:<12}", "", "401001");
+    let us_mapping = format!("{:<9}{:<12}", "", "401002");
+    let income_mapping = format!("{:<9}{:<12}", "", "701001");
+    let document_type = format!("{:<58}01", "Invoice");
+    let mut tables = csv::Writer::from_path(&tables_path).unwrap();
+    tables.write_record(["table", "code", "name"]).unwrap();
+    for row in [
+        ["02", "01", "Sales journal"],
+        ["03", "MN", "National currency"],
+        ["03", "US", "US dollars"],
+        ["06", "01", document_type.as_str()],
+        ["56", "SUB01", "01"],
+        ["56", "DOC01", "01       D"],
+        ["56", "CTA01", mn_receivable.as_str()],
+        ["56", "CTA02", us_receivable.as_str()],
+        ["56", "VEN01", mn_mapping.as_str()],
+        ["56", "VEN02", us_mapping.as_str()],
+        ["56", "VEN03", income_mapping.as_str()],
+        ["56", "XANUL", "XANUL001"],
+    ] {
+        tables.write_record(row).unwrap();
+    }
+    tables.flush().unwrap();
+    fs::write(
+        &accounts_path,
+        concat!(
+            "code,name,type,annex_type,requires_cost_center\n",
+            "401001,Receivable MN,P,C,false\n",
+            "401002,Receivable US,P,C,false\n",
+            "701001,Sales income,G,,false\n",
+        ),
+    )
+    .unwrap();
+    fs::write(&periods_path, "month,status\n").unwrap();
+    fs::write(
+        &states_path,
+        "date,subjournal,voucher,status,finalized_hash,conversion\n",
+    )
+    .unwrap();
+    fs::write(
+        &journal_path,
+        "date,subjournal,voucher,currency,account,side,amount\n",
+    )
+    .unwrap();
+    fs::write(&subjournals_path, "code,name\n01,Sales\n").unwrap();
+    fs::write(
+        &rates_path,
+        "date,currency,buy,sell\n2024-01-02,US,3.7000000,3.8000000\n",
+    )
+    .unwrap();
+    fs::write(
+        &annexes_path,
+        concat!(
+            "type,code,name,reference,ruc,currency,status\n",
+            "C,XANUL001,Cliente anulado,,XANUL001,MN,V\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &document_types_path,
+        "table,code,name,side\n06,01,Invoice,\n",
+    )
+    .unwrap();
+
+    let base_args = [
+        "ctmovi62",
+        "registrar",
+        sales_path.to_str().unwrap(),
+        periods_path.to_str().unwrap(),
+        states_path.to_str().unwrap(),
+        journal_path.to_str().unwrap(),
+        accounts_path.to_str().unwrap(),
+        subjournals_path.to_str().unwrap(),
+        rates_path.to_str().unwrap(),
+        "-",
+        annexes_path.to_str().unwrap(),
+        document_types_path.to_str().unwrap(),
+        "-",
+        tables_path.to_str().unwrap(),
+        journal_output.to_str().unwrap(),
+        states_output.to_str().unwrap(),
+    ];
+    let missing_sidecar = run(&base_args);
+    assert!(!missing_sidecar.status.success());
+    assert!(
+        String::from_utf8_lossy(&missing_sidecar.stderr)
+            .contains("XANUL sales rows require --voided-sales-out"),
+        "{}",
+        String::from_utf8_lossy(&missing_sidecar.stderr)
+    );
+    assert!(!journal_output.exists());
+
+    let mut args = base_args.to_vec();
+    args.extend(["--voided-sales-out", voided_output.to_str().unwrap()]);
+    let result = run(&args);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+
+    let mut journal_reader = csv::Reader::from_path(&journal_output).unwrap();
+    let journal_headers = journal_reader.headers().unwrap().clone();
+    let column = |headers: &csv::StringRecord, name: &str| {
+        headers
+            .iter()
+            .position(|header| header == name)
+            .unwrap_or_else(|| panic!("missing CSV column {name}"))
+    };
+    let voucher = column(&journal_headers, "voucher");
+    let currency = column(&journal_headers, "currency");
+    let account = column(&journal_headers, "account");
+    let side = column(&journal_headers, "side");
+    let amount = column(&journal_headers, "amount");
+    let mut journal_rows = journal_reader
+        .records()
+        .map(|record| {
+            let row = record.unwrap();
+            (
+                row[voucher].to_owned(),
+                row[currency].to_owned(),
+                row[account].to_owned(),
+                row[side].to_owned(),
+                row[amount].to_owned(),
+            )
+        })
+        .collect::<Vec<_>>();
+    journal_rows.sort();
+    let mut expected_journal_rows = vec![
+        ("010001", "MN", "401001", "D", "0.00"),
+        ("010002", "US", "401002", "D", "0.00"),
+    ]
+    .into_iter()
+    .map(|(voucher, currency, account, side, amount)| {
+        (
+            voucher.to_owned(),
+            currency.to_owned(),
+            account.to_owned(),
+            side.to_owned(),
+            amount.to_owned(),
+        )
+    })
+    .collect::<Vec<_>>();
+    expected_journal_rows.sort();
+    assert_eq!(journal_rows, expected_journal_rows);
+
+    let mut sidecar = csv::Reader::from_path(voided_output).unwrap();
+    let sidecar_headers = sidecar.headers().unwrap().clone();
+    let source_row = column(&sidecar_headers, "source_row");
+    let record_status = column(&sidecar_headers, "record_status");
+    let legacy_status = column(&sidecar_headers, "legacy_status");
+    let receivable_side = column(&sidecar_headers, "legacy_receivable_side");
+    let receivable_account = column(&sidecar_headers, "resolved_receivable_account");
+    let conversion_type = column(&sidecar_headers, "legacy_conversion_type");
+    let conversion_flag = column(&sidecar_headers, "legacy_conversion_flag");
+    let debit_total = column(&sidecar_headers, "legacy_debit_total");
+    let credit_total = column(&sidecar_headers, "legacy_credit_total");
+    let sale_total = column(&sidecar_headers, "Importe total");
+    let sale_conversion = column(&sidecar_headers, "Tipo de Conversión");
+    let voided_rows = sidecar
+        .records()
+        .map(|record| {
+            let row = record.unwrap();
+            (
+                row[source_row].to_owned(),
+                row[record_status].to_owned(),
+                row[legacy_status].to_owned(),
+                row[receivable_side].to_owned(),
+                row[receivable_account].to_owned(),
+                row[conversion_type].to_owned(),
+                row[conversion_flag].to_owned(),
+                row[debit_total].to_owned(),
+                row[credit_total].to_owned(),
+                row[sale_total].to_owned(),
+                row[sale_conversion].to_owned(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        voided_rows,
+        vec![
+            (
+                "2".to_owned(),
+                "voided".to_owned(),
+                "F".to_owned(),
+                "D".to_owned(),
+                "401001".to_owned(),
+                "M".to_owned(),
+                "N".to_owned(),
+                "1000.00".to_owned(),
+                "1000.00".to_owned(),
+                "0.00".to_owned(),
+                "C".to_owned(),
+            ),
+            (
+                "3".to_owned(),
+                "voided".to_owned(),
+                "F".to_owned(),
+                "D".to_owned(),
+                "401002".to_owned(),
+                "M".to_owned(),
+                "N".to_owned(),
+                "1000.00".to_owned(),
+                "1000.00".to_owned(),
+                "118.00".to_owned(),
+                "C".to_owned(),
+            ),
+        ]
+    );
+
+    let mut states = csv::Reader::from_path(states_output).unwrap();
+    let state_headers = states.headers().unwrap().clone();
+    let status = column(&state_headers, "status");
+    let hash = column(&state_headers, "finalized_hash");
+    let conversion = column(&state_headers, "conversion_type");
+    let state_rows = states
+        .records()
+        .map(|record| {
+            let row = record.unwrap();
+            (
+                row[status].to_owned(),
+                row[hash].to_owned(),
+                row[conversion].to_owned(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(state_rows.len(), 2);
+    assert!(state_rows.iter().all(|(status, hash, conversion)| {
+        status == "F" && !hash.is_empty() && conversion == "M"
+    }));
 }
