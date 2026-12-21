@@ -151,7 +151,7 @@ impl Fixture {
 
     fn report(&self, currency: &str) -> Output {
         Command::new(env!("CARGO_BIN_EXE_contable"))
-            .args(["conciliacion", "reportes", "movimiento-contable-bancario"])
+            .arg("ctconr02")
             .arg(&self.periods)
             .arg(&self.states)
             .arg(&self.journal)
@@ -184,6 +184,17 @@ fn available(tool: &str, args: &[&str]) -> bool {
 fn reports_prior_period_movements_and_current_balances_for_latest_period() {
     let fixture = Fixture::new();
     fixture.prepare();
+    let original: Vec<_> = [
+        &fixture.periods,
+        &fixture.states,
+        &fixture.journal,
+        &fixture.accounts,
+        &fixture.rates,
+        &fixture.banks,
+    ]
+    .into_iter()
+    .map(|path| (path.to_owned(), fs::read(path).unwrap()))
+    .collect();
 
     let mn = fixture.report("MN");
     assert!(
@@ -235,6 +246,14 @@ fn reports_prior_period_movements_and_current_balances_for_latest_period() {
     let invalid = fixture.report("EUR");
     assert!(!invalid.status.success());
     assert!(String::from_utf8_lossy(&invalid.stderr).contains("currency must be MN or US"));
+    for (path, before) in original {
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            before,
+            "{} changed",
+            path.display()
+        );
+    }
 
     fs::remove_dir_all(fixture.dir).unwrap();
 }
