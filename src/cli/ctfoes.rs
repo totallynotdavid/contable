@@ -11,7 +11,7 @@ const CTFOES02_USAGE: &str = "contable ctfoes02 extraer-parametros WORKBOOK CTFE
 const CTFOES03_USAGE: &str = "contable ctfoes03 previsualizar|validar BANK_ACCOUNTS DOCUMENT_TYPES BANK WORKBOOK CTFESC.csv CTFESD.csv FORMAT [--sheet NAME] [--tables CTTABL.csv] [--max-invalid-date-rows N] [--sin-consolidar-itf]";
 const CTFOES04_USAGE: &str = "contable ctfoes04 previsualizar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv BANK SOURCE_ACCOUNT_NUMBER OPENING_BALANCE YYYY SOURCE.csv [--sin-consolidar-itf]";
 const CTFOES041_USAGE: &str =
-    "contable ctfoes041 listar BANK_ACCOUNTS.csv STATEMENTS.csv BANK YYYY";
+    "contable ctfoes041 listar BANK_ACCOUNTS.csv STATEMENTS.csv BANK YYYY-MM";
 const CTFOES042_USAGE: &str = "contable ctfoes042 consultar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv STATEMENTS.csv MOVEMENTS.csv BANK STATEMENT";
 const CTFOES043_USAGE: &str = "contable ctfoes043 validar DOCUMENT_TYPES.csv SOURCE_ROW SEQUENCE DATE DOCUMENT_TYPE DOCUMENT_NUMBER";
 const CTFOES044_USAGE: &str = "contable ctfoes044 crear | agregar CTFESD.csv DOCUMENT_TYPES.csv FORMAT REFERENCE_KEYWORD DOC_TYPE_CODE NUMBER_COLUMN|- | modificar CTFESD.csv DOCUMENT_TYPES.csv FORMAT REFERENCE_KEYWORD DOC_TYPE_CODE NUMBER_COLUMN|-";

@@ -5,7 +5,7 @@
 #let expected = (
   "bank", "statement", "currency", "start_date", "end_date",
   "opening_balance", "charges", "credits", "grid_balance",
-  "accounting_year", "parity_status",
+  "accounting_period", "parity_status",
 )
 #if data.first().len() != expected.len() or data.first().zip(expected).any(((actual, expected)) => actual != expected) {
   panic("CTFOES041 columns do not match the report contract")
@@ -22,10 +22,10 @@
 #align(center)[#text(size: 13pt, weight: "bold")[Consulta de estado de cuenta · CTFOES041]]
 #v(3pt)
 #if rows.len() > 0 {
-  text(size: 8pt)[Banco: #rows.first().at(0) · Ejercicio: #rows.first().at(9)]
+  text(size: 8pt)[Banco: #rows.first().at(0) · Periodo: #rows.first().at(9)]
 }
 #v(3pt)
-#text(size: 7pt, weight: "bold")[Aviso: el campo de situación y la paridad de cálculo con CONCAR no están verificados.]
+#text(size: 7pt, weight: "bold")[Aviso: las fuentes recuperadas discrepan sobre el filtro y el saldo; la comparación con datos CONCAR poblados sigue pendiente.]
 #v(5pt)
 #if rows.len() == 0 {
   align(center)[No existen registros para el periodo ingresado.]
