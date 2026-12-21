@@ -33,6 +33,8 @@ pub(super) fn dispatch(
         "ctmovi32" => match (args.get(2).and_then(|value| value.to_str()), args.len()) {
             (Some("validar"), 17 | 18) => cargar_comprobantes_concar(args),
             (Some("importar"), 19 | 20) => cargar_comprobantes_concar(args),
+            (Some("validar-dbf"), 18 | 19) => cargar_comprobantes_concar(args),
+            (Some("importar-dbf"), 20 | 21) => cargar_comprobantes_concar(args),
             _ => return None,
         },
         "ctmovi54" => match (args.get(2).and_then(|value| value.to_str()), args.len()) {
@@ -139,22 +141,46 @@ fn cargar_comprobantes_concar(
 ) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::comprobantes::carga_csv::{Outputs, Sources};
 
-    let import = args[2] == "importar";
+    let operation = args[2].to_str().ok_or("unknown CTMOVI32 operation")?;
+    let dbf = matches!(operation, "validar-dbf" | "importar-dbf");
+    let import = matches!(operation, "importar" | "importar-dbf");
+    let input_offset = usize::from(dbf);
+    let encoding = if dbf {
+        Some(
+            args[4]
+                .to_str()
+                .ok_or("DBF encoding must be cp1252 or cp850")?,
+        )
+    } else {
+        None
+    };
     let (cost_center_index, annex_index, document_type_index, area_index, general_table_index) =
         if import {
-            (14, 15, 16, 17, 18)
+            (
+                14 + input_offset,
+                15 + input_offset,
+                16 + input_offset,
+                17 + input_offset,
+                18 + input_offset,
+            )
         } else {
-            (12, 13, 14, 15, 16)
+            (
+                12 + input_offset,
+                13 + input_offset,
+                14 + input_offset,
+                15 + input_offset,
+                16 + input_offset,
+            )
         };
     let sources = Sources {
-        periods: Path::new(&args[6]),
-        states: Path::new(&args[7]),
-        journal: Path::new(&args[8]),
-        input: Path::new(&args[4]),
-        accounts: Path::new(&args[9]),
-        subjournals: Path::new(&args[10]),
+        periods: Path::new(&args[6 + input_offset]),
+        states: Path::new(&args[7 + input_offset]),
+        journal: Path::new(&args[8 + input_offset]),
+        input: Path::new(&args[4 + input_offset]),
+        accounts: Path::new(&args[9 + input_offset]),
+        subjournals: Path::new(&args[10 + input_offset]),
         numbering: None,
-        rates: optional_path(args, 11),
+        rates: optional_path(args, 11 + input_offset),
         cost_centers: optional_path(args, cost_center_index),
         annexes: optional_path(args, annex_index),
         document_types: optional_path(args, document_type_index),
@@ -163,7 +189,11 @@ fn cargar_comprobantes_concar(
         bank_accounts: None,
         bank_subjournals: None,
     };
-    let rate_selection_index = if import { 19 } else { 17 };
+    let rate_selection_index = if import {
+        19 + input_offset
+    } else {
+        17 + input_offset
+    };
     let rate_selection = match args.get(rate_selection_index) {
         None => None,
         Some(value) if value == "-" => None,
@@ -176,9 +206,20 @@ fn cargar_comprobantes_concar(
     let exercise = args[3]
         .to_str()
         .ok_or("exercise must be a four-digit year")?;
-    let headers = Path::new(&args[4]);
-    let details = Path::new(&args[5]);
+    let headers = Path::new(&args[4 + input_offset]);
+    let details = Path::new(&args[5 + input_offset]);
     if !import {
+        if let Some(encoding) = encoding {
+            return contabilidad::ctmovi32::validar_dbf(
+                exercise,
+                encoding,
+                headers,
+                details,
+                rate_selection,
+                sources,
+                io::stdout().lock(),
+            );
+        }
         return contabilidad::ctmovi32::validar(
             exercise,
             headers,
@@ -189,10 +230,22 @@ fn cargar_comprobantes_concar(
         );
     }
     let outputs = Outputs {
-        journal: Path::new(&args[12]),
-        states: Path::new(&args[13]),
+        journal: Path::new(&args[12 + input_offset]),
+        states: Path::new(&args[13 + input_offset]),
         numbering: None,
     };
+    if let Some(encoding) = encoding {
+        return contabilidad::ctmovi32::importar_dbf(
+            exercise,
+            encoding,
+            headers,
+            details,
+            rate_selection,
+            sources,
+            outputs,
+            io::stdout().lock(),
+        );
+    }
     contabilidad::ctmovi32::importar(
         exercise,
         headers,

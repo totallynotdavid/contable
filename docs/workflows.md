@@ -7747,20 +7747,23 @@ The native ledger currently supports only MN and US even if Table 03 defines
 additional currencies. Legacy import ordering and exact legacy validation
 parity remain open.
 
-Import external voucher files with CTMOVI32 after exporting their DBF tables to
-CSV:
+Import external voucher DBF files with CTMOVI32:
 
 ```sh
-contable export cp1252 /data/CC000224.DBF > CC000224.csv
-contable export cp1252 /data/CD000224.DBF > CD000224.csv
-contable ctmovi32 validar 2024 CC000224.csv CD000224.csv periods.csv states.csv \
+contable ctmovi32 validar-dbf 2024 cp1252 /data/CC000224.DBF /data/CD000224.DBF periods.csv states.csv \
   journal.csv accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
   document-types.csv areas.csv general-tables.csv buy
-contable ctmovi32 importar 2024 CC000224.csv CD000224.csv periods.csv states.csv \
+contable ctmovi32 importar-dbf 2024 cp1252 /data/CC000224.DBF /data/CD000224.DBF periods.csv states.csv \
   journal.csv accounts.csv subjournals.csv rates.csv journal-new.csv \
   states-new.csv centers.csv annexes.csv document-types.csv areas.csv \
   general-tables.csv buy
 ```
+
+Use `cp1252` or `cp850` for the DBF character encoding. The importer skips
+records marked deleted, then sends the remaining CC/CD rows through the same
+validation and voucher import path as normalized CSV. The `validar` and
+`importar` commands still accept normalized CSV when that is the available
+input.
 
 The normalized CC CSV uses the external-interface header fields `CSUBDIA`,
 `CCOMPRO`, `CFECCOM`, `CCODMON`, `CSITUA`, `CTIPCAM`, `CGLOSA`, `CTOTAL`,
