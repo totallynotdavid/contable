@@ -6300,8 +6300,7 @@ period selection and visual parity remain unverified.
 Table 16:
 
 ```sh
-contable conciliacion reportes pendientes-rubro \
-  reconciliation-history.csv bank-accounts.csv MN 011 099 \
+contable ctconr04 reconciliation-history.csv bank-accounts.csv MN 011 099 \
   > pending-by-rubric.csv
 typst compile --root / \
   --input data=/path/to/pending-by-rubric.csv \
