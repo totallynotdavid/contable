@@ -8843,6 +8843,8 @@ includes the format name when it exists in the imported format catalog. Use
 for those fields plus balance level, reference annex, document and due-date
 flags, area, currency, adjustment, payment, tax, registration, and destinations.
 Unknown format names remain blank while the assigned code is retained.
+The Typst report marks parity as partial because exact SQL table selection,
+grouping, and printed layout remain unverified.
 
 Maintain the separate external-account catalog used by external-plan workflows:
 
