@@ -144,13 +144,7 @@ fn compare(dir: &Path, history: &Path, statement: &str, initial_entries: Option<
 
 fn transfer_pending(history: &Path, bank: &str, target_year: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args([
-            "conciliacion",
-            "transferir-pendientes",
-            history.to_str().unwrap(),
-            bank,
-            target_year,
-        ])
+        .args(["ctconm01", history.to_str().unwrap(), bank, target_year])
         .output()
         .unwrap()
 }
@@ -908,10 +902,12 @@ fn annual_transfer_requires_a_december_run_and_authorizes_new_year_carry() {
         String::from_utf8_lossy(&november.stderr)
     );
     fs::write(&history, &november.stdout).unwrap();
+    let history_before_early_transfer = fs::read(&history).unwrap();
     let too_early = transfer_pending(&history, "011", "2025");
     assert!(!too_early.status.success());
     assert!(String::from_utf8_lossy(&too_early.stderr).contains("2024-12"));
     assert!(too_early.stdout.is_empty());
+    assert_eq!(fs::read(&history).unwrap(), history_before_early_transfer);
 
     fs::write(
         dir.join("statements.csv"),
@@ -957,6 +953,7 @@ fn annual_transfer_requires_a_december_run_and_authorizes_new_year_carry() {
     );
     assert!(without_transfer.stdout.is_empty());
 
+    let history_before_transfer = fs::read(&history).unwrap();
     let transferred = transfer_pending(&history, "011", "2025");
     assert!(
         transferred.status.success(),
@@ -972,11 +969,14 @@ fn annual_transfer_requires_a_december_run_and_authorizes_new_year_carry() {
     assert_eq!(transfer[2], "2025-01");
     assert_eq!(transfer[3], "0002");
     assert_eq!(transfer[4], "000101");
+    assert_eq!(fs::read(&history).unwrap(), history_before_transfer);
     fs::write(&history, &transferred.stdout).unwrap();
 
+    let history_before_duplicate = fs::read(&history).unwrap();
     let duplicate = transfer_pending(&history, "011", "2025");
     assert!(!duplicate.status.success());
     assert!(String::from_utf8_lossy(&duplicate.stderr).contains("already transferred"));
+    assert_eq!(fs::read(&history).unwrap(), history_before_duplicate);
 
     let january = compare(&dir, &history, "000102", None);
     assert!(
