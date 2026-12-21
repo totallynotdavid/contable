@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 165 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 145 are indexed and 257 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 166 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 146 are indexed and 256 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
@@ -850,3 +850,5 @@ reject assignment. The `goods_services_type` default maps legacy `PVGLODET`
 and can supply missing PLE 8.1/8.2 metadata through CTCPL533. SQL persistence,
 catalog meanings, mixed-account resolution, exact screen behavior, and
 populated comparison remain open.
+
+The SQL menu maps CTPLEX01 to the external chart catalog workflow. The public command imports active EX_CUENTA, EX_DESCRI, and EX_VTIPCTA rows, normalizes them to code, description, and account_type, and supports list, lookup, add, modify, and delete. It feeds CTPLEX03 and the company's legacy_PCTAEXT chart references. A direct CLI regression covers the legacy route and source preservation. Exact screen validation, SQL persistence, and populated comparison remain open.
