@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 129 unique module IDs. Of the
-403 unique IDs in the recovered SQL menu, 109 are indexed and 294 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 130 unique module IDs. Of the
+403 unique IDs in the recovered SQL menu, 110 are indexed and 293 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -558,6 +558,12 @@ The recovered SQL `frmCTBCP10` form also selects a statement file and offers
 the `Consolidar ITF` checkbox. The `ctbcp10 importar` command passes normalized
 CSV rows through the typed CTFOES02 import contract. BCP raw-file mapping,
 checkbox default, SQL persistence, and populated-result parity remain
+unverified.
+
+The recovered SQL `frmCTCIBK10` form selects a statement file and offers the
+`Consolidar ITF` checkbox. The `ctcibk10 importar` command passes normalized
+CSV rows through the shared CTFOES02 import contract. Citibank raw-file
+mapping, checkbox default, SQL persistence, and populated-result parity remain
 unverified.
 
 `sql-coverage.csv` tracks the probe set and these separately recovered

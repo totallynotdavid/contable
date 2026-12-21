@@ -5613,6 +5613,26 @@ Omitting the ITF option keeps flagged rows separate. Pass
 not establish the checkbox's initial value. The BCP raw-file mapping, SQL
 persistence, and populated legacy comparison remain unverified.
 
+### Import a Citibank statement with CTCIBK10
+
+The SQL `frmCTCIBK10` form selects a bank statement file and offers a
+`Consolidar ITF` checkbox. The Rust command accepts normalized CSV using the
+shared CTFOES02 source columns. Supply the selected bank, statement,
+source-account, and opening-balance values:
+
+```sh
+contable ctcibk10 importar bank-accounts.csv document-types.csv \
+  statements.csv statement-movements.csv BANK STATEMENT \
+  SOURCE_ACCOUNT_NUMBER OPENING_BALANCE \
+  bank-source.csv statements-new.csv statement-movements-new.csv \
+  --consolidar-itf
+```
+
+Omitting the ITF option keeps flagged rows separate. Pass
+`--sin-consolidar-itf` to state that mode explicitly. The form metadata does
+not establish the checkbox's initial value. The Citibank raw-file mapping,
+SQL persistence, and populated legacy comparison remain unverified.
+
 Register the reconciliation items still pending at the end of the month before
 reconciliation starts. Start from a header-only CSV and add one entry per
 document:
