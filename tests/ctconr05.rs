@@ -2,8 +2,11 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+static NEXT_DIRECTORY: AtomicU64 = AtomicU64::new(0);
 
 const HISTORY_HEADERS: [&str; 24] = [
     "record",
@@ -59,12 +62,13 @@ const REPORT_HEADERS: [&str; 22] = [
 
 fn workdir() -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "contable-pendientes-comparativo-{}-{}",
+        "contable-ctconr05-{}-{}-{}",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
-            .as_nanos()
+            .as_nanos(),
+        NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed)
     ));
     fs::create_dir(&dir).unwrap();
     dir
@@ -185,7 +189,7 @@ fn write_inputs(dir: &PathBuf) -> (PathBuf, PathBuf) {
 
 fn report(history: &PathBuf, banks: &PathBuf, currency: &str, start: &str, end: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args(["conciliacion", "reportes", "pendientes-comparativo"])
+        .arg("ctconr05")
         .arg(history)
         .arg(banks)
         .arg(currency)
@@ -206,6 +210,8 @@ fn available(tool: &str, args: &[&str]) -> bool {
 fn reports_pending_rows_from_each_selected_banks_latest_run() {
     let dir = workdir();
     let (banks, history) = write_inputs(&dir);
+    let banks_before = fs::read(&banks).unwrap();
+    let history_before = fs::read(&history).unwrap();
     let mn = report(&history, &banks, "MN", "011", "022");
     assert!(
         mn.status.success(),
@@ -256,6 +262,8 @@ fn reports_pending_rows_from_each_selected_banks_latest_run() {
     }
     assert_eq!(us_rows[0].get(8), Some("US-7"));
 
+    assert_eq!(fs::read(&banks).unwrap(), banks_before);
+    assert_eq!(fs::read(&history).unwrap(), history_before);
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -263,6 +271,8 @@ fn reports_pending_rows_from_each_selected_banks_latest_run() {
 fn rejects_invalid_currency_and_reversed_bank_range() {
     let dir = workdir();
     let (banks, history) = write_inputs(&dir);
+    let banks_before = fs::read(&banks).unwrap();
+    let history_before = fs::read(&history).unwrap();
     let invalid_currency = report(&history, &banks, "EUR", "011", "022");
     assert!(!invalid_currency.status.success());
     assert!(
@@ -275,6 +285,8 @@ fn rejects_invalid_currency_and_reversed_bank_range() {
         String::from_utf8_lossy(&reversed.stderr)
             .contains("bank range must be nonempty and ordered")
     );
+    assert_eq!(fs::read(&banks).unwrap(), banks_before);
+    assert_eq!(fs::read(&history).unwrap(), history_before);
     fs::remove_dir_all(dir).unwrap();
 }
 

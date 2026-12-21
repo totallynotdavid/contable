@@ -6279,8 +6279,7 @@ List pending bank and accounting documents for the latest definitive run of
 each selected bank:
 
 ```sh
-contable conciliacion reportes pendientes-comparativo \
-  reconciliation-history.csv bank-accounts.csv MN 011 099 \
+contable ctconr05 reconciliation-history.csv bank-accounts.csv MN 011 099 \
   > pending-comparison.csv
 typst compile --root / \
   --input data=/path/to/pending-comparison.csv \
