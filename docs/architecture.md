@@ -972,6 +972,8 @@ Argon2id password hashes, operator grants by program code, and company
 assignments. Its authorization command checks a user's password, program grant,
 and company assignment. Accounting commands do not yet load these grants during
 dispatch.
+[ut0060.rs](../src/contabilidad/ut0060.rs) exposes the SQL menu's user-company
+maintenance name and routes it to the CSV access workflow.
 [ut1030.rs](../src/contabilidad/ut1030.rs) exposes the SQL menu's user-profile
 name and routes it to the same CSV workflow.
 [ctcomp01.rs](../src/contabilidad/ctcomp01.rs) models CTCOMP01 purchase

@@ -6,6 +6,9 @@
   dependencies. A legacy ID alone does not identify a workflow; inspect the
   form and handler before reusing or aliasing an implementation. Keep the
   legacy name when the mapping is supported.
+- Check legacy table field widths and populated values before applying narrower
+  CSV key limits. If a manual and a later table or form disagree, record the
+  build-specific evidence and keep the affected parity claim partial.
 - Trace the manual, recovered handlers, and callers separately. Do not infer
   missing calculations, filters, ordering, or persistence. Record the exact
   gap and keep parity partial until populated legacy results support a match.

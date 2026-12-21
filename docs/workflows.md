@@ -896,10 +896,13 @@ contable ctcias consultar companies-new.csv AB
 contable ctcias nuevo-ejercicio companies-new.csv AB 2026 > companies-2026.csv
 ```
 
-The CSV stores the two-character company code, screen and report names,
-exercise, optional extended report name, currency, start period, RUC, electronic
-book plan type, and the selected chart-plan setup. Exercise and start period use
-`YYYY` and `YYYY-MM`. The chart-plan modes are `shared`, `new`, `copy`,
+The CSV stores a company code of one to four letters or digits, screen and
+report names, exercise, optional extended report name, currency, start period,
+RUC, electronic book plan type, and the selected chart-plan setup. Manual
+§12.5 describes two-character codes. The supplied CTCIAS DBF has a four-byte
+`CT_CIA` field and includes `0001` and `0002`; recovered CTMENUW UT0060 stores
+`UC_CIA` in four bytes. The exact version change remains unknown. Exercise and
+start period use `YYYY` and `YYYY-MM`. The chart-plan modes are `shared`, `new`, `copy`,
 `pcge2011`, `pcge2020_csv`, and `pcge2020_model`; `shared`, `copy`, and
 `pcge2020_model` name an existing source company. Annex migration applies to
 `copy` and `pcge2020_model`. `preparar-plan` writes an empty `code,name,type`
