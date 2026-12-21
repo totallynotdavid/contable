@@ -6090,6 +6090,11 @@ The report, query, and year-transfer entries also use their menu names:
 These aliases accept the filters and optional inputs documented for each
 workflow. The manual does not settle several report periods, formulas, or
 layouts; those choices remain partial.
+
+`ctconr02 PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US` exposes
+the SQL menu's accounting-movement report. The recovered form has a currency
+selector. The route uses the latest selected period from `periods.csv`; period
+selection and printed layout parity remain unverified.
 The history does not store currency, so carry-forward assumes each bank account
 keeps the same currency. Initial pending entries seed the first comparison as
 described above. Table 16 category assignment is not integrated into the
