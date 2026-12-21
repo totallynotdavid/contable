@@ -24,7 +24,9 @@ accounting workflows. Those workflows use the shared voucher registrar in
 [carga_csv.rs](../src/contabilidad/comprobantes/carga_csv.rs).
 [comprobantes_import.rs](../src/cli/comprobantes_import.rs) parses the shared
 voucher CSV import, CTMOVI32 and CTMOVI54 imports, and CSV voucher transfers.
-Those adapters pass their inputs to the corresponding accounting workflows.
+CTMOVI32 DBF commands normalize CC/CD tables through the shared DBF exporter
+before passing them to the voucher workflow. Those adapters pass their inputs
+to the corresponding accounting workflows.
 [ctmovi37.rs](../src/contabilidad/ctmovi37.rs) exposes the recovered
 CTMOVI37 transfer menu name. It routes CSV export to the shared voucher
 transfer workflow and provides a one-command path to validate selected source
