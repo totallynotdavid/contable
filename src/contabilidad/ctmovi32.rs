@@ -57,7 +57,29 @@ pub fn validar(
         sources,
         Numbering::Preserve,
         &prepared.input,
-        &[details_path],
+        &[headers_path, details_path],
+        &prepared.finalized_vouchers,
+        &mut out,
+    )
+}
+
+pub fn validar_dbf(
+    exercise: &str,
+    encoding: &str,
+    headers_path: &Path,
+    details_path: &Path,
+    rate_selection: Option<&str>,
+    sources: Sources<'_>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let headers = dbf_as_csv(headers_path, encoding)?;
+    let details = dbf_as_csv(details_path, encoding)?;
+    let prepared = preparar_desde_csv(exercise, &headers, &details, rate_selection)?;
+    carga_csv::validar_desde_entrada(
+        sources,
+        Numbering::Preserve,
+        &prepared.input,
+        &[headers_path, details_path],
         &prepared.finalized_vouchers,
         &mut out,
     )
@@ -77,7 +99,31 @@ pub fn importar(
         sources,
         Numbering::Preserve,
         &prepared.input,
-        &[details_path],
+        &[headers_path, details_path],
+        &prepared.finalized_vouchers,
+        outputs,
+        &mut out,
+    )
+}
+
+pub fn importar_dbf(
+    exercise: &str,
+    encoding: &str,
+    headers_path: &Path,
+    details_path: &Path,
+    rate_selection: Option<&str>,
+    sources: Sources<'_>,
+    outputs: Outputs<'_>,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let headers = dbf_as_csv(headers_path, encoding)?;
+    let details = dbf_as_csv(details_path, encoding)?;
+    let prepared = preparar_desde_csv(exercise, &headers, &details, rate_selection)?;
+    carga_csv::importar_desde_entrada(
+        sources,
+        Numbering::Preserve,
+        &prepared.input,
+        &[headers_path, details_path],
         &prepared.finalized_vouchers,
         outputs,
         &mut out,
@@ -90,14 +136,25 @@ fn preparar(
     details_path: &Path,
     rate_selection: Option<&str>,
 ) -> Result<PreparedImport, Box<dyn Error>> {
+    let headers = std::fs::read(headers_path)?;
+    let details = std::fs::read(details_path)?;
+    preparar_desde_csv(exercise, &headers, &details, rate_selection)
+}
+
+fn preparar_desde_csv(
+    exercise: &str,
+    headers: &[u8],
+    details: &[u8],
+    rate_selection: Option<&str>,
+) -> Result<PreparedImport, Box<dyn Error>> {
     let year = parse_exercise(exercise)?;
     if let Some(selection) = rate_selection {
         if !matches!(selection, "buy" | "sell") {
             return Err("F conversion rate selection must be buy or sell".into());
         }
     }
-    let (header_columns, source_headers) = read_csv(headers_path, &HEADER_FIELDS, "header")?;
-    let (detail_columns, source_details) = read_csv(details_path, &DETAIL_FIELDS, "detail")?;
+    let (header_columns, source_headers) = read_csv(headers, &HEADER_FIELDS, "header")?;
+    let (detail_columns, source_details) = read_csv(details, &DETAIL_FIELDS, "detail")?;
     reject_unmapped_values(&source_headers, &HEADER_FIELDS, &header_columns, "header")?;
     reject_unmapped_values(
         &source_details,
@@ -335,11 +392,11 @@ fn write_import_row(
 }
 
 fn read_csv(
-    path: &Path,
+    bytes: &[u8],
     required_fields: &[&str],
     label: &str,
 ) -> Result<(HashMap<String, usize>, Vec<StringRecord>), Box<dyn Error>> {
-    let mut reader = ReaderBuilder::new().trim(csv::Trim::All).from_path(path)?;
+    let mut reader = ReaderBuilder::new().trim(csv::Trim::All).from_reader(bytes);
     let headers = reader.headers()?.clone();
     let mut columns = HashMap::new();
     for (index, header) in headers.iter().enumerate() {
@@ -355,6 +412,40 @@ fn read_csv(
     }
     let records = reader.records().collect::<Result<Vec<_>, _>>()?;
     Ok((columns, records))
+}
+
+fn dbf_as_csv(path: &Path, encoding: &str) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut exported = Vec::new();
+    crate::export::export(path, encoding, &mut exported)?;
+    let mut reader = ReaderBuilder::new()
+        .trim(csv::Trim::All)
+        .from_reader(exported.as_slice());
+    let headers = reader.headers()?.clone();
+    let deleted = headers
+        .iter()
+        .position(|header| header == "_deleted")
+        .ok_or("DBF export is missing its deletion marker")?;
+    let mut writer = Writer::from_writer(Vec::new());
+    writer.write_record(
+        headers
+            .iter()
+            .enumerate()
+            .filter_map(|(index, header)| (index != deleted).then_some(header)),
+    )?;
+    for record in reader.records() {
+        let record = record?;
+        match record.get(deleted) {
+            Some("false") => writer.write_record(
+                record
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, value)| (index != deleted).then_some(value)),
+            )?,
+            Some("true") => {}
+            _ => return Err("DBF export contains an invalid deletion marker".into()),
+        }
+    }
+    Ok(writer.into_inner()?)
 }
 
 fn reject_unmapped_values(
