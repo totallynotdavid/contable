@@ -12353,14 +12353,15 @@ key). The prior-balance cutoff uses nonblank journal `dfeccom2`, with voucher
 `date` as the fallback. Required cost-center, area, due-date, document-reference,
 and payment method fields remain separate posting dimensions so registration
 can validate them. For document-level groups, the opening generator in
-[asientos_apertura.rs](../src/contabilidad/asientos_apertura.rs) takes
-`legacy_dfecven2` from the matching document-balance snapshot. The snapshot
-in [consolidacion.rs](../src/contabilidad/consolidacion.rs) maps source
-`DFECVEN2` to `A1FECVEN` and falls back to `DFECDOC2`. It exposes that value
-as normalized `due_date`; the opening generator writes it back to the separate
-`legacy_dfecven2` field and leaves primary `due_date` independent. The snapshot
-currently uses the first matching CSV row because SQL result ordering is
-unavailable. Due-date ordering and populated legacy parity remain unverified.
+[asientos_apertura.rs](../src/contabilidad/asientos_apertura.rs) carries the
+snapshot's normalized document date into `document_date` and
+`legacy_dfecdoc2`, and carries its due date into `legacy_dfecven2`. The snapshot
+in [consolidacion.rs](../src/contabilidad/consolidacion.rs) maps `DFECDOC2` to
+`A1FECDOC` and maps `DFECVEN2` to `A1FECVEN`, falling back to `DFECDOC2` when
+`DFECVEN2` is blank. If multiple journal rows collapse into one document
+balance, both fields use the first CSV row because SQL result ordering is
+unavailable. Primary `due_date` stays independent. Date-row selection and
+populated legacy parity remain unverified.
 Separate currency templates resolve optional detail fields from rows in their
 own currency. A combined template retains a detail value
 only when it agrees across the rows in its group. MN and US balances are checked
