@@ -6044,6 +6044,14 @@ preview as `ctconp04 comparar`; it does not write definitive history. Both
 commands accept the optional `DATE_MODE` documented above. These routes expose
 the menu names, while legacy screen state and output parity remain unverified.
 
+`ctconp01 JOURNAL ACCOUNTS BANK_ACCOUNTS DOCUMENT_TYPES YYYY-MM` selects bank
+ledger movements dated in the requested month and emits them as CSV. Optional
+cost-center and annex files follow the month. The
+[CTCONP01 module](../src/contabilidad/conciliacion/ctconp01.rs) delegates to the shared
+[movement accumulator](../src/contabilidad/conciliacion/movimientos_contables.rs).
+The recovered SQL form has additional reconciliation controls and state. See
+the [SQL coverage entry](sql-coverage.csv) for this route's limits.
+
 The recovered SQL `frmCTCONP02` form has a locked next-reconciliation number,
 a search button, and a grid. `ctconp02 consultar HISTORY [QUERY]` searches the
 shared history by bank, month, run, or statement and emits the matching rows
