@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 130 unique module IDs. Of the
-403 unique IDs in the recovered SQL menu, 110 are indexed and 293 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 131 unique module IDs. Of the
+403 unique IDs in the recovered SQL menu, 111 are indexed and 292 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
@@ -565,6 +565,12 @@ The recovered SQL `frmCTCIBK10` form selects a statement file and offers the
 CSV rows through the shared CTFOES02 import contract. Citibank raw-file
 mapping, checkbox default, SQL persistence, and populated-result parity remain
 unverified.
+
+The recovered SQL `frmCTCONP02` form shows a locked next-reconciliation field,
+a search button, and a grid. The `ctconp02 consultar` CLI queries the shared
+reconciliation history and emits bank, next run, month, run, and statement
+columns. SQL column binding, grid order and layout, persistence, and
+populated-result parity remain unverified.
 
 `sql-coverage.csv` tracks the probe set and these separately recovered
 workflows. Probe evidence is in the supplied Concar folder under
