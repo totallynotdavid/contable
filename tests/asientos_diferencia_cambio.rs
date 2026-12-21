@@ -2,20 +2,24 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
+static NEXT_TEMP_DIR: AtomicUsize = AtomicUsize::new(0);
+
 fn temp_dir() -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "contable-diferencia-cambio-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&path).unwrap();
-    path
+    loop {
+        let id = NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "contable-diferencia-cambio-{}-{id}",
+            std::process::id()
+        ));
+        match fs::create_dir(&path) {
+            Ok(()) => return path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create {}: {error}", path.display()),
+        }
+    }
 }
 
 fn cli(args: &[&str]) -> Output {
@@ -88,7 +92,7 @@ fn finalize(
 }
 
 #[test]
-fn imports_table_55_and_lists_consolidated_balances_to_regularize() {
+fn ctregu01_generates_candidates_that_ctregu04_can_post() {
     let dir = temp_dir();
     let legacy = dir.join("legacy.csv");
     let parameters = dir.join("parameters.csv");
@@ -235,8 +239,19 @@ fn imports_table_55_and_lists_consolidated_balances_to_regularize() {
     );
     fs::write(&periods, preview.stdout).unwrap();
 
+    let input_paths = [
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        &parameters,
+        &annexes,
+        &document_types,
+    ];
+    let inputs_before = input_paths.map(|path| fs::read(path).unwrap());
     let output = Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args(["asientos-diferencia-cambio", "generar-diferencia"])
+        .args(["ctregu01", "generar-diferencia"])
         .arg(&periods)
         .arg(&states)
         .arg(&journal)
@@ -249,6 +264,14 @@ fn imports_table_55_and_lists_consolidated_balances_to_regularize() {
         .arg(&document_types)
         .output()
         .unwrap();
+    for (path, contents) in input_paths.into_iter().zip(inputs_before) {
+        assert_eq!(
+            fs::read(path).unwrap(),
+            contents,
+            "CTREGU01 changed input {}",
+            path.display()
+        );
+    }
     assert!(
         output.status.success(),
         "{}",
