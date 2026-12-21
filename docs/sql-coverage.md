@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 153 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 133 are indexed and 269 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 154 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 134 are indexed and 268 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
@@ -353,6 +353,14 @@ direct CLI regression verifies the route, deleted-row numbering, original
 document values, and source immutability. The manual marks §11.7 out of use.
 The route validates the recovered four-character `X68SERORI` width. Other
 field rules, SQL persistence, and populated legacy parity remain unverified.
+
+The recovered SQL menu maps CTCOA04 (§11.7.4) to the X58 invoice archive
+inquiry. The `ctcoa04` route writes a criteria row and all 16 fields from each
+active invoice, with partial markers in the CSV and Typst report. Its direct
+CLI regression checks deleted-row exclusion through CTCOA02 import, output
+fields, source immutability, and rendered invoice rows. Original ASC parsing,
+legacy grouping and totals, SQL selection, and populated legacy parity remain
+unverified. The manual marks §11.7 out of use.
 
 The recovered SQL menu lists CTPLAB01 as “Mantenimiento Plan Cuentas SUNAT.”
 The `ctplab01` route exposes the chart import, validation, list, ordering,

@@ -61,7 +61,7 @@
       row.at(column("X58SUBDIA")),
       row.at(column("X58COMPRO")),
       row.at(column("X58ESTADO")),
-    )),
+    )).flatten(),
   )
   v(5pt)
   text(size: 6pt)[El CSV conserva los 16 campos del archivo. Este reporte no agrupa registros ni reproduce los totales y el formato ASC de CONCAR; esa paridad sigue sin verificar.]
