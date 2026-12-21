@@ -6064,6 +6064,14 @@ CSV and selected movement key, then emits the corrected CSV to standard
 output. It supports changes to document type, document number, or document
 date. The SQL row-selection and persistence behavior remains unverified.
 
+`ctconp05 desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N` writes a new
+reconciliation-history CSV. `ultima` removes the bank's latest definitive run;
+`todas` removes every definitive run. `S` retains manual matches from the
+removed runs for reuse. The
+[CTCONP05 route](../src/contabilidad/conciliacion/ctconp05.rs) delegates to
+the shared history implementation. SQL update timing, displayed run metadata,
+and populated legacy comparison remain unverified.
+
 The report, query, and year-transfer entries also use their menu names:
 
 - `CTCONR01` through `CTCONR05` expose the corresponding cancellation,
