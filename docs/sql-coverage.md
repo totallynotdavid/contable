@@ -512,7 +512,10 @@ and comparison with populated SQL results remain unverified.
 The SQL menu maps `CTREGU03` to the optional exchange-regularization print
 report. `ctregu03 emitir` uses the candidate CSV and CTREGU04 voucher drafts,
 applies the recovered account range and spacing/detail choices, and emits a
-CSV workpaper for Typst. SQL selection, exact printed layout, and populated
+CSV workpaper for Typst. A direct CLI regression covers both currencies, both
+spacing/detail choices, emitted account and document fields, separate MN/US
+totals, and unchanged candidate/voucher inputs. It compiles the Typst report
+and checks rendered text. SQL selection, exact printed layout, and populated
 legacy comparison remain unverified.
 
 The SQL menu maps `CTCUEN05` to FASB 52 adjustment-account maintenance. The
