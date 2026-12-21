@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 159 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 139 are indexed and 263 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 160 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 140 are indexed and 262 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
@@ -203,6 +203,17 @@ refusal, and input preservation. Its recovered form selects a month and offers
 text or Excel output. The selected-period CSV and Typst review report replace
 the workbook view; exact workbook layout, SQL data loading, importer acceptance,
 and populated-result comparison remain unverified.
+
+The SQL menu inventory lists UT1030 on `frmMENU`. CTMENUW separately recovers
+the same code and title with `frmUT1030` and `frmUT103001`, whose user-maintenance
+actions include password changes. The `ut1030` route exposes the CSV
+user-profile commands through the menu name. A direct CLI regression checks
+initialization, active-user search and lookup, profile modification, soft
+deletion, password-hash privacy in listings, and input preservation. The
+mapping between SQL-specific behavior and CTMENUW remains unverified, as do
+legacy field mappings, audit fields, SQL loading and persistence,
+accounting-command authorization, and populated-result comparison; see
+[Users and access](users-and-access.md).
 
 The SQL menu maps `CTDETRA01` to the recovered detraction-code migration.
 `ctdetra01 migrar` exposes the existing 26-pair CSV migration under that menu
