@@ -196,10 +196,13 @@ SQL posting handler and populated result remain unavailable.
 
 The SQL menu maps CTCUAFP1 to AFP Net independent-worker file maintenance. The
 `ctcuafp1` route exposes the existing CTCUAFP01 CSV maintenance and fixed-width
-text export. Its recovered form selects a month and offers text or Excel
-output. The selected-period CSV and Typst review report replace the workbook
-view; exact workbook layout, SQL data loading, and populated-result comparison
-remain unverified.
+text export. A direct public-route regression covers initialization, the
+period-filtered list, lookup, add/modify/delete, the Typst review, 137-byte
+Windows-1252 rows, employee sorting and sequence, CRLF output, overwrite
+refusal, and input preservation. Its recovered form selects a month and offers
+text or Excel output. The selected-period CSV and Typst review report replace
+the workbook view; exact workbook layout, SQL data loading, importer acceptance,
+and populated-result comparison remain unverified.
 
 The SQL menu maps `CTDETRA01` to the recovered detraction-code migration.
 `ctdetra01 migrar` exposes the existing 26-pair CSV migration under that menu
