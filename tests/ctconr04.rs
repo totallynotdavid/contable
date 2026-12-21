@@ -195,11 +195,15 @@ fn available(tool: &str, args: &[&str]) -> bool {
 fn legacy_ctconr04_alias_routes_to_the_same_report() {
     let (_dir, history, banks) = fixture();
     let current = report(&history, &banks, "MN", "011", "011");
+    let history_before = fs::read(&history).unwrap();
+    let banks_before = fs::read(&banks).unwrap();
     let legacy = legacy_report(&history, &banks, "MN", "011", "011");
 
     assert!(current.status.success());
     assert!(legacy.status.success());
     assert_eq!(legacy.stdout, current.stdout);
+    assert_eq!(fs::read(&history).unwrap(), history_before);
+    assert_eq!(fs::read(&banks).unwrap(), banks_before);
 }
 
 #[test]
