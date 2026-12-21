@@ -21,7 +21,10 @@
   route, call that exact name in the test; testing only the shared workflow
   does not cover route registration. Treat each CSV input and output as its
   own schema, name column indexes by schema, and assert emitted field values,
-  not only row counts.
+  not only row counts. Journal-derived reports validate the complete journal
+  and chart before applying report filters. Include an invalid voucher outside
+  the selected account or date range in the public CLI regression and assert
+  that the command fails without publishing a report.
 - Give parallel tests unique temporary paths. Build each path from a process ID
   and an atomic per-process counter, create it atomically, and retry on
   `AlreadyExists`; timestamps alone can collide across test processes. Do not
