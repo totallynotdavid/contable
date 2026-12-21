@@ -60,16 +60,16 @@
 ]
 #v(5pt)
 #block(fill: rgb("#fff1c2"), inset: 7pt)[
-  #if criteria.at(45) == "annex-consistency-only" {
+  #if criteria.at(45) == "annex-consistency-only" [
     *Reporte parcial de consistencia de anexos.* Lista clientes con datos faltantes en los registros disponibles. La selección y presentación exactas de CONCAR no están verificadas.
-  } else {
+  ] else [
     *Reporte parcial de revisión.* No se genera el archivo de texto PDB. Los importes conservan los campos MN y US almacenados; no se convierten a soles. La estructura del archivo, el agrupamiento exacto y la paridad de impresión siguen pendientes.
-  }
+  ]
 ]
 #if criteria.at(45) != "annex-consistency-only" {
-  #v(6pt)
-  #align(left)[*Totales por cliente y configuración PDB*]
-  #if summaries.len() == 0 {
+  v(6pt)
+  align(left)[*Totales por cliente y configuración PDB*]
+  if summaries.len() == 0 {
     align(center)[No hay operaciones incluidas para el período seleccionado.]
   } else {
     table(
@@ -103,9 +103,9 @@
   )
 }
 #if criteria.at(45) != "annex-consistency-only" {
-  #v(6pt)
-  #align(left)[*Detalle documental*]
-  #if details.len() == 0 {
+  v(6pt)
+  align(left)[*Detalle documental*]
+  if details.len() == 0 {
     align(center)[No hay documentos para mostrar.]
   } else {
     table(
