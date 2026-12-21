@@ -2,8 +2,11 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
 
 const BANKS: &str = "code,description,bank_name,account_number,currency,financial_entity,report_account_type,report_order,ledger_account\n011,Main account,Example Bank,001234567890,MN,001,1,,10401\n";
 const DOCUMENT_TYPES: &str = "table,code,name,side\n15,ND,Debit,H\n";
@@ -37,12 +40,13 @@ struct Fixture {
 
 fn fixture() -> Fixture {
     let directory = std::env::temp_dir().join(format!(
-        "contable-ctfoes03-{}-{}",
+        "contable-ctfoes03-{}-{}-{}",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
-            .as_nanos()
+            .as_nanos(),
+        NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed)
     ));
     fs::create_dir(&directory).unwrap();
     let fixture = Fixture {
