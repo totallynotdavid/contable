@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 150 unique module IDs. Of the
-403 unique IDs in the recovered SQL menu, 130 are indexed and 273 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 151 unique module IDs. Of the
+403 unique IDs in the recovered SQL menu, 131 are indexed and 272 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
@@ -328,6 +328,14 @@ CSV mapping workflow. A direct CLI regression exercises initialization,
 assignment, and joined lookup through that legacy name and preserves both
 account catalogs. SQL storage, interactive grid behavior, and comparison with
 populated legacy assignments remain unverified.
+
+The recovered SQL menu maps CTCOA01 to the monthly purchase preview in
+§11.7.1. The `ctcoa01` route selects a month from normalized CTREGC27 rows and
+uses Table 06 to classify SUNAT document types, including credit and debit
+notes. A direct CLI regression verifies month filtering, active and deleted
+Table 06 mappings, and source immutability. The manual marks the COA-SUNAT
+process out of use. X58CPCOA/X68CPCOA/ASC generation, full SQL selection, and
+populated legacy comparison remain unverified.
 
 The recovered SQL menu lists CTPLAB01 as “Mantenimiento Plan Cuentas SUNAT.”
 The `ctplab01` route exposes the chart import, validation, list, ordering,
