@@ -976,6 +976,8 @@ dispatch.
 maintenance name and routes it to the CSV access workflow.
 [ut1030.rs](../src/contabilidad/ut1030.rs) exposes the SQL menu's user-profile
 name and routes it to the same CSV workflow.
+[ut1060.rs](../src/contabilidad/ut1060.rs) exposes the SQL menu's
+user-program maintenance name and routes it to the CSV program-access workflow.
 [ctcomp01.rs](../src/contabilidad/ctcomp01.rs) models CTCOMP01 purchase
 parameters as nine CSV catalogs: purchase accounts, purchase document types,
 purchase subjournals, cash-purchase subjournals, cash-purchase accounts,

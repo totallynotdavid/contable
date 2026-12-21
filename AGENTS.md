@@ -6,6 +6,9 @@
   dependencies. A legacy ID alone does not identify a workflow; inspect the
   form and handler before reusing or aliasing an implementation. Keep the
   legacy name when the mapping is supported.
+- Trace every legacy table opened, key selected, and field written before
+  mapping a screen to an existing workflow. A matching title can hide a
+  separate catalog, join key, or deletion rule.
 - Check legacy table field widths and populated values before applying narrower
   CSV key limits. If a manual and a later table or form disagree, record the
   build-specific evidence and keep the affected parity claim partial.
