@@ -478,10 +478,11 @@ payment-method validation. SQL persistence, exact selection-grid behavior, and
 comparison with populated results remain unverified.
 
 The SQL menu's `CTMEDI01` names Table 51 payment-method maintenance. The
-`ctmedi01` route fixes the shared `CTTABL01` CSV editor to Table 51, and
-`CPPAGP01` imports that catalog for program-specific method selection. SQL
-persistence, exact screen behavior, and populated-result comparison remain
-unverified.
+`ctmedi01` route fixes the shared `CTTABL01` CSV editor to Table 51; direct CLI
+coverage exercises sorted list, lookup, add, modify, delete, wrong-table
+rejection, same-code isolation, and input preservation. `CPPAGP01` imports that
+catalog for program-specific method selection. SQL persistence, exact screen
+behavior, and populated-result comparison remain unverified.
 
 The SQL menu maps `CTREGU10` to maintenance of exchange-difference accounts.
 The `ctregu10` command fixes the shared Table General CSV editor to Table 55,
