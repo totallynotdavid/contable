@@ -499,10 +499,16 @@ each visible balance from opening balance minus charges plus credits. It writes 
 CSV workpaper for the [Typst report](../reports/ctfoes04.typ). The recovered
 print layout and exact legacy row selection remain unverified.
 The [CTFOES041 list](../src/contabilidad/conciliacion/ctfoes041.rs) reuses
-the statement CSV model, selects a bank account and accounting year, and
-reports the recovered grid balance expression. It writes a CSV workpaper for
-the [Typst report](../reports/ctfoes041.typ). The legacy status field and the
-balance formula's agreement with populated results remain unverified.
+the statement CSV model, selects a bank account and end-date year/month, orders
+by statement number and dates, and applies the recovered
+`opening - charges + credits` grid expression. It writes a CSV workpaper for
+the [Typst report](../reports/ctfoes041.typ). Recovered SQL at
+`unpacked_E-CONCAR.NET.decompiled.cs:70656` specifies the period filter, order,
+and formula. The released e-CONCAR PRO form at
+`frmCTFOES041.cs:693-709` instead loads by bank without a period filter and
+computes `opening + charges + credits`. No populated result resolves the source
+conflict. Status mapping and comparison with populated legacy results remain
+open.
 The [CTFOES042 detail](../src/contabilidad/conciliacion/ctfoes042.rs) reads
 one statement's normalized movement rows, maps Table 15 sides to charges and
 credits, and calculates each running balance. It emits a CSV workpaper for the
