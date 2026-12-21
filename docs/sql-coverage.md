@@ -503,8 +503,11 @@ comparison with populated SQL results remain unverified.
 The SQL menu maps `CTREGU02` to consultation and deletion of regularization
 candidates. The `ctregu02` commands select by the recovered account, annex,
 document type, and document number key, and emit candidate CSV to standard
-output. SQL persistence, the legacy grid fields, ambiguous-key selection, and
-comparison with populated SQL results remain unverified.
+output. Direct CLI regressions exercise consult, delete, and duplicate-key
+rejection through the exact route. They verify that only the matching row is
+selected or removed and that the input remains unchanged. Whether the legacy
+screen resolves duplicate keys, exact grid fields and ordering, SQL persistence,
+and comparison with populated SQL results remain unverified.
 
 The SQL menu maps `CTREGU03` to the optional exchange-regularization print
 report. `ctregu03 emitir` uses the candidate CSV and CTREGU04 voucher drafts,
