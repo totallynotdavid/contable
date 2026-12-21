@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 149 unique module IDs. Of the
-403 unique IDs in the recovered SQL menu, 129 are indexed and 274 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 150 unique module IDs. Of the
+403 unique IDs in the recovered SQL menu, 130 are indexed and 273 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
@@ -313,6 +313,14 @@ Comprobación SUNAT.” Manual §11.5.3 describes the December preview. The
 consolidation, validates finalized voucher hashes and balances through
 year-end, and requires mappings for used company accounts. SQL persistence, the
 legacy output-file layout, and populated-result comparison remain unverified.
+
+The recovered SQL menu maps CTBALS02 (§11.5.4) to prior-balance maintenance and
+PDT export. The `ctbals02` route lists, queries, searches, modifies, and deletes
+account/currency rows with indicator-scoped fields. It accepts both the legacy
+14-column preview and the current 16-column workpaper. A direct CLI regression
+exercises the public route and preserves the source workpaper. PDT field
+mapping, currency conversion, SQL persistence, and exact legacy screen/output
+parity remain unverified.
 
 The recovered SQL menu also maps CTBALS03 (§11.5.2, `frmCTBALS03`) to company
 account-to-SUNAT account assignment. The `ctbals03` Rust route uses the shared
