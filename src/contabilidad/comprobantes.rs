@@ -52,9 +52,9 @@ pub use registro::{
     PaymentProgramContext, agregar, agregar_automatico, modificar, registrar, registrar_automatico,
 };
 pub(crate) use registro::{
-    fixed_destination_rows, number_voucher, prepare_journal_automatic_schema,
-    prepare_journal_fixed_destination_schema, registrar_automatico_desde_datos,
-    registrar_secuencia, unique_columns, write_voucher_rows,
+    fixed_destination_rows, normalize_voucher_preserving_zero_amount, number_voucher,
+    prepare_journal_automatic_schema, prepare_journal_fixed_destination_schema,
+    registrar_automatico_desde_datos, registrar_secuencia, unique_columns, write_voucher_rows,
 };
 pub(super) use registro::{registrar_cierre, registrar_cierre_desde_datos};
 pub(crate) use totales::conteos_por_comprobante;

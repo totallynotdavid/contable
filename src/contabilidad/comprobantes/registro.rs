@@ -705,6 +705,25 @@ pub(super) fn normalize_voucher(
     journal_data: &[u8],
     voucher_data: &[u8],
 ) -> Result<Vec<u8>, Box<dyn Error>> {
+    normalize_voucher_inner(journal_data, voucher_data, None)
+}
+
+pub(crate) fn normalize_voucher_preserving_zero_amount(
+    journal_data: &[u8],
+    voucher_data: &[u8],
+    source_currency: &str,
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    if !matches!(source_currency, "MN" | "US") {
+        return Err("zero-amount voucher currency must be MN or US".into());
+    }
+    normalize_voucher_inner(journal_data, voucher_data, Some(source_currency))
+}
+
+fn normalize_voucher_inner(
+    journal_data: &[u8],
+    voucher_data: &[u8],
+    zero_amount_currency: Option<&str>,
+) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut journal_reader = csv::Reader::from_reader(journal_data);
     let journal_headers = journal_reader.headers()?.clone();
     let mut voucher_reader = csv::Reader::from_reader(voucher_data);
@@ -767,7 +786,7 @@ pub(super) fn normalize_voucher(
             .map_err(|error| format!("row {}: invalid mn_amount: {error}", index + 2))?;
         let us_value = optional_cents(&row[us_amount])
             .map_err(|error| format!("row {}: invalid us_amount: {error}", index + 2))?;
-        if mn_value == 0 && us_value == 0 {
+        if mn_value == 0 && us_value == 0 && zero_amount_currency.is_none() {
             return Err(format!(
                 "row {}: at least one currency amount is required",
                 index + 2
@@ -775,7 +794,9 @@ pub(super) fn normalize_voucher(
             .into());
         }
         for (currency_value, amount_value) in [("MN", mn_value), ("US", us_value)] {
-            if amount_value == 0 {
+            let preserve_zero =
+                mn_value == 0 && us_value == 0 && zero_amount_currency == Some(currency_value);
+            if amount_value == 0 && !preserve_zero {
                 continue;
             }
             let mut output = csv::StringRecord::new();
