@@ -93,3 +93,7 @@
     v(5pt)
   }
 }
+#v(6pt)
+#block(fill: rgb("#fff1c2"), inset: 6pt)[
+  *Paridad parcial.* La selección de formato, la agrupación y la presentación todavía no se han comparado con CONCAR.
+]
