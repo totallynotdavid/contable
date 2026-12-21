@@ -1822,7 +1822,9 @@ SQL update behavior, so legacy parity remains partial.
 tables and owns the native year-end closing-rule CSV, checking its account
 references against the chart. It preserves CCI headers without active CID
 details as rule `00`. CTMOVI25 treats these rows as configured sequences when
-checking that their manual vouchers exist.
+checking that their manual vouchers exist. The public `ctcier01` CLI route
+exposes this maintenance path under the recovered menu name; `asientos-cierre`
+remains the shared year-end workflow route.
 [ctcier02.rs](../src/contabilidad/ctcier02.rs) emits the selected closing
 sequence for the report. [tabla-cierre.typ](../reports/tabla-cierre.typ) renders
 the sequence and maps the manual's 1/2 spacing choice to compact or expanded

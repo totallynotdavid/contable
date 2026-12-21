@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 174 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 154 are indexed and 248 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 175 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 155 are indexed and 247 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTPLAN01 to main chart maintenance. A direct CLI regression
@@ -59,6 +59,13 @@ renders a partial-marked Typst/PDF report. Direct CLI tests assert selected and
 all-table CSV values, deleted-row filtering, unchanged source data, and
 extracted PDF text. Recovered key/order behavior, screen, print, save-as, and
 populated legacy comparison remain open.
+
+The menu maps CTCIER01 to closing-rule maintenance. Its exact CLI route exposes
+add, modify, delete, list, substring search, and one-sequence consultation over
+the native closing CSV. Direct route tests verify emitted rule values and
+unchanged input files. The imported CCI/CID model validates operation and chart
+references and preserves header-only sequences. SQL persistence, grid order,
+screen behavior, and populated legacy comparison remain open.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
 `ctcuar01` route exposes the existing reviewed CSV maintenance and PLAME text

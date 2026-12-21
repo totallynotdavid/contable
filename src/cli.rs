@@ -5453,6 +5453,7 @@ const ASIENTOS_CIERRE_GENERAR_REGISTRAR_USAGE: &str = "contable asientos-cierre 
 const ASIENTOS_CIERRE_REGISTRAR_MANUAL_USAGE: &str = "contable asientos-cierre registrar-manual PERIODS STATES JOURNAL VOUCHER ACCOUNTS RATES RULES 013|014 JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const ASIENTOS_CIERRE_REGISTRAR_GENERADO_USAGE: &str = "contable asientos-cierre registrar-generado PERIODS STATES JOURNAL VOUCHER ACCOUNTS RATES RULES YYYY-12 SEQUENCE JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] [--opening-entry NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER]...";
 const ASIENTOS_CIERRE_VERIFICAR_USAGE: &str = "contable asientos-cierre verificar-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-12 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
+const CTCIER01_USAGE: &str = "contable ctcier01 importar cp1252|cp850 CCI.DBF CID.DBF [ACCOUNTS.csv] | listar CLOSING.csv [QUERY] | buscar CLOSING.csv QUERY | consultar CLOSING.csv SEQUENCE | agregar CLOSING.csv ACCOUNTS.csv SEQUENCE RULE DESCRIPTION VOUCHER OPERATION ACCOUNT TARGET_ACCOUNT | modificar CLOSING.csv ACCOUNTS.csv ROW SEQUENCE RULE DESCRIPTION VOUCHER OPERATION ACCOUNT TARGET_ACCOUNT | eliminar CLOSING.csv ROW";
 const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str = concat!(
     "contable comprobantes convertir-detalle [MN|US] RATES VOUCHER | ",
     "contable ctmovi03 convertir-detalle [MN|US] RATES VOUCHER"
@@ -7734,7 +7735,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             io::stdout().lock(),
         )
     } else if (args.len() == 6 || args.len() == 7)
-        && args[1] == "asientos-cierre"
+        && matches!(args[1].to_str(), Some("asientos-cierre" | "ctcier01"))
         && args[2] == "importar"
     {
         contabilidad::ctcier01::importar(
@@ -7745,7 +7746,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             io::stdout().lock(),
         )
     } else if (args.len() == 4 || args.len() == 5)
-        && args[1] == "asientos-cierre"
+        && matches!(args[1].to_str(), Some("asientos-cierre" | "ctcier01"))
         && args[2] == "listar"
     {
         contabilidad::ctcier01::listar(
@@ -7754,6 +7755,18 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
                 .get(4)
                 .map(|value| value.to_string_lossy())
                 .unwrap_or_default(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 5 && args[1] == "ctcier01" && args[2] == "consultar" {
+        contabilidad::ctcier02::emitir(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 5 && args[1] == "ctcier01" && args[2] == "buscar" {
+        contabilidad::ctcier01::listar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.len() == 5 && args[1] == "asientos-cierre" && args[2] == "emitir" {
@@ -8172,7 +8185,10 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             Path::new(&args[8]),
             io::stdout().lock(),
         )
-    } else if args.len() == 12 && args[1] == "asientos-cierre" && args[2] == "agregar" {
+    } else if args.len() == 12
+        && matches!(args[1].to_str(), Some("asientos-cierre" | "ctcier01"))
+        && args[2] == "agregar"
+    {
         contabilidad::ctcier01::agregar(
             Path::new(&args[3]),
             Path::new(&args[4]),
@@ -8185,7 +8201,10 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             &args[11].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 13 && args[1] == "asientos-cierre" && args[2] == "modificar" {
+    } else if args.len() == 13
+        && matches!(args[1].to_str(), Some("asientos-cierre" | "ctcier01"))
+        && args[2] == "modificar"
+    {
         contabilidad::ctcier01::modificar(
             Path::new(&args[3]),
             Path::new(&args[4]),
@@ -8199,7 +8218,10 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             &args[12].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 5 && args[1] == "asientos-cierre" && args[2] == "eliminar" {
+    } else if args.len() == 5
+        && matches!(args[1].to_str(), Some("asientos-cierre" | "ctcier01"))
+        && args[2] == "eliminar"
+    {
         contabilidad::ctcier01::eliminar(
             Path::new(&args[3]),
             &args[4].to_string_lossy(),
@@ -10379,6 +10401,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {ASIENTOS_CIERRE_REGISTRAR_GENERADO_USAGE}");
         eprintln!("       {ASIENTOS_CIERRE_REGISTRAR_MANUAL_USAGE}");
         eprintln!("       {ASIENTOS_CIERRE_VERIFICAR_USAGE}");
+        eprintln!("       {CTCIER01_USAGE}");
         eprintln!(
             "       contable usuarios inicializar USERS.csv | listar USERS.csv [QUERY] | consultar USERS.csv CODE | agregar USERS.csv OUT.csv CODE NAME master|supervisor|operador | modificar USERS.csv OUT.csv CODE NAME ROLE | eliminar USERS.csv OUT.csv CODE | cambiar-clave USERS.csv OUT.csv CODE | autenticar USERS.csv CODE | autorizar USERS.csv PROGRAMS.csv COMPANY_ACCESS.csv USER PROGRAM_CODE COMPANY_CODE"
         );

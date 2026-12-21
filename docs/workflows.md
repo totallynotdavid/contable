@@ -11690,6 +11690,17 @@ contable asientos-cierre modificar closing-new.csv accounts.csv \
 contable asientos-cierre eliminar closing-updated.csv 1 > closing-deleted.csv
 ```
 
+The same maintenance workflow is available under the recovered menu name
+`ctcier01`. It exposes add, modify, delete, list, substring search, and
+single-sequence consultation through the public CLI:
+
+```sh
+contable ctcier01 agregar closing.csv accounts.csv \
+  001 01 "Transferir ventas" 001 T 70X 801101 > closing-new.csv
+contable ctcier01 buscar closing-new.csv 801101
+contable ctcier01 consultar closing-new.csv 001
+```
+
 Sequence and voucher numbers use three digits. Rule numbers use two digits.
 Descriptions allow up to 50 characters, matching the legacy CCI header field.
 Each sequence can have multiple rules; its description, voucher number and
