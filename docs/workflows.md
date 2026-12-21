@@ -6095,6 +6095,11 @@ layouts; those choices remain partial.
 the SQL menu's accounting-movement report. The recovered form has a currency
 selector. The route uses the latest selected period from `periods.csv`; period
 selection and printed layout parity remain unverified.
+
+`ctconr03 HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END` emits the
+reconciliation summary. It selects the latest history month and the latest run
+for each bank in that month. The recovered form exposes currency and bank
+bounds; legacy month selection, formulas, and printed layout remain unverified.
 The history does not store currency, so carry-forward assumes each bank account
 keeps the same currency. Initial pending entries seed the first comparison as
 described above. Table 16 category assignment is not integrated into the
