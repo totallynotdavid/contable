@@ -1,7 +1,7 @@
 use crate::{
     contabilidad::comprobantes,
     contabilidad::importes::{cents, money},
-    vouchers::{column, journal_row_is_deleted},
+    vouchers::{self, column, journal_row_is_deleted},
 };
 use std::{
     collections::{BTreeMap, HashMap},
@@ -74,7 +74,8 @@ pub fn emitir(
 ) -> Result<(), Box<dyn Error>> {
     validate_selection(selection)?;
     let months = months_between(selection.month_start, selection.month_end)?;
-    let account_names = load_account_names(&fs::read(accounts_path)?)?;
+    let account_data = fs::read(accounts_path)?;
+    let account_names = load_account_names(&account_data)?;
     for account in [selection.account_start, selection.account_end] {
         if !account_names.contains_key(account) {
             return Err(format!("unknown account {account}").into());
@@ -82,6 +83,11 @@ pub fn emitir(
     }
 
     let journal_data = fs::read(journal_path)?;
+    let legacy_journal = comprobantes::translate_journal(&journal_data)?;
+    let legacy_accounts = comprobantes::translate_accounts(&account_data)?;
+    if !vouchers::check_bytes(&legacy_journal, &legacy_accounts, std::io::sink())? {
+        return Err("journal contains an unbalanced voucher".into());
+    }
     let mut reader = csv::Reader::from_reader(journal_data.as_slice());
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
