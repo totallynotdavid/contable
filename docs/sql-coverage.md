@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 147 unique module IDs. Of the
-403 unique IDs in the recovered SQL menu, 127 are indexed and 276 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 148 unique module IDs. Of the
+403 unique IDs in the recovered SQL menu, 128 are indexed and 275 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
@@ -16,6 +16,12 @@ identity fields across twelve monthly CTREGC22 archives and emits a partial
 workpaper. It excludes RL/RH documents. Foreign-provider filtering and the
 PDTCOMP, COSTOS.TXT, and PDT 3500 outputs remain open; see the
 [supplier identity workflow](workflows.md).
+
+The menu maps CTPDT02 to the customer identity consistency route. Its public
+command checks PJSR, PNSN, and PNSDOC against current customer annex data over
+twelve monthly CTREGV12 archives. Foreign-customer filtering and the PDTVENT
+and INGRESOS.TXT outputs remain open; see the
+[customer identity workflow](workflows.md).
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
 `ctmovi48` CSV route selects valued PE item rows by inclusive document-date
