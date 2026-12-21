@@ -2,8 +2,10 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
+
+static NEXT_TEMP_DIR: AtomicUsize = AtomicUsize::new(0);
 
 const MOVEMENT_HEADERS: [&str; 13] = [
     "bank",
@@ -60,16 +62,18 @@ const REPORT_HEADERS: [&str; 8] = [
 ];
 
 fn workdir() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "contable-conciliacion-consultas-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&dir).unwrap();
-    dir
+    loop {
+        let sequence = NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "contable-conciliacion-consultas-{}-{sequence}",
+            std::process::id()
+        ));
+        match fs::create_dir(&dir) {
+            Ok(()) => return dir,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create reconciliation fixture directory: {error}"),
+        }
+    }
 }
 
 fn history_row(bank: &str, month: &str, run: &str, statement: &str) -> Vec<String> {
