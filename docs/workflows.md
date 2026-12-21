@@ -5299,9 +5299,18 @@ shows the account number, statement totals, and movement reference, document,
 charge, credit, and running balance. Table 15 side `H` reduces the balance;
 side `D` increases it. With no movements, the report shows a no-movements
 message. The summary balance uses the statement header totals.
-The user, creation date, and origin are not stored in the native statement
-CSV, so the report labels them unavailable. It marks output partial because
-creation metadata and exact legacy print layout remain unverified. See
+The statement CSV accepts optional trailing `legacy_ec_user`, `legacy_ec_date`,
+and `legacy_ec_tipori` columns from a CTESTC export. Statement maintenance
+preserves these values. CTFOES042 displays the user and date and maps origin
+`A` to `AUTOMATICO`; any other present origin maps to `MANUAL`. Native statement
+imports do not supply these legacy columns, so their metadata stays unavailable.
+The movement CSV accepts an optional trailing `legacy_ed_ca` column from a
+CTESTD export. Stored `D` and `H` values drive movement sides even when Table 15
+now maps that document type differently. Movement maintenance preserves the
+stored side while the document type stays the same. Blank or absent legacy
+sides fall back to Table 15, and other values are rejected.
+The report remains partial because native imports lack this metadata and exact
+legacy print layout has not been compared. See
 [ctfoes042.rs](../src/contabilidad/conciliacion/ctfoes042.rs).
 
 Maintain and list the bank import reference rules:

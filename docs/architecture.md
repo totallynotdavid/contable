@@ -510,10 +510,18 @@ computes `opening + charges + credits`. No populated result resolves the source
 conflict. Status mapping and comparison with populated legacy results remain
 open.
 The [CTFOES042 detail](../src/contabilidad/conciliacion/ctfoes042.rs) reads
-one statement's normalized movement rows, maps Table 15 sides to charges and
-credits, and calculates each running balance. It emits a CSV workpaper for the
-[Typst report](../reports/ctfoes042.typ). Creation metadata is not stored in
-the native CSV model.
+one statement's normalized movement rows, uses stored legacy sides when present
+and Table 15 otherwise, and calculates each running balance. It emits a CSV
+workpaper for the [Typst report](../reports/ctfoes042.typ).
+The statement CSV can retain
+`legacy_ec_user`, `legacy_ec_date`, and `legacy_ec_tipori` from CTESTC exports;
+statement rewrites preserve those columns, and the detail report maps origin A
+to AUTOMATICO and other present values to MANUAL. New native statements leave
+legacy metadata absent. The movement CSV can retain `legacy_ed_ca` from CTESTD.
+When present, its stored D/H side drives movement totals, running balances, and
+CTESTD projection instead of the current Table 15 catalog. Movement edits keep
+the stored side when the document type is unchanged; native rows without it use
+Table 15.
 The [CTFOES043 validator](../src/contabilidad/conciliacion/ctfoes043.rs)
 projects the legacy row-level date and document checks into CSV. The batch
 validator retains account, amount-side, and ITF checks.
