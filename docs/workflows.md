@@ -5563,6 +5563,18 @@ contable ctcone13 relacion bank-accounts.csv statements.csv numero \
 
 It uses the same CSV output and Typst report as `ctcone03`.
 
+The SQL menu's CTCONE12 uses the matching `Consulta Estado Cuenta` title from
+the recovered CTMENUW CTCONE22 entry, whose handler opens `frmCTCONE02`. Use
+the SQL module name with the same lookup and search data contract:
+
+```sh
+contable ctcone12 buscar BANK_ACCOUNTS.csv STATEMENTS.csv 000201
+contable ctcone12 consultar BANK_ACCOUNTS.csv STATEMENTS.csv 011 000101
+```
+
+The SQL menu dump contains only the generic menu form for CTCONE12. Its SQL
+filters, persistence, and exact screen behavior remain unverified.
+
 Register the reconciliation items still pending at the end of the month before
 reconciliation starts. Start from a header-only CSV and add one entry per
 document:
