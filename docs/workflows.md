@@ -6606,18 +6606,21 @@ maintenance, `ctplan05` for account lookup, `ctplan02` for automatic-only
 accounts, `ctplan06` for chart-report range selection, and `ctplan07` for
 format-assigned lists. The shared `plan-cuentas` commands remain available.
 
-CTPLAN01 also has `Consultar` and `Buscar` actions. The CLI exposes both as a
-case-insensitive substring search over account code and name, sorted by code:
+CTPLAN05 consults the chart in general or by an account query, as described in
+manual §4.1.2 p.26. CTPLAN01 also exposes its `Consultar` and `Buscar` actions
+through the same portable lookup:
 
 ```sh
-contable ctplan01 consultar accounts.csv 101 > matches.csv
-contable ctplan01 buscar accounts.csv Caja > matches.csv
+contable ctplan05 accounts.csv > accounts-list.csv
+contable ctplan05 accounts.csv Caja > accounts-match.csv
+contable ctplan01 consultar accounts.csv 101 > accounts-match.csv
+contable ctplan01 buscar accounts.csv Caja > accounts-match.csv
 ```
 
-The search emits only `code,name`. The manual and recovered form do not
-establish the exact displayed fields, matching rules, or selection behavior.
-This is the portable lookup currently available under CTPLAN01. It does not
-establish parity for the legacy form actions.
+The command returns `code,name` rows sorted by account code. A query matches a
+case-insensitive substring in the code or name. The manual and recovered forms
+do not establish the legacy result fields, exact matching, ordering, or
+selection behavior. The CSV lookup remains partial.
 
 Create an account by writing a new chart file:
 
