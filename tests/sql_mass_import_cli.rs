@@ -341,6 +341,211 @@ fn ctmovi61_rejects_no_credit_flag_without_table53_character_60() {
 }
 
 #[test]
+fn ctmovi61_registration_applies_recovered_conversion_in_both_directions() {
+    let fixture = Fixture::new();
+    let purchases_path = fixture.path("purchases.csv");
+    let tables_path = fixture.path("general-tables.csv");
+    let accounts_path = fixture.path("accounts.csv");
+    let annexes_path = fixture.path("annexes.csv");
+    let document_types_path = fixture.path("document-types.csv");
+    let periods_path = fixture.path("periods.csv");
+    let states_path = fixture.path("states.csv");
+    let journal_path = fixture.path("journal.csv");
+    let subjournals_path = fixture.path("subjournals.csv");
+    let rates_path = fixture.path("rates.csv");
+    let journal_output = fixture.path("journal-output.csv");
+    let states_output = fixture.path("states-output.csv");
+
+    let template = run(&["ctmovi61", "plantilla"]);
+    assert!(template.status.success());
+    let headers = csv_records(&template).pop().expect("purchase template");
+    let mut purchases = csv::Writer::from_path(&purchases_path).unwrap();
+    purchases.write_record(headers.iter()).unwrap();
+    for (voucher, document, currency) in [("010001", "F001", "MN"), ("010002", "F002", "US")] {
+        let mut row = vec![String::new(); headers.len()];
+        for (name, value) in [
+            ("SubDiario", "01"),
+            ("Fecha de comprobante", "2024-01-02"),
+            ("Fecha de documento", "2024-01-02"),
+            ("Fecha de vencimiento o fecha de pago", "2024-01-02"),
+            ("Tipo de Documento", "01"),
+            ("Tipo de documento de identidad", "6"),
+            ("Número de documento de identidad", "20123456789"),
+            (
+                "Apellidos y Nombres, denominación o razón social del proveedor",
+                "Proveedor de prueba",
+            ),
+            ("Base imponible", "100.00"),
+            ("IGV", "18.00"),
+            ("Importe total", "118.00"),
+            ("Tipo de Conversión", "M"),
+            ("Tasa IGV", "18"),
+            ("Sin Derecho a Crédito Fiscal", "S"),
+        ] {
+            let index = headers
+                .iter()
+                .position(|header| header == name)
+                .expect("purchase template field");
+            row[index] = value.to_owned();
+        }
+        for (name, value) in [
+            ("Comprobante", voucher),
+            ("Número de Documento", document),
+            ("Moneda", currency),
+        ] {
+            let index = headers
+                .iter()
+                .position(|header| header == name)
+                .expect("purchase template field");
+            row[index] = value.to_owned();
+        }
+        purchases.write_record(row).unwrap();
+    }
+    purchases.flush().unwrap();
+
+    let subjournal_description = format!("{:<59}4", "01");
+    let mut tables = csv::Writer::from_path(&tables_path).unwrap();
+    tables.write_record(["table", "code", "name"]).unwrap();
+    for row in [
+        ["02", "01", "Purchase journal"],
+        ["03", "MN", "National currency"],
+        ["03", "US", "US dollars"],
+        ["06", "01", "Invoice"],
+        ["53", "SUB01", subjournal_description.as_str()],
+        ["53", "DOC01", "01       H"],
+        ["53", "CTA01", "MN       401001"],
+        ["53", "CTA02", "US       401002"],
+        ["59", "CTA01", "601001"],
+    ] {
+        tables.write_record(row).unwrap();
+    }
+    tables.flush().unwrap();
+    fs::write(
+        &accounts_path,
+        concat!(
+            "code,name,type,annex_type,requires_cost_center\n",
+            "401001,MN payable,P,P,false\n",
+            "401002,US payable,P,P,false\n",
+            "601001,Expense,G,,false\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &annexes_path,
+        concat!(
+            "type,code,name,reference,ruc,currency,status\n",
+            "P,20123456789,Proveedor de prueba,,20123456789,MN,V\n",
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &document_types_path,
+        "table,code,name,side\n06,01,Invoice,\n",
+    )
+    .unwrap();
+    fs::write(&periods_path, "month,status\n").unwrap();
+    fs::write(
+        &states_path,
+        "date,subjournal,voucher,status,finalized_hash,conversion\n",
+    )
+    .unwrap();
+    fs::write(
+        &journal_path,
+        "date,subjournal,voucher,currency,account,side,amount\n",
+    )
+    .unwrap();
+    fs::write(&subjournals_path, "code,name\n01,Purchases\n").unwrap();
+    fs::write(
+        &rates_path,
+        "date,currency,buy,sell\n2024-01-02,US,3.7000000,3.8000000\n",
+    )
+    .unwrap();
+
+    let result = run(&[
+        "ctmovi61",
+        "registrar",
+        purchases_path.to_str().unwrap(),
+        periods_path.to_str().unwrap(),
+        states_path.to_str().unwrap(),
+        journal_path.to_str().unwrap(),
+        accounts_path.to_str().unwrap(),
+        subjournals_path.to_str().unwrap(),
+        rates_path.to_str().unwrap(),
+        "-",
+        annexes_path.to_str().unwrap(),
+        document_types_path.to_str().unwrap(),
+        "-",
+        tables_path.to_str().unwrap(),
+        journal_output.to_str().unwrap(),
+        states_output.to_str().unwrap(),
+    ]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+
+    let mut journal_reader = csv::Reader::from_path(&journal_output).unwrap();
+    let journal_headers = journal_reader.headers().unwrap().clone();
+    let column = |name: &str| {
+        journal_headers
+            .iter()
+            .position(|header| header == name)
+            .unwrap()
+    };
+    let date = column("date");
+    let subjournal = column("subjournal");
+    let voucher = column("voucher");
+    let currency = column("currency");
+    let account = column("account");
+    let side = column("side");
+    let amount = column("amount");
+    let mut actual = journal_reader
+        .records()
+        .map(|record| {
+            let row = record.unwrap();
+            (
+                row[date].to_owned(),
+                row[subjournal].to_owned(),
+                row[voucher].to_owned(),
+                row[currency].to_owned(),
+                row[account].to_owned(),
+                row[side].to_owned(),
+                row[amount].to_owned(),
+            )
+        })
+        .collect::<Vec<_>>();
+    actual.sort();
+    let mut expected = vec![
+        ("2024-01-02", "01", "010001", "MN", "401001", "H", "118.00"),
+        ("2024-01-02", "01", "010001", "US", "401001", "H", "31.89"),
+        ("2024-01-02", "01", "010001", "MN", "601001", "D", "118.00"),
+        ("2024-01-02", "01", "010001", "US", "601001", "D", "31.89"),
+        ("2024-01-02", "01", "010002", "MN", "401002", "H", "436.60"),
+        ("2024-01-02", "01", "010002", "US", "401002", "H", "118.00"),
+        ("2024-01-02", "01", "010002", "MN", "601001", "D", "436.60"),
+        ("2024-01-02", "01", "010002", "US", "601001", "D", "118.00"),
+    ]
+    .into_iter()
+    .map(
+        |(date, subjournal, voucher, currency, account, side, amount)| {
+            (
+                date.to_owned(),
+                subjournal.to_owned(),
+                voucher.to_owned(),
+                currency.to_owned(),
+                account.to_owned(),
+                side.to_owned(),
+                amount.to_owned(),
+            )
+        },
+    )
+    .collect::<Vec<_>>();
+    expected.sort();
+    assert_eq!(actual, expected);
+}
+
+#[test]
 fn ctmovi62_cli_emits_the_sales_import_template() {
     let output = run(&["ctmovi62", "plantilla"]);
     assert!(
