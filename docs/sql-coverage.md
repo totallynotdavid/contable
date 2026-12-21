@@ -487,8 +487,10 @@ behavior, and populated-result comparison remain unverified.
 The SQL menu maps `CTREGU10` to maintenance of exchange-difference accounts.
 The `ctregu10` command fixes the shared Table General CSV editor to Table 55,
 which feeds the existing CTREGU04 candidate and voucher workflow. The route
-does not add or infer accounting calculations; SQL persistence and exact screen
-validation remain unverified.
+has direct CLI coverage for sorted list, lookup, add, modify, delete, wrong-table
+rejection, same-code isolation, and input preservation. It does not add or infer
+accounting calculations; SQL persistence and exact screen validation remain
+unverified.
 
 The SQL menu maps `CTREGU01` to exchange-difference candidate generation. The
 `ctregu01` route exposes the existing consolidated-journal CSV generator under
