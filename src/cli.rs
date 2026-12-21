@@ -11091,7 +11091,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable plan-cuentas por-formato ACCOUNTS FORMATS TABLE resumidos|completos"
         );
         eprintln!(
-            "       contable ctplan01 agregar|modificar|eliminar|configurar|configurar-control|configurar-externa|configurar-estado|formatos ..."
+            "       contable ctplan01 agregar|modificar|eliminar|consultar|buscar|configurar|configurar-control|configurar-externa|configurar-estado|formatos ..."
         );
         eprintln!(
             "       contable ctplan01 configurar-externa ACCOUNTS.csv EXTERNAL_ACCOUNTS.csv ACCOUNT EXTERNAL_ACCOUNT"

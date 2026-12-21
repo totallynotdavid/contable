@@ -9,6 +9,8 @@ const MAINTENANCE_OPERATIONS: &[&str] = &[
     "eliminar",
     "formatos",
     "modificar",
+    "consultar",
+    "buscar",
 ];
 
 pub fn route(args: &mut [OsString]) -> bool {
@@ -21,7 +23,11 @@ pub fn route(args: &mut [OsString]) -> bool {
     if !MAINTENANCE_OPERATIONS.contains(&operation) {
         return false;
     }
+    let is_search = operation == "buscar";
 
     args[1] = OsString::from("plan-cuentas");
+    if is_search {
+        args[2] = OsString::from("consultar");
+    }
     true
 }

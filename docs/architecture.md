@@ -843,6 +843,9 @@ each workflow separately.
 [ctplan01.rs](../src/contabilidad/ctplan01.rs) and
 [ctplan05.rs](../src/contabilidad/ctplan05.rs) route chart maintenance and
 account lookup to [plan_de_cuentas.rs](../src/contabilidad/plan_de_cuentas.rs).
+CTPLAN01 maps its `Consultar` and `Buscar` actions to the portable code/name
+lookup; its limited fields and unresolved form parity are documented in the
+[chart workflow](workflows.md).
 [ctplan02.rs](../src/contabilidad/ctplan02.rs) and
 [ctplan07.rs](../src/contabilidad/ctplan07.rs) select automatic and
 format-assigned listings from
