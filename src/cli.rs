@@ -5454,6 +5454,7 @@ const ASIENTOS_CIERRE_REGISTRAR_MANUAL_USAGE: &str = "contable asientos-cierre r
 const ASIENTOS_CIERRE_REGISTRAR_GENERADO_USAGE: &str = "contable asientos-cierre registrar-generado PERIODS STATES JOURNAL VOUCHER ACCOUNTS RATES RULES YYYY-12 SEQUENCE JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] [--opening-entry NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER]...";
 const ASIENTOS_CIERRE_VERIFICAR_USAGE: &str = "contable asientos-cierre verificar-saldos PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-12 [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const CTCIER01_USAGE: &str = "contable ctcier01 importar cp1252|cp850 CCI.DBF CID.DBF [ACCOUNTS.csv] | listar CLOSING.csv [QUERY] | buscar CLOSING.csv QUERY | consultar CLOSING.csv SEQUENCE | agregar CLOSING.csv ACCOUNTS.csv SEQUENCE RULE DESCRIPTION VOUCHER OPERATION ACCOUNT TARGET_ACCOUNT | modificar CLOSING.csv ACCOUNTS.csv ROW SEQUENCE RULE DESCRIPTION VOUCHER OPERATION ACCOUNT TARGET_ACCOUNT | eliminar CLOSING.csv ROW";
+const CTCIER02_USAGE: &str = "contable ctcier02 emitir CLOSING.csv SEQUENCE";
 const COMPROBANTES_CONVERTIR_DETALLE_USAGE: &str = concat!(
     "contable comprobantes convertir-detalle [MN|US] RATES VOUCHER | ",
     "contable ctmovi03 convertir-detalle [MN|US] RATES VOUCHER"
@@ -7769,7 +7770,10 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() == 5 && args[1] == "asientos-cierre" && args[2] == "emitir" {
+    } else if args.len() == 5
+        && matches!(args[1].to_str(), Some("asientos-cierre" | "ctcier02"))
+        && args[2] == "emitir"
+    {
         contabilidad::ctcier02::emitir(
             Path::new(&args[3]),
             &args[4].to_string_lossy(),
@@ -10402,6 +10406,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {ASIENTOS_CIERRE_REGISTRAR_MANUAL_USAGE}");
         eprintln!("       {ASIENTOS_CIERRE_VERIFICAR_USAGE}");
         eprintln!("       {CTCIER01_USAGE}");
+        eprintln!("       {CTCIER02_USAGE}");
         eprintln!(
             "       contable usuarios inicializar USERS.csv | listar USERS.csv [QUERY] | consultar USERS.csv CODE | agregar USERS.csv OUT.csv CODE NAME master|supervisor|operador | modificar USERS.csv OUT.csv CODE NAME ROLE | eliminar USERS.csv OUT.csv CODE | cambiar-clave USERS.csv OUT.csv CODE | autenticar USERS.csv CODE | autorizar USERS.csv PROGRAMS.csv COMPANY_ACCESS.csv USER PROGRAM_CODE COMPANY_CODE"
         );

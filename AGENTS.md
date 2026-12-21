@@ -38,8 +38,10 @@
   regressions must extract and assert rendered text for the selected values,
   ordering, and visible partial-parity notice when applicable. Claim legacy
   page or layout parity only after comparing a populated legacy report.
-- Distinguish SQL menu inventory, implemented routes, and verified legacy
-  parity. Update the relevant tracker counts after changing the SQL index.
+- Keep one SQL coverage row per unique module ID. Combine workflows that share
+  a module ID, then recompute the menu-match and unassessed counts from the
+  deduplicated inventory. Keep menu presence, implemented routes, and verified
+  legacy parity as separate states.
 
 See [the workflow manual](docs/workflows.md),
 [SQL coverage](docs/sql-coverage.md), and the existing module docs for input

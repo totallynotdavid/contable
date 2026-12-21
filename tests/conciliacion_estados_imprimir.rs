@@ -2,8 +2,25 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
+
+static NEXT_FIXTURE_ID: AtomicUsize = AtomicUsize::new(0);
+
+fn temp_dir() -> PathBuf {
+    loop {
+        let id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "contable-estados-imprimir-{}-{id}",
+            std::process::id()
+        ));
+        match fs::create_dir(&path) {
+            Ok(()) => return path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create reconciliation print fixture directory: {error}"),
+        }
+    }
+}
 
 const BANKS: &str = concat!(
     "code,description,bank_name,account_number,currency,financial_entity,report_account_type,report_order,ledger_account\n",
@@ -47,15 +64,7 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!(
-            "contable-estados-imprimir-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&dir).unwrap();
+        let dir = temp_dir();
         let fixture = Self {
             banks: dir.join("bank-accounts.csv"),
             types: dir.join("document-types.csv"),

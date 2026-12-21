@@ -11690,6 +11690,17 @@ contable asientos-cierre modificar closing-new.csv accounts.csv \
 contable asientos-cierre eliminar closing-updated.csv 1 > closing-deleted.csv
 ```
 
+The same selected-sequence output is available through the recovered CTCIER02
+menu name:
+
+```sh
+contable ctcier02 emitir closing.csv 001 > closing-001.csv
+```
+
+This emits the native CSV sequence. Manual §4.7.2 describes the legacy entry
+selector, one/two-line spacing, screen, print, and save-as outputs; those
+selection and layout details remain unverified.
+
 The same maintenance workflow is available under the recovered menu name
 `ctcier01`. It exposes add, modify, delete, list, substring search, and
 single-sequence consultation through the public CLI:

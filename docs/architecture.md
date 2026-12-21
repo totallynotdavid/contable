@@ -1826,9 +1826,11 @@ checking that their manual vouchers exist. The public `ctcier01` CLI route
 exposes this maintenance path under the recovered menu name; `asientos-cierre`
 remains the shared year-end workflow route.
 [ctcier02.rs](../src/contabilidad/ctcier02.rs) emits the selected closing
-sequence for the report. [tabla-cierre.typ](../reports/tabla-cierre.typ) renders
-the sequence and maps the manual's 1/2 spacing choice to compact or expanded
-row padding; exact legacy layout remains unverified.
+sequence for the report. The public `ctcier02` CLI route exposes emission under
+the recovered menu name; `asientos-cierre` remains the shared workflow route.
+[tabla-cierre.typ](../reports/tabla-cierre.typ) renders the sequence and maps
+the manual's 1/2 spacing choice to compact or expanded row padding; exact legacy
+selection, spacing, and layout remain unverified.
 [ctmovi99.rs](../src/contabilidad/ctmovi99.rs) implements CTMOVI99's year-end
 closing workflow. Its `generar` command prepares one December closing voucher
 at a time from consolidated, finalized annual journal balances. It accepts
