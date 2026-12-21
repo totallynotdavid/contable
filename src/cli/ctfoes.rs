@@ -12,6 +12,7 @@ const CTFOES03_USAGE: &str = "contable ctfoes03 previsualizar|validar BANK_ACCOU
 const CTFOES04_USAGE: &str = "contable ctfoes04 previsualizar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv BANK SOURCE_ACCOUNT_NUMBER OPENING_BALANCE YYYY SOURCE.csv [--sin-consolidar-itf]";
 const CTCONC10_USAGE: &str = "contable ctconc10 importar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv STATEMENTS.csv MOVEMENTS.csv BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--consolidar-itf|--sin-consolidar-itf]";
 const CTBCP10_USAGE: &str = "contable ctbcp10 importar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv STATEMENTS.csv MOVEMENTS.csv BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--consolidar-itf|--sin-consolidar-itf]";
+const CTCIBK10_USAGE: &str = "contable ctcibk10 importar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv STATEMENTS.csv MOVEMENTS.csv BANK STATEMENT SOURCE_ACCOUNT_NUMBER OPENING_BALANCE SOURCE.csv STATEMENTS_OUT.csv MOVEMENTS_OUT.csv [--column-map COLUMNS.csv] [--consolidar-itf|--sin-consolidar-itf]";
 const CTFOES041_USAGE: &str =
     "contable ctfoes041 listar BANK_ACCOUNTS.csv STATEMENTS.csv BANK YYYY-MM";
 const CTFOES042_USAGE: &str = "contable ctfoes042 consultar BANK_ACCOUNTS.csv DOCUMENT_TYPES.csv STATEMENTS.csv MOVEMENTS.csv BANK STATEMENT";
@@ -38,6 +39,7 @@ pub(super) fn matches(args: &[OsString]) -> bool {
                         | "ctfoes045"
                         | "ctconc10"
                         | "ctbcp10"
+                        | "ctcibk10"
                 )
             })
 }
@@ -50,6 +52,7 @@ pub(super) fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
         Some("ctfoes04") => ejecutar_ctfoes04(args),
         Some("ctconc10") => ejecutar_ctconc10(args),
         Some("ctbcp10") => ejecutar_ctbcp10(args),
+        Some("ctcibk10") => ejecutar_ctcibk10(args),
         Some("ctfoes041") => ejecutar_ctfoes041(args),
         Some("ctfoes042") => ejecutar_ctfoes042(args),
         Some("ctfoes043") => ejecutar_ctfoes043(args),
@@ -147,6 +150,14 @@ fn ejecutar_ctbcp10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn Error>> {
         args,
         CTBCP10_USAGE,
         contabilidad::conciliacion::ctbcp10::importar,
+    )
+}
+
+fn ejecutar_ctcibk10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn Error>> {
+    ejecutar_importar_estado_cuenta(
+        args,
+        CTCIBK10_USAGE,
+        contabilidad::conciliacion::ctcibk10::importar,
     )
 }
 

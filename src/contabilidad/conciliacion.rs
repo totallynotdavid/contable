@@ -9,6 +9,7 @@ use std::{
 pub mod carga_inicial;
 pub mod consultas;
 pub mod ctbcp10;
+pub mod ctcibk10;
 pub mod ctconc01;
 pub mod ctconc02;
 pub mod ctconc10;
