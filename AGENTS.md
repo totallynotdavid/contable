@@ -1,0 +1,25 @@
+# Working rules
+
+- Port one legacy menu module or data-file workflow per change. Before coding,
+  name its legacy ID, form, manual or recovered-source evidence, Rust module,
+  inputs, outputs, and direct dependencies. Keep the legacy name when the
+  mapping is supported.
+- Trace the manual, recovered handlers, and callers separately. Do not infer
+  missing calculations, filters, ordering, or persistence. Record the exact
+  gap and keep parity partial until populated legacy results support a match.
+- Integrate a workflow's module export, public CLI route, usage, workflow docs,
+  and SQL coverage row together. Test through the real CLI or import path and
+  assert output plus source and target file effects.
+- Give parallel tests unique temporary paths. A test must not share a
+  hard-coded scratch directory or output filename with another test.
+- Read every caller before changing a shared producer or import contract. Keep
+  existing callers working and exercise each affected public workflow.
+- Mark review workpapers as partial when parity is unverified. Keep fixed
+  machine-import formats unchanged and document their parity limits alongside
+  the workflow.
+- Distinguish SQL menu inventory, implemented routes, and verified legacy
+  parity. Update the relevant tracker counts after changing the SQL index.
+
+See [the workflow manual](docs/workflows.md),
+[SQL coverage](docs/sql-coverage.md), and the existing module docs for input
+formats and behavior.

@@ -6899,6 +6899,23 @@ CTHONO03 reuses the existing 28-field archive implementation. The recovered
 screen mode and archive source are known, but field-level validation and exact
 screen behavior remain unverified.
 
+## Generate PLAME provider files with CTCUAR01
+
+The manual §11.1.1, pp.483–486, maps `Genera Archivo Honorarios` to the
+CTCUAR01 screen. Its CSV maintenance and PLAME export are available by the
+legacy command name:
+
+```sh
+contable ctcuar01 inicializar > honorarios-plame.csv
+contable ctcuar01 generar 202503 20123456789 honorarios-plame.csv output
+```
+
+The command uses the reviewed CSV contract documented in
+[`honorarios-plame.md`](honorarios-plame.md) and emits the two fixed SUNAT text
+files. It does not recover paid receipts automatically from legacy data or
+implement the Libro 4.1 output. Exact legacy selection, screen behavior, and
+file parity remain unverified.
+
 Prepare a one-currency honorarios voucher draft from the configured accounts:
 
 ```csv

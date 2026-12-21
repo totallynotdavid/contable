@@ -6826,6 +6826,67 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             Path::new(&args[8]),
             io::stdout().lock(),
         )
+    } else if args.len() == 3 && args[1] == "ctcuar01" && args[2] == "inicializar" {
+        contabilidad::ctcuar01::inicializar(io::stdout().lock())
+    } else if args.len() == 4 && args[1] == "ctcuar01" && args[2] == "listar" {
+        contabilidad::ctcuar01::listar(Path::new(&args[3]), io::stdout().lock())
+    } else if args.len() == 6 && args[1] == "ctcuar01" && args[2] == "consultar" {
+        contabilidad::ctcuar01::consultar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 5 && args[1] == "ctcuar01" && args[2] == "agregar" {
+        contabilidad::ctcuar01::agregar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 10 && args[1] == "ctcuar01" && args[2] == "modificar" {
+        contabilidad::ctcuar01::modificar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            Path::new(&args[9]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7 && args[1] == "ctcuar01" && args[2] == "modificar-proveedor" {
+        contabilidad::ctcuar01::modificar_proveedor(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 9 && args[1] == "ctcuar01" && args[2] == "eliminar" {
+        contabilidad::ctcuar01::eliminar(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 6 && args[1] == "ctcuar01" && args[2] == "eliminar-proveedor" {
+        contabilidad::ctcuar01::eliminar_proveedor(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 7 && args[1] == "ctcuar01" && args[2] == "generar" {
+        contabilidad::ctcuar01::generar(
+            &args[3].to_string_lossy(),
+            &args[4].to_string_lossy(),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        )
     } else if (args.len() == 10 || args.len() == 11)
         && args[1] == "ctmovi10"
         && args[2] == "generar"
@@ -10175,6 +10236,9 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       contable cthono04 generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR");
         eprintln!(
             "       contable cthono04 candidatos YYYYMM STATES.csv JOURNAL.csv ACCOUNTS.csv HONORARIOS.csv ARCHIVE.csv"
+        );
+        eprintln!(
+            "       contable ctcuar01 inicializar | listar RECORDS.csv | consultar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | agregar RECORDS.csv ENTRY.csv | modificar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER ENTRY.csv | modificar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER PROVIDER.csv | eliminar RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER RECEIPT_TYPE SERIES NUMBER | eliminar-proveedor RECORDS.csv DOCUMENT_TYPE DOCUMENT_NUMBER | generar YYYYMM COMPANY_RUC RECORDS.csv OUTPUT_DIR"
         );
         eprintln!(
             "       contable honorarios generar-pensiones SETTINGS.csv ACCOUNTS.csv ANNEXES.csv DOCUMENT_TYPES.csv SUBJOURNALS.csv JOURNAL.csv PENSION_RATES.csv EXCHANGE_RATES.csv PENSION_RECEIPT.csv"
