@@ -2490,7 +2490,11 @@ typst compile --root . --input data=pdb-tipo-cambio.csv \
 The command selects stored `US` rates whose dates fall in the requested month,
 orders them by date, and records the filename `{RUC}.tc`. The CSV and Typst
 output preserve the stored purchase and sale values. They are review files.
-The normalized rate CSV omits the legacy maintenance date `XDATE`.
+The recovered form contains a currency combo, but the manual instructs the
+operator to enter only the month and the export handler explicitly selects
+`US`. The combo's effect on the displayed grid is unresolved, so both public
+PDB routes remain US-only. The normalized rate CSV omits the legacy
+maintenance date `XDATE`.
 
 Generate the PDB exchange-rate text file in an existing output directory:
 

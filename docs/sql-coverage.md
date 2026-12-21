@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 158 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 138 are indexed and 264 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 159 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 139 are indexed and 263 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
@@ -46,6 +46,19 @@ and external-sale settings, customer ordering and search, the MN-focused
 projection, and rendered report text. The official PDB text file, stored-to-PDB
 field mapping, external-sale generation, exact SQL selection, and populated
 legacy parity remain unverified; see the [PDB Ventas workflow](workflows.md).
+
+The menu maps CTPDB04 to PDB exchange rates. Its public route selects the
+requested month's stored US rates, orders them by date, and emits the manual's
+expected company-RUC `.tc` filename in a partial review workpaper. The recovered
+form has a currency combo, but the manual says to enter only the month and the
+export handler filters US; the combo's grid effect remains unresolved. The export
+route writes date, buy, and sell values with three decimals and CRLF line
+endings, and refuses to replace an existing file. The direct CLI regression
+checks month and currency selection, sorting, rendered PDF text, output bytes,
+half-up rounding, overwrite refusal, and source preservation. The recovered
+output does not establish the exact record serialization or higher-precision
+rounding; PDB importer acceptance and populated legacy parity remain open; see
+the [PDB exchange-rate workflow](workflows.md).
 
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
 `ctmovi48` CSV route selects valued PE item rows by inclusive document-date
