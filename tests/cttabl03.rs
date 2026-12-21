@@ -97,5 +97,6 @@ fn cttabl03_emits_selected_and_all_active_tables_through_the_legacy_route() {
     assert!(text.contains("Administración 009"));
     assert!(text.contains("Diario"));
     assert!(!text.contains("Deleted"));
+    assert!(text.contains("Trabajo parcial"));
     fs::remove_dir_all(dir).unwrap();
 }
