@@ -33,9 +33,9 @@ fn ctplan05_consults_all_accounts_or_matches_by_code_and_name() {
     let accounts = dir.join("accounts.csv");
     let original = concat!(
         "code,name,type,legacy_note\n",
+        "201,Caja chica,A,third\n",
         "101,Caja principal,A,first\n",
         "102,Bancos,P,second\n",
-        "201,Caja chica,A,third\n",
     );
     fs::write(&accounts, original).unwrap();
 
@@ -48,6 +48,18 @@ fn ctplan05_consults_all_accounts_or_matches_by_code_and_name() {
     assert_eq!(
         String::from_utf8(all.stdout).unwrap(),
         "code,name\n101,Caja principal\n102,Bancos\n201,Caja chica\n"
+    );
+
+    let code_match = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctplan05"])
+        .arg(&accounts)
+        .arg("02")
+        .output()
+        .unwrap();
+    assert_success(&code_match);
+    assert_eq!(
+        String::from_utf8(code_match.stdout).unwrap(),
+        "code,name\n102,Bancos\n"
     );
 
     let selected = Command::new(env!("CARGO_BIN_EXE_contable"))
