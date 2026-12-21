@@ -1,9 +1,11 @@
 # Working rules
 
 - Port one legacy menu module or data-file workflow per change. Before coding,
-  name its legacy ID, form, manual or recovered-source evidence, Rust module,
-  inputs, outputs, and direct dependencies. Keep the legacy name when the
-  mapping is supported.
+  name its legacy ID, product/build and menu source, form, title, manual or
+  recovered-source evidence, Rust module, inputs, outputs, and direct
+  dependencies. A legacy ID alone does not identify a workflow; inspect the
+  form and handler before reusing or aliasing an implementation. Keep the
+  legacy name when the mapping is supported.
 - Trace the manual, recovered handlers, and callers separately. Do not infer
   missing calculations, filters, ordering, or persistence. Record the exact
   gap and keep parity partial until populated legacy results support a match.
@@ -11,7 +13,9 @@
   and SQL coverage row together. Test through the real CLI or import path and
   assert output plus source and target file effects. For a legacy-named SQL
   route, call that exact name in the test; testing only the shared workflow
-  does not cover route registration.
+  does not cover route registration. Treat each CSV input and output as its
+  own schema, name column indexes by schema, and assert emitted field values,
+  not only row counts.
 - Give parallel tests unique temporary paths. A test must not share a
   hard-coded scratch directory or output filename with another test.
 - Read every caller before changing a shared producer or import contract. Keep

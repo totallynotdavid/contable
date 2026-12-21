@@ -1,5 +1,8 @@
 # Users and access
 
+The `ut1030` command exposes the CSV profile workflow under the SQL menu name.
+SQL-specific field and persistence behavior remains unverified.
+
 Initialize the user and access catalogs. Create the first administrator in the
 same way as any other user; the account file must have been initialized first.
 

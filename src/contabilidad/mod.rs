@@ -435,4 +435,5 @@ pub mod tipos_pago_programa;
 pub mod transferencia_configuracion;
 pub mod transferencias;
 pub mod usuarios;
+pub mod ut1030;
 pub mod ventas_por_cliente;
