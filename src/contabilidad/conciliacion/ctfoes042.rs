@@ -45,6 +45,13 @@ pub fn consultar(
         number,
     )?;
     let statement = detail.statement;
+    let creation_user = statement.legacy_ec_user.as_deref().unwrap_or_default();
+    let creation_date = statement.legacy_ec_date.as_deref().unwrap_or_default();
+    let origin = match statement.legacy_ec_tipori.as_deref() {
+        Some("A") => "AUTOMATICO",
+        Some(_) => "MANUAL",
+        None => "",
+    };
     let opening_balance = statement.opening_balance.unwrap_or_default();
     let charges = statement.charges.unwrap_or_default();
     let credits = statement.credits.unwrap_or_default();
@@ -62,9 +69,9 @@ pub fn consultar(
         &crate::contabilidad::importes::money(charges),
         &crate::contabilidad::importes::money(credits),
         &crate::contabilidad::importes::money(detail.final_balance),
-        "",
-        "",
-        "",
+        creation_user,
+        creation_date,
+        origin,
         "",
         "",
         "",

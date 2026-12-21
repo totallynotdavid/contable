@@ -68,7 +68,7 @@
 #v(4pt)
 #text(size: 7pt)[Usuario creación: #if statement.at(11) == "" { "No disponible en CSV" } else { statement.at(11) } · Fecha creación: #if statement.at(12) == "" { "No disponible en CSV" } else { statement.at(12) } · Origen: #if statement.at(13) == "" { "No disponible en CSV" } else { statement.at(13) }]
 #v(4pt)
-#text(size: 7pt, weight: "bold")[Aviso: la información de creación y la paridad de presentación con CONCAR no están verificadas.]
+#text(size: 7pt, weight: "bold")[Aviso: los metadatos de filas nativas y la paridad de impresión con CONCAR siguen pendientes.]
 #v(5pt)
 #if movements.len() == 0 {
   align(center)[No hay movimientos para el estado de cuenta seleccionado.]

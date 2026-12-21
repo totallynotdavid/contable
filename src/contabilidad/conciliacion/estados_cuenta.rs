@@ -16,6 +16,8 @@ pub(super) const STATEMENT_HEADERS: [&str; 8] = [
     "credits",
     "opening_balance",
 ];
+const STATEMENT_LEGACY_METADATA_HEADERS: [&str; 3] =
+    ["legacy_ec_user", "legacy_ec_date", "legacy_ec_tipori"];
 const STATEMENT_VIEW_HEADERS: [&str; 9] = [
     "bank",
     "number",
@@ -70,6 +72,7 @@ pub(super) const MOVEMENT_HEADERS: [&str; 9] = [
 ];
 const SOURCE_DOCUMENT_NUMBER_HEADER: &str = "source_document_number";
 const SOURCE_RUNNING_BALANCE_HEADER: &str = "source_running_balance";
+const LEGACY_ED_CA_HEADER: &str = "legacy_ed_ca";
 const CTESTC_INSERT_HEADERS: [&str; 16] = [
     "EC_CODBAN",
     "EC_NUMEST",
@@ -137,6 +140,9 @@ pub(super) struct Statement {
     pub(super) charges: Option<i128>,
     pub(super) credits: Option<i128>,
     pub(super) opening_balance: Option<i128>,
+    pub(super) legacy_ec_user: Option<String>,
+    pub(super) legacy_ec_date: Option<String>,
+    pub(super) legacy_ec_tipori: Option<String>,
 }
 
 type MovementKey = (String, String, u32);
@@ -184,6 +190,7 @@ struct Movement {
     document_number: String,
     source_document_number: Option<String>,
     source_running_balance: Option<String>,
+    legacy_ed_ca: Option<String>,
     amount: i128,
     situation: String,
 }
@@ -261,16 +268,41 @@ pub(super) fn parse_statements(
     currencies: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<(String, String), Statement>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
-    if reader.headers()?.iter().ne(STATEMENT_HEADERS) {
-        return Err(format!("statement columns must be {}", STATEMENT_HEADERS.join(",")).into());
+    let headers = reader.headers()?.clone();
+    if headers
+        .iter()
+        .take(STATEMENT_HEADERS.len())
+        .ne(STATEMENT_HEADERS)
+    {
+        return Err(format!(
+            "statement columns must start with {}",
+            STATEMENT_HEADERS.join(",")
+        )
+        .into());
+    }
+    let mut metadata_columns = [None; STATEMENT_LEGACY_METADATA_HEADERS.len()];
+    for (column, header) in headers.iter().enumerate().skip(STATEMENT_HEADERS.len()) {
+        let Some(metadata_index) = STATEMENT_LEGACY_METADATA_HEADERS
+            .iter()
+            .position(|known| *known == header)
+        else {
+            return Err(format!("unsupported statement metadata column {header}").into());
+        };
+        if metadata_columns[metadata_index].replace(column).is_some() {
+            return Err(format!("duplicate statement metadata column {header}").into());
+        }
     }
 
     let mut statements = BTreeMap::new();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
-        if row.len() != STATEMENT_HEADERS.len() {
-            return Err(format!("row {row_number}: expected eight statement fields").into());
+        if row.len() != headers.len() {
+            return Err(format!(
+                "row {row_number}: expected {} statement fields",
+                headers.len()
+            )
+            .into());
         }
         let bank = row[0].to_owned();
         let number = row[1].to_owned();
@@ -372,6 +404,9 @@ pub(super) fn parse_statements(
             charges,
             credits,
             opening_balance,
+            legacy_ec_user: metadata_columns[0].map(|column| row[column].to_owned()),
+            legacy_ec_date: metadata_columns[1].map(|column| row[column].to_owned()),
+            legacy_ec_tipori: metadata_columns[2].map(|column| row[column].to_owned()),
         };
         if statements
             .insert((bank.clone(), number.clone()), statement)
@@ -413,10 +448,25 @@ fn write_statements(
     statements: &BTreeMap<(String, String), Statement>,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let metadata_columns = std::array::from_fn(|index| {
+        statements.values().any(|statement| match index {
+            0 => statement.legacy_ec_user.is_some(),
+            1 => statement.legacy_ec_date.is_some(),
+            2 => statement.legacy_ec_tipori.is_some(),
+            _ => false,
+        })
+    });
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record(STATEMENT_HEADERS)?;
+    let mut headers: Vec<_> = STATEMENT_HEADERS.to_vec();
+    headers.extend(
+        STATEMENT_LEGACY_METADATA_HEADERS
+            .iter()
+            .zip(metadata_columns)
+            .filter_map(|(header, include)| include.then_some(*header)),
+    );
+    writer.write_record(headers)?;
     for statement in statements.values() {
-        write_statement_row(&mut writer, statement)?;
+        write_statement_row(&mut writer, statement, metadata_columns)?;
     }
     writer.flush()?;
     Ok(())
@@ -425,11 +475,12 @@ fn write_statements(
 fn write_statement_row<W: Write>(
     writer: &mut csv::Writer<W>,
     statement: &Statement,
+    metadata_columns: [bool; STATEMENT_LEGACY_METADATA_HEADERS.len()],
 ) -> Result<(), csv::Error> {
     let charges = statement.charges.map(money).unwrap_or_default();
     let credits = statement.credits.map(money).unwrap_or_default();
     let opening_balance = statement.opening_balance.map(money).unwrap_or_default();
-    writer.write_record([
+    let mut row = vec![
         statement.bank.as_str(),
         statement.number.as_str(),
         statement.start_date.as_str(),
@@ -438,7 +489,17 @@ fn write_statement_row<W: Write>(
         charges.as_str(),
         credits.as_str(),
         opening_balance.as_str(),
-    ])
+    ];
+    if metadata_columns[0] {
+        row.push(statement.legacy_ec_user.as_deref().unwrap_or_default());
+    }
+    if metadata_columns[1] {
+        row.push(statement.legacy_ec_date.as_deref().unwrap_or_default());
+    }
+    if metadata_columns[2] {
+        row.push(statement.legacy_ec_tipori.as_deref().unwrap_or_default());
+    }
+    writer.write_record(row)
 }
 
 pub fn buscar_estados(
@@ -781,6 +842,7 @@ pub(super) fn registrar_importacion_sql(
         let (movement_key, mut movement, side) = parse_movement(
             fields,
             "P",
+            None,
             Some(input.row_number),
             &statements,
             &document_sides,
@@ -1041,7 +1103,13 @@ pub fn modificar_estado(
         return Err(format!("bank statement {}/{} not found", key.0, key.1).into());
     }
     let currencies = cuentas_bancos::load_currencies(bank_accounts_path)?;
-    let statement = parse_statement_input(input, &currencies)?;
+    let mut statement = parse_statement_input(input, &currencies)?;
+    let existing = statements
+        .get(&key)
+        .ok_or_else(|| format!("bank statement {}/{} not found", key.0, key.1))?;
+    statement.legacy_ec_user = existing.legacy_ec_user.clone();
+    statement.legacy_ec_date = existing.legacy_ec_date.clone();
+    statement.legacy_ec_tipori = existing.legacy_ec_tipori.clone();
     statements.insert(key, statement);
     read_movements(&fs::read(movements_path)?, &statements, &document_sides)?;
     write_statements(&statements, out)
@@ -1113,6 +1181,7 @@ fn movement_situation(value: &str, row: Option<usize>) -> Result<String, Box<dyn
 fn parse_movement(
     fields: [&str; 8],
     situation: &str,
+    legacy_ed_ca: Option<&str>,
     row_number: Option<usize>,
     statements: &BTreeMap<(String, String), Statement>,
     document_sides: &BTreeMap<String, String>,
@@ -1156,12 +1225,19 @@ fn parse_movement(
             &format!("unsupported bank document type {document_type}"),
         ));
     }
-    let side = document_sides.get(document_type).ok_or_else(|| {
-        movement_error(
-            row_number,
-            &format!("missing Table 15 document type {document_type}"),
-        )
-    })?;
+    let side = match legacy_ed_ca.filter(|side| !side.is_empty()) {
+        Some(side @ ("D" | "H")) => side,
+        Some(_) => return Err(movement_error(row_number, "legacy ED_CA must be D or H")),
+        None => document_sides
+            .get(document_type)
+            .map(String::as_str)
+            .ok_or_else(|| {
+                movement_error(
+                    row_number,
+                    &format!("missing Table 15 document type {document_type}"),
+                )
+            })?,
+    };
     if document_type == "CH" {
         if document_number.len() != 4 || !document_number.bytes().all(|byte| byte.is_ascii_digit())
         {
@@ -1192,10 +1268,11 @@ fn parse_movement(
             document_number: document_number.to_owned(),
             source_document_number: None,
             source_running_balance: None,
+            legacy_ed_ca: legacy_ed_ca.map(str::to_owned),
             amount,
             situation,
         },
-        side.clone(),
+        side.to_owned(),
     ))
 }
 
@@ -1206,11 +1283,11 @@ fn read_movements(
 ) -> Result<ValidatedMovements, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(data);
     let headers = reader.headers()?.clone();
-    let (has_situation, source_document_number, source_running_balance) = if headers
+    let (has_situation, source_document_number, source_running_balance, legacy_ed_ca) = if headers
         .iter()
         .eq(LEGACY_MOVEMENT_HEADERS)
     {
-        (false, None, None)
+        (false, None, None, None)
     } else if headers
         .iter()
         .take(MOVEMENT_HEADERS.len())
@@ -1218,6 +1295,7 @@ fn read_movements(
     {
         let mut source_document_number = None;
         let mut source_running_balance = None;
+        let mut legacy_ed_ca = None;
         for (index, header) in headers.iter().enumerate().skip(MOVEMENT_HEADERS.len()) {
             match header {
                 SOURCE_DOCUMENT_NUMBER_HEADER if source_document_number.is_none() => {
@@ -1226,12 +1304,20 @@ fn read_movements(
                 SOURCE_RUNNING_BALANCE_HEADER if source_running_balance.is_none() => {
                     source_running_balance = Some(index);
                 }
+                LEGACY_ED_CA_HEADER if legacy_ed_ca.is_none() => {
+                    legacy_ed_ca = Some(index);
+                }
                 _ => {
                     return Err(format!("unsupported statement movement column {header}").into());
                 }
             }
         }
-        (true, source_document_number, source_running_balance)
+        (
+            true,
+            source_document_number,
+            source_running_balance,
+            legacy_ed_ca,
+        )
     } else {
         return Err(format!(
             "statement movement columns must start with {} or {}",
@@ -1263,19 +1349,20 @@ fn read_movements(
             row.get(7).unwrap_or_default(),
         ];
         let situation = if has_situation { &row[8] } else { "P" };
+        let legacy_ed_ca_value = legacy_ed_ca.map(|column| row[column].trim().to_owned());
         let (key, mut movement, side) = parse_movement(
             fields,
             situation,
+            legacy_ed_ca_value.as_deref(),
             Some(row_number),
             statements,
             document_sides,
         )?;
-        movement.source_document_number = source_document_number
-            .map(|column| row[column].trim().to_owned())
-            .filter(|value| !value.is_empty());
-        movement.source_running_balance = source_running_balance
-            .map(|column| row[column].trim().to_owned())
-            .filter(|value| !value.is_empty());
+        movement.source_document_number =
+            source_document_number.map(|column| row[column].trim().to_owned());
+        movement.source_running_balance =
+            source_running_balance.map(|column| row[column].trim().to_owned());
+        movement.legacy_ed_ca = legacy_ed_ca_value;
         if rows.contains_key(&key) {
             return Err(format!("row {row_number}: duplicate movement item {}", key.2).into());
         }
@@ -1391,12 +1478,18 @@ fn write_movements(
     let include_source_running_balance = movements
         .values()
         .any(|(movement, _)| movement.source_running_balance.is_some());
+    let include_legacy_ed_ca = movements
+        .values()
+        .any(|(movement, _)| movement.legacy_ed_ca.is_some());
     let mut headers = MOVEMENT_HEADERS.to_vec();
     if include_source_document_number {
         headers.push(SOURCE_DOCUMENT_NUMBER_HEADER);
     }
     if include_source_running_balance {
         headers.push(SOURCE_RUNNING_BALANCE_HEADER);
+    }
+    if include_legacy_ed_ca {
+        headers.push(LEGACY_ED_CA_HEADER);
     }
     writer.write_record(&headers)?;
     for (_, (movement, _)) in movements {
@@ -1417,6 +1510,9 @@ fn write_movements(
         }
         if include_source_running_balance {
             fields.push(movement.source_running_balance.as_deref().unwrap_or(""));
+        }
+        if include_legacy_ed_ca {
+            fields.push(movement.legacy_ed_ca.as_deref().unwrap_or(""));
         }
         writer.write_record(&fields)?;
     }
@@ -1467,7 +1563,8 @@ pub fn agregar_movimiento(
         input.document_number.as_str(),
         input.amount.as_str(),
     ];
-    let (key, movement, side) = parse_movement(fields, "P", None, &statements, &document_sides)?;
+    let (key, movement, side) =
+        parse_movement(fields, "P", None, None, &statements, &document_sides)?;
     if movements.rows.contains_key(&key) {
         return Err(format!("duplicate movement item {}", key.2).into());
     }
@@ -1500,6 +1597,9 @@ pub fn modificar_movimiento(
         && previous.document_number == input.document_number;
     let source_document_number = previous.source_document_number.clone();
     let source_running_balance = previous.source_running_balance.clone();
+    let legacy_ed_ca = (previous.document_type == input.document_type)
+        .then(|| previous.legacy_ed_ca.as_deref())
+        .flatten();
     let fields = [
         input.bank.as_str(),
         input.statement.as_str(),
@@ -1510,8 +1610,14 @@ pub fn modificar_movimiento(
         input.document_number.as_str(),
         input.amount.as_str(),
     ];
-    let (updated_key, mut movement, side) =
-        parse_movement(fields, &situation, None, &statements, &document_sides)?;
+    let (updated_key, mut movement, side) = parse_movement(
+        fields,
+        &situation,
+        legacy_ed_ca,
+        None,
+        &statements,
+        &document_sides,
+    )?;
     if preserve_source_document_number {
         movement.source_document_number = source_document_number;
     }
