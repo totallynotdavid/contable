@@ -8824,6 +8824,8 @@ The command filters `registration_mode=A` and applies an inclusive account
 range. Use `-` for an open range bound. Legacy account imports map `PVREGCTA`
 to `registration_mode`; blank legacy values keep the chart's default manual
 mode.
+The Typst report marks parity as partial because the exact selection and
+presentation have not been compared with CONCAR.
 
 Emit the chart by one configured account-format table, using the summarized or
 complete fields from manual section 4.1.4:
