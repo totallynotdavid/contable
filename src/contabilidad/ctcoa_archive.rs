@@ -333,7 +333,7 @@ fn validar_fila(archive: Archive, row: &[String]) -> Result<(), Box<dyn Error>> 
             "X58PERIODO" | "X68PERIODO" | "X58NORDEN" | "X68NORDEN" => 6,
             "X58FECHA" | "X68FECHA" | "X68FECORI" => 8,
             "X58TIPO" | "X68TIPO" | "X58TIPDOC" | "X68TIPDOC" | "X68TIPORI" => 2,
-            "X58SERIE" | "X68SERIE" | "X58SUBDIA" | "X68SUBDIA" => 4,
+            "X58SERIE" | "X68SERIE" | "X68SERORI" | "X58SUBDIA" | "X68SUBDIA" => 4,
             "X58NUMERO" | "X68NUMERO" => 20,
             "X68NUMORI" => 15,
             "X58BASE" | "X68BASE" | "X58IGV" | "X68IGV" => 15,
