@@ -48,6 +48,7 @@ pub(super) fn extraer_movimientos(
     selected_sheet: Option<&str>,
     include_invalid_dates: bool,
     include_workbook_row: bool,
+    consolidate_itf: bool,
     mut out: impl Write,
 ) -> Result<()> {
     let workbook = Worksheet::open(source_path, selected_sheet)?;
@@ -251,9 +252,71 @@ pub(super) fn extraer_movimientos(
             values.insert(rule.field, value.trim().to_owned());
         }
 
-        let date = values.get("date").map(String::as_str).unwrap_or("");
+        let date = values.get("date").cloned().unwrap_or_default();
+        if matches!(format.trim(), "M03" | "M04") {
+            // The recovered loader reads H directly for these two workbook formats.
+            let raw_itf_amount = workbook.cell(excel_row, 7).unwrap_or("").trim();
+            let itf_amount = if raw_itf_amount.is_empty() {
+                0
+            } else {
+                parse_amount(raw_itf_amount, true)?
+            };
+            if itf_amount < 0 {
+                return Err(format!(
+                    "workbook row {excel_row}: M03/M04 ITF amount in column H cannot be negative"
+                )
+                .into());
+            }
+            if itf_amount != 0 {
+                if consolidate_itf {
+                    let mut itf_output = vec![
+                        date.clone(),
+                        values.get("reference").cloned().unwrap_or_default(),
+                        "ND".to_owned(),
+                        "0909".to_owned(),
+                        money(itf_amount),
+                        "0.00".to_owned(),
+                        itf_key.clone(),
+                        "S".to_owned(),
+                        values.get("running_balance").cloned().unwrap_or_default(),
+                    ];
+                    if include_workbook_row {
+                        itf_output.push(excel_row.to_string());
+                    }
+                    if include_invalid_dates {
+                        for (field, _) in super::SOURCE_COORDINATE_FIELDS {
+                            let column = source_columns
+                                .get(field)
+                                .map(String::as_str)
+                                .filter(|column| !column.is_empty())
+                                .unwrap_or("");
+                            itf_output.push(column.to_owned());
+                            itf_output.push(if column.is_empty() {
+                                String::new()
+                            } else {
+                                excel_row.to_string()
+                            });
+                        }
+                    }
+                    writer.write_record(itf_output)?;
+                } else {
+                    let mapped_charge = values
+                        .get("charge")
+                        .map(String::as_str)
+                        .filter(|amount| !amount.is_empty())
+                        .map(|amount| parse_amount(amount, true))
+                        .transpose()?
+                        .unwrap_or(0);
+                    let total_charge = mapped_charge
+                        .checked_add(itf_amount)
+                        .ok_or("M03/M04 charge with ITF amount overflow")?;
+                    values.insert("charge", money(total_charge));
+                }
+            }
+        }
+
         let mut output = vec![
-            date.to_owned(),
+            date,
             values.get("reference").cloned().unwrap_or_default(),
             values.get("document_type").cloned().unwrap_or_default(),
             values.get("document_number").cloned().unwrap_or_default(),

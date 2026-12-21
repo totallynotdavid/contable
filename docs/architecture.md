@@ -465,6 +465,8 @@ the bank importer's field-to-header map. `extraer-movimientos` applies recovered
 CTFESC defaults and CTFESD condition matches, then emits the standard movement
 CSV. It maps shared signed sequence 05/06 amounts and the selected condition's
 ITF consolidation flag. The row-stop count can come from Table 93 `CNTLINEA`.
+For M03 and M04, it also reads column H as an ITF amount. Consolidation emits
+an ND/0909 movement; `--sin-consolidar-itf` adds the amount to the mapped charge.
 `importar-workbook` combines the C-block account and opening-balance extraction
 with D-block movement extraction, then sends those rows through the same Table
 15 validation and native statement importer. It writes statement and movement
