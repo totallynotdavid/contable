@@ -61,6 +61,8 @@ fn fixture_dir() -> PathBuf {
 }
 
 fn purchase(month: &str, document_type: &str, currency: &str, voucher: &str) -> Vec<String> {
+    let voucher_date = format!("{month}-10");
+    let due_date = format!("{month}-28");
     let mut row = vec![String::new(); PURCHASE_HEADERS.len()];
     for (index, value) in [
         (0, "purchase"),
@@ -68,7 +70,7 @@ fn purchase(month: &str, document_type: &str, currency: &str, voucher: &str) -> 
         (2, month),
         (3, "sin-recalculo"),
         (4, "provision"),
-        (5, "2025-02-10"),
+        (5, voucher_date.as_str()),
         (6, "08"),
         (7, voucher),
         (8, "1"),
@@ -78,8 +80,8 @@ fn purchase(month: &str, document_type: &str, currency: &str, voucher: &str) -> 
         (12, "Proveedor SAC"),
         (13, document_type),
         (14, "F001-001"),
-        (15, "2025-02-10"),
-        (16, "2025-02-28"),
+        (15, voucher_date.as_str()),
+        (16, due_date.as_str()),
         (17, "100.00"),
         (20, "18.00"),
         (23, "118.00"),
