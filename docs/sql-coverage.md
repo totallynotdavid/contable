@@ -520,9 +520,12 @@ legacy comparison remain unverified.
 
 The SQL menu maps `CTCUEN05` to FASB 52 adjustment-account maintenance. The
 `ctcuen05` route exposes the existing typed Table 58 configuration commands;
-the supplied VB6 form uses the identifier CTCUEP05 for the same title. It does
-not add calculation rules. SQL persistence, grid behavior, and populated-result
-parity remain unverified.
+an exact-route CLI regression covers create, import, list, lookup, add, modify,
+and delete. It checks Table 58 values, deleted-row and other-table filtering,
+duplicate-key rejection, and unchanged input files. The supplied VB6 form uses
+the identifier CTCUEP05 for the same title. The route does not add calculation
+rules. SQL persistence, grid behavior, and populated-result parity remain
+unverified.
 
 The SQL menu's `CTCAMB01` route imports active rows from a CTCAMB export into the
 shared rate catalog and exposes its maintenance commands under the legacy module
