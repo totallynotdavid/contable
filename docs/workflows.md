@@ -536,8 +536,11 @@ typst compile --root / --input data=/path/to/annual-month-account.csv \
 The report emits one row per account and month with prior balance, debit,
 credit, net movement, and current balance. It uses subjournal 00 as the opening
 entry and carries all earlier signed journal amounts into the first selected
-month. Voucher-date selection, handling of other opening/adjustment journals,
-status filtering, and exact printed layout remain unverified against CONCAR.
+month. Before selecting report rows, it validates the complete journal against
+the chart and rejects unbalanced vouchers, including rows outside the selected
+account and month range. Voucher-date selection, handling of other
+opening/adjustment journals, status filtering, and exact printed layout remain
+unverified against CONCAR.
 
 Prepare a financial graph workpaper with CTGRAF01:
 
