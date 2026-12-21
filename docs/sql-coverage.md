@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 176 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 156 are indexed and 246 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 177 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 157 are indexed and 245 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTPLAN01 to main chart maintenance. A direct CLI regression
@@ -73,6 +73,13 @@ CSV rows without changing the source. Manual §4.7.2 p.75 describes an entry
 selector and one/two-line spacing for screen, print, or save-as output; the
 recovered form accesses `CC_ASTO` for selection. Legacy selection rules, exact
 spacing and page layout, screen/printer/save-as behavior, SQL persistence, and
+populated legacy comparison remain unverified.
+
+The menu maps CTMANB01 to bank movement maintenance. The exact `ctmanb01`
+route imports CBC movement and CBD detail exports into native CSV schemas and
+skips deleted rows. Manual §5.8.1 pp.135–138 describes the movement and detail
+setup; recovered `frmCTMANB01` provides create, modify, search, and consult
+actions. SQL persistence, exact grid fields/order, interactive selection, and
 populated legacy comparison remain unverified.
 
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
