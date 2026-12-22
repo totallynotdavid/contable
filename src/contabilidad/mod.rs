@@ -274,6 +274,7 @@ pub mod ctmovi60;
 pub mod ctmovi60c;
 pub mod ctmovi61;
 pub mod ctmovi62;
+pub mod ctmovi621;
 pub mod ctmovi70;
 pub mod ctmovi90;
 pub mod ctmovi94;

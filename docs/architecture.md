@@ -1498,6 +1498,11 @@ without posting the legacy one-sided amount. The sidecar records the recovered
 legacy status, conversion type and flag, debit/credit totals, and the one-sided
 receivable detail mapping. Its registration can emit a new general-table CSV
 with recovered VEN01/VEN02/VEN03 defaults, preserving the source catalog. The
+[ctmovi621.rs](../src/contabilidad/ctmovi621.rs) reads and updates the separate
+Table 56 VEN01, VEN02, and VEN03 account settings used by the e-CONCAR PRO
+`frmCTMOVI621` form. It validates the three accounts against the chart and
+preserves unrelated and deleted rows when it emits an updated CSV. The mass
+sales importer remains in CTMOVI62.
 [transferencia_csv.rs](../src/contabilidad/comprobantes/transferencia_csv.rs)
 child exports selected month or subjournal voucher ranges as separate journal
 and state CSVs, preserving source schemas and validating finalized hashes and

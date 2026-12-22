@@ -1536,8 +1536,33 @@ or `EXPORTACION` classification. IGV and ISC rate catalogs use positive numeric
 codes; a zero tax rate is valid. `validar` checks chart, customer annex, Table
 06, and Table 02 references. The format 14.1 column-selection controls,
 legacy-table import, complete sales-register output, and legacy parity remain
-open. The manual does not expose this maintenance screen's internal module code
-in the supplied menu; the separate sales-voucher entry workflow is CTMOVI12.
+open. The e-CONCAR PRO `frmCTMOVI621` form maintains the three Table 56 account
+settings used by CTMOVI62. The separate sales-voucher entry workflow is
+CTMOVI12.
+
+## Configure CTMOVI62 sales accounts
+
+List or update the Table 56 account settings used by the mass-sales workflow:
+
+```sh
+contable ctmovi621 listar CTTABL.csv PCTA.csv > ctmovi621-accounts.csv
+contable ctmovi621 configurar CTTABL.csv PCTA.csv 22/12/2026 01:45: \
+  121001 121002 701101 > CTTABL-sales.csv
+```
+
+`listar` returns VEN01 for receivables in soles, VEN02 for receivables in US
+dollars, and VEN03 for sales income. `configurar` checks all three account
+codes against the normalized chart before writing output. It updates active
+matching Table 56 rows, appends missing settings, and preserves unrelated and
+deleted rows. The audit date and time must use `dd/MM/yyyy` and the recovered
+six-character `hh:mm:` slice. The command writes a new CSV to standard output
+and leaves the input file unchanged.
+
+The CTTABL input needs `TCOD`, `TCLAVE`, and `TDESCRI`; `configurar` also needs
+`TDATE` and `THORA`. An optional `_deleted` column marks deleted rows. The
+account code occupies the first eight characters of the trimmed `TDESCRI`
+field. The listing includes a `parity=partial` column. The `ctmovi62 registrar`
+batch import remains a separate workflow.
 
 ## Generate a sales voucher
 
