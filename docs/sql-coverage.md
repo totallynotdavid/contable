@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 203 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 183 are indexed and 219 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 204 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 184 are indexed and 218 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
@@ -16,6 +16,14 @@ accumulator selection and amount, detail, currency, numbering, and ordering
 parity cannot be compared with populated legacy output. Automatic conversion
 and rate selection, SQL/DBF persistence, and exact empty-currency behavior
 remain unverified.
+
+CTMOVI45 has an unresolved mapping. The SQL menu calls it Comprobante de
+Importación, but the recovered CTMENUW form is titled Creación Comprobante de
+Compras Contado - CTMOVI45. The 2015 manual marks its import section out of use.
+The existing `ctmovi45` route implements the recovered cash-purchase behavior,
+including ICBPER and other-tax details. The evidence does not settle whether
+the SQL menu entry refers to that form or the obsolete import workflow. SQL
+persistence and populated legacy comparison remain unverified.
 
 CTELIM01 is indexed as partial. The SQL menu calls it “Eliminación Masiva de
 Comprobantes”; the recovered form caption is “Eliminación de Comprobantes -
