@@ -10011,7 +10011,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ctbala08(&args)
     } else if matches!(args.len(), 12 | 13 | 16) && args[1] == "ctbaex08" {
         emitir_ctbaex08(&args)
-    } else if (8..=15).contains(&args.len()) && args[1] == "ctbala07" {
+    } else if args.get(1).is_some_and(|command| command == "ctbala07") {
         emitir_ctbala07(&args)
     } else if args.len() == 19 && args[1] == "ctbala35" {
         emitir_ctbala35(&args)
