@@ -8517,6 +8517,7 @@ contable ctmovi62 registrar ventas.csv periods.csv states.csv journal.csv \
   accounts.csv subjournals.csv rates.csv centers.csv annexes.csv \
   document-types.csv areas.csv general-tables.csv \
   journal-ventas.csv states-ventas.csv \
+  --general-tables-out general-tables-ventas.csv \
   --voided-sales-out ventas-anuladas.csv > import-ventas.csv
 ```
 
@@ -8537,7 +8538,9 @@ contable ctmovi62 registrar ventas.csv periods.csv states.csv journal.csv \
 
 `--general-tables-out` writes a new three-column general-table catalog with
 the recovered sales defaults appended. It preserves the source catalog and
-does not add duplicate keys. CTMOVI62 creates `VEN01` from the first MN `CTA`
+does not add duplicate keys. The option is required when the command creates
+one or more defaults, so the new settings are not lost after the import.
+CTMOVI62 creates `VEN01` from the first MN `CTA`
 row when Table 56 has no `VEN01`; it creates `VEN02` from the first US `CTA`
 row only when neither Table 53 nor Table 56 has `VEN02`; and it creates
 `VEN03` from the first nonempty eight-character account prefix in a Table 56

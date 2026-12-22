@@ -151,6 +151,12 @@ pub fn registrar(
     if general_tables_output.is_some_and(|path| path == Path::new("-")) {
         return Err("general-table output must be a file path, not -".into());
     }
+    if !prepared.added_general_tables.is_empty() && general_tables_output.is_none() {
+        return Err(
+            "sales defaults require --general-tables-out to preserve inserted Table 56 mappings"
+                .into(),
+        );
+    }
     if general_tables_audit_output.is_some_and(|path| path == Path::new("-")) {
         return Err("general-table audit output must be a file path, not -".into());
     }
