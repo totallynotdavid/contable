@@ -25,6 +25,10 @@
   the exact form/build. Test an omitted default and each supported explicit
   override through the exact legacy-named CLI route, and assert output values.
   Do not infer defaults or dynamic selector choices from a neighboring module.
+- Derive expected report values from the test fixture and accounting rules.
+  Do not use another native route's output as the only oracle for a new route;
+  routes sharing an implementation can share the same defect. Cross-route
+  equality may supplement explicit expected fields and amounts.
 - Integrate a workflow's module export, public CLI route, usage, workflow docs,
   and SQL coverage row together. Test through the real CLI or import path and
   assert output plus source and target file effects. For query docs, trace each
