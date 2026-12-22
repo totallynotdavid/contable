@@ -193,7 +193,9 @@ pub(crate) fn generar_para_modulo(
     if order["status"] == "7" {
         return Err("purchase order is cancelled".into());
     }
-    if order["currency"] != header["currency"] {
+    let purchase_currency =
+        ctmovi09::configured_purchase_currency(purchase_accounts_path, &header["payable_account"])?;
+    if order["currency"] != purchase_currency {
         return Err("purchase document currency differs from the order currency".into());
     }
     if order["provider"] != header["provider"] {
