@@ -430,6 +430,32 @@ pub(crate) fn read_purchase_header(path: &Path) -> Result<Row, Box<dyn Error>> {
     Ok(header)
 }
 
+pub(crate) fn configured_purchase_currency(
+    path: &Path,
+    payable_account: &str,
+) -> Result<String, Box<dyn Error>> {
+    let purchase_accounts = read_catalog(path, &PURCHASE_ACCOUNTS)?;
+    unique_keys(&purchase_accounts, "purchase accounts")?;
+    Ok(purchase_currency(&purchase_accounts, payable_account)?.to_owned())
+}
+
+fn purchase_currency<'a>(
+    purchase_accounts: &'a [Vec<String>],
+    payable_account: &str,
+) -> Result<&'a str, Box<dyn Error>> {
+    let account_config = purchase_accounts
+        .iter()
+        .find(|row| row[0] == payable_account)
+        .ok_or_else(|| {
+            format!("payable account {payable_account} is not configured for purchases")
+        })?;
+    let currency = account_config[1].as_str();
+    if !matches!(currency, "MN" | "US") {
+        return Err(format!("purchase account {payable_account} currency must be MN or US").into());
+    }
+    Ok(currency)
+}
+
 fn clean(value: &str) -> String {
     if value == "-" {
         String::new()
@@ -548,16 +574,7 @@ fn generar_modo_con_entradas(
     }
 
     let payable_account = header["payable_account"].clone();
-    let account_config = purchase_accounts
-        .iter()
-        .find(|row| row[0] == payable_account)
-        .ok_or_else(|| {
-            format!("payable account {payable_account} is not configured for purchases")
-        })?;
-    let currency = &account_config[1];
-    if !matches!(currency.as_str(), "MN" | "US") {
-        return Err(format!("purchase account {payable_account} currency must be MN or US").into());
-    }
+    let currency = purchase_currency(&purchase_accounts, &payable_account)?;
     let subjournal = header["subjournal"].clone();
     let purchase_subjournal = purchase_subjournals
         .iter()
