@@ -10761,6 +10761,12 @@ contable ctbala18 periods.csv states.csv journal.csv accounts.csv rates.csv \
 ```
 
 The SQL menu confirms the module title, but not its filters or printed layout.
+The exact `ctbala18` route has a direct CLI regression with eight-digit account
+codes for both currencies, inclusive account bounds, emitted values, and
+rendered grouping order. It rejects a pending voucher outside the selected
+range before emitting output.
+The PDF shows a partial-parity notice because the SQL filter contract and
+populated legacy layout remain unverified.
 
 Emit cumulative balances grouped by two, three, or four leading account digits:
 
