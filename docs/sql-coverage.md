@@ -1,9 +1,21 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 202 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 182 are indexed and 220 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 203 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 183 are indexed and 219 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
+
+CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
+and the recovered form caption and process handler confirm the module. The
+exact `ctmovi25` route delegates to the shared opening workflow. Direct CLI
+tests verify generated per-currency templates and registration outputs,
+including voucher numbering and pending state. Recovered opening routines read
+account balances from CTANAR and document balances from CTANAC, while Rust
+derives balances from journal rows. The supplied balance DBFs are empty, so
+accumulator selection and amount, detail, currency, numbering, and ordering
+parity cannot be compared with populated legacy output. Automatic conversion
+and rate selection, SQL/DBF persistence, and exact empty-currency behavior
+remain unverified.
 
 CTELIM01 is indexed as partial. The SQL menu calls it “Eliminación Masiva de
 Comprobantes”; the recovered form caption is “Eliminación de Comprobantes -
