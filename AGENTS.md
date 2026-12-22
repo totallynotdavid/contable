@@ -6,6 +6,11 @@
   dependencies. A legacy ID alone does not identify a workflow; inspect the
   form and handler before reusing or aliasing an implementation. Keep the
   legacy name when the mapping is supported.
+- When the recovered SQL menu, form caption or loader, and manual disagree on
+  a module's name or behavior, treat the mapping as unresolved. Record the
+  conflicting evidence and anchors in SQL coverage; implement only behavior
+  supported by the handler, and keep parity partial until the mapping is
+  resolved.
 - Trace every legacy table opened, key selected, and field written before
   mapping a screen to an existing workflow. A matching title can hide a
   separate catalog, join key, or deletion rule.
@@ -37,7 +42,9 @@
 - A successful Typst compile proves only that the report builds. PDF report
   regressions must extract and assert rendered text for the selected values,
   ordering, and visible partial-parity notice when applicable. Claim legacy
-  page or layout parity only after comparing a populated legacy report.
+  page or layout parity only after comparing a populated legacy report. Typst
+  and PDF text extraction are required test tools; a missing tool is a test
+  setup failure and must not silently skip the regression.
 - Keep one SQL coverage row per unique module ID. Combine workflows that share
   a module ID, then recompute the menu-match and unassessed counts from the
   deduplicated inventory. Keep menu presence, implemented routes, and verified
