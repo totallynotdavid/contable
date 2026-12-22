@@ -1,9 +1,25 @@
 use std::{
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
+
+static NEXT_TEMP_DIR: AtomicUsize = AtomicUsize::new(0);
+
+fn temp_dir(prefix: &str) -> PathBuf {
+    let root = std::env::temp_dir();
+    for _ in 0..100 {
+        let id = NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed);
+        let path = root.join(format!("{prefix}-{}-{id}", std::process::id()));
+        match fs::create_dir(&path) {
+            Ok(()) => return path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("failed to create {}: {error}", path.display()),
+        }
+    }
+    panic!("could not allocate a unique temporary directory for {prefix}");
+}
 
 fn finalize(
     periods: &Path,
@@ -192,6 +208,19 @@ fn compile_ocho_report(data: &Path, month: &str, currency: &str, pdf: &Path) -> 
         .unwrap()
 }
 
+fn compile_ctbala08_report(data: &Path, pdf: &Path) -> Output {
+    Command::new("typst")
+        .args(["compile", "--root", "/", "--input"])
+        .arg(format!("data={}", data.display()))
+        .arg(format!(
+            "{}/reports/ctbala08.typ",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .arg(pdf)
+        .output()
+        .unwrap()
+}
+
 fn compile_sumas_saldos_report(
     data: &Path,
     month: &str,
@@ -240,15 +269,7 @@ fn pdf_text(pdf: &Path) -> String {
 
 #[test]
 fn emits_cumulative_balances_only_after_consolidation() {
-    let dir = std::env::temp_dir().join(format!(
-        "contable-balance-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&dir).unwrap();
+    let dir = temp_dir("contable-balance");
     let periods = dir.join("periods.csv");
     let states = dir.join("states.csv");
     let journal = dir.join("journal.csv");
@@ -420,7 +441,59 @@ fn emits_cumulative_balances_only_after_consolidation() {
         String::from_utf8_lossy(&ctdocu11.stderr)
     );
     assert_eq!(ctdocu11.stdout, ctbala08.stdout);
-    assert!(String::from_utf8_lossy(&ctdocu11.stdout).contains("partial"));
+    let ctbala08_csv = String::from_utf8(ctbala08.stdout).unwrap();
+    assert_eq!(
+        ctbala08_csv,
+        concat!(
+            "record_type,parity,month,account_start,account_end,currency,subtotal_option,spacing,account,name,account_type,level,debit,credit,debit_balance,credit_balance,extended_company_name\n",
+            "criteria,partial,2024-02,-,-,MN,none,1,,,,,0.00,0.00,0.00,0.00,-\n",
+            "detail,partial,2024-02,-,-,MN,none,1,101,Cash,A,detail,140.00,0.00,140.00,0.00,-\n",
+            "detail,partial,2024-02,-,-,MN,none,1,201,Liability,P,detail,0.00,100.00,0.00,100.00,-\n",
+            "detail,partial,2024-02,-,-,MN,none,1,301,Sales,G,detail,0.00,40.00,0.00,40.00,-\n",
+            "grand_total,partial,2024-02,-,-,MN,none,1,,TOTAL GENERAL,,,140.00,140.00,0.00,0.00,-\n",
+        )
+    );
+    let ctbala08_csv_path = dir.join("ctbala08.csv");
+    let ctbala08_pdf_path = dir.join("ctbala08.pdf");
+    fs::write(&ctbala08_csv_path, &ctbala08_csv).unwrap();
+    let rendered = compile_ctbala08_report(&ctbala08_csv_path, &ctbala08_pdf_path);
+    assert!(
+        rendered.status.success(),
+        "{}",
+        String::from_utf8_lossy(&rendered.stderr)
+    );
+    let rendered_text = pdf_text(&ctbala08_pdf_path);
+    for expected in [
+        "Balance de comprobación",
+        "CTBALA08",
+        "Mes 2024-02",
+        "Cash",
+        "Liability",
+        "Sales",
+        "TOTAL GENERAL",
+        "140.00",
+        "100.00",
+        "la paridad de cálculos y presentación con CONCAR no está verificada",
+    ] {
+        assert!(
+            rendered_text.contains(expected),
+            "missing {expected:?} in {rendered_text}"
+        );
+    }
+    let rendered_order = ["Cash", "Liability", "Sales", "TOTAL GENERAL"].map(|label| {
+        rendered_text
+            .find(label)
+            .unwrap_or_else(|| panic!("missing {label}"))
+    });
+    assert!(
+        rendered_order.windows(2).all(|pair| pair[0] < pair[1]),
+        "CTBALA08 PDF rows are out of order: {rendered_text}"
+    );
+    assert_eq!(fs::read(&periods).unwrap(), period_input);
+    assert_eq!(fs::read(&states).unwrap(), state_input);
+    assert_eq!(fs::read(&journal).unwrap(), journal_input);
+    assert_eq!(fs::read(&accounts).unwrap(), account_input);
+    assert_eq!(fs::read(&rates).unwrap(), rate_input);
     let unfiltered_with_centers = balance_report(
         &periods,
         &states,
@@ -1038,15 +1111,7 @@ fn emits_cumulative_balances_only_after_consolidation() {
 
 #[test]
 fn sumas_saldos_aggregates_three_and_four_digit_titles() {
-    let root = std::env::temp_dir().join(format!(
-        "contable-sumas-levels-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&root).unwrap();
+    let root = temp_dir("contable-sumas-levels");
 
     for (level, debit_title, debit_detail, credit_title, credit_detail) in [
         ("3", "123", "1234", "456", "4567"),

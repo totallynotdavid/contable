@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 193 unique module IDs. Of the
-403 unique IDs in the recovered SQL menu, 173 are indexed and 230 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 194 unique module IDs. Of the
+403 unique IDs in the recovered SQL menu, 174 are indexed and 229 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTRGND01 to non-domiciled service purchase entry. The public
@@ -387,6 +387,14 @@ The SQL menu maps `CTBALA09` to balances in MN and US. `ctbala09` exposes the
 shared cumulative CSV/Typst balance report and optional ending-balance ratio.
 Sign and rounding parity, the printed layout, SQL query behavior, and
 comparison with populated legacy results remain unverified.
+
+The SQL menu maps CTBALA08 to “Comprobación.” Its exact `ctbala08` route accepts
+an inclusive account range, month, currency, subtotal choice, spacing, and an
+optional extended company name. It emits analytical account detail or selected
+title-account subtotals as CSV for Typst. A direct CLI regression checks every
+emitted CSV row, rendered values and order, source preservation, and the
+partial-parity notice. SQL selection and subtotal aggregation, screen, text,
+spreadsheet, and populated legacy output remain unverified.
 
 The recovered SQL menu lists CTBALA18 as “Comprobación a 8 dígitos.” The
 `ctbala18` command routes to the shared eight-digit balance report, which uses
