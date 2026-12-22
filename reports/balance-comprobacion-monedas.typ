@@ -4,6 +4,8 @@
 #if month == none or month.match(regex("^[0-9]{4}-(0[1-9]|1[0-2])$")) == none {
   panic("Invalid month; expected YYYY-MM")
 }
+#let spacing = sys.inputs.at("spacing", default: "1")
+#if spacing not in ("1", "2") { panic("Invalid spacing; expected 1 or 2 lines") }
 #let rows = csv(source)
 #if rows.len() == 0 { panic("The CSV is empty") }
 #let headings = rows.first()
@@ -44,11 +46,13 @@
 #let extra-alignment = if show-exchange-rate { (right,) } else { () }
 #let extra-heading = if show-exchange-rate { ([*Tipo de cambio*],) } else { () }
 #let extra-cell(row) = if show-exchange-rate { (row.at(exchange-rate),) } else { () }
+#let row-inset = if spacing == "2" { 6pt } else { 3pt }
 #set document(title: "Saldos en dólares y moneda nacional")
 #set page(paper: "a4", numbering: "1", flipped: true, margin: (x: 1.2cm, y: 1.5cm))
 #set text(size: 8pt)
 #align(center)[#text(size: 15pt, weight: "bold")[Saldos en dólares y moneda nacional]]
 #align(center)[Período consolidado: #month]
+#align(center)[Espaciado: #spacing]
 #align(center)[Los saldos se muestran en la moneda de registro de cada cuenta.]
 #v(8pt)
 #if entries.len() == 0 {
@@ -58,7 +62,7 @@
     columns: (0.9in, 2.3fr, 0.5in, 1fr, 1fr, 1fr, 1fr, ..extra-column),
     align: (left, left, center, right, right, right, right, ..extra-alignment),
     stroke: none,
-    inset: (x: 4pt, y: 3pt),
+    inset: (x: 4pt, y: row-inset),
     table.header(
       repeat: true,
       [*Cuenta*],
@@ -82,3 +86,5 @@
     )).flatten(),
   )
 }
+#v(6pt)
+#align(left)[#text(size: 8pt, weight: "bold")[Aviso: la paridad de cálculos y presentación con CONCAR no está verificada.]]
