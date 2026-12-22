@@ -383,10 +383,14 @@ The SQL menu maps `CTDETRA01` to the recovered detraction-code migration.
 name. The full Table 28 catalog, SQL persistence, native purchase-posting
 behavior, and populated-result comparison remain unverified.
 
-The SQL menu maps `CTBALA09` to balances in MN and US. `ctbala09` exposes the
-shared cumulative CSV/Typst balance report and optional ending-balance ratio.
-Sign and rounding parity, the printed layout, SQL query behavior, and
-comparison with populated legacy results remain unverified.
+The SQL menu maps `CTBALA09` to balances in MN and US. The exact `ctbala09`
+route exposes the shared cumulative CSV report, optional ending-balance ratio,
+and inclusive account range. Its direct CLI regression checks both exchange
+rate schemas, selected account values, a blank rate for zero US balance, and
+unchanged source files. The Typst report renders one/two-line spacing, selected
+values in order, and a partial-parity notice. SQL selection, midpoint rounding,
+screen, text, spreadsheet behavior, and populated legacy layout comparison
+remain unverified.
 
 The SQL menu maps CTBALA08 to “Comprobación.” Its exact `ctbala08` route accepts
 an inclusive account range, month, currency, subtotal choice, spacing, and an

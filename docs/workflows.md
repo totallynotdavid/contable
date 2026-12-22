@@ -9796,7 +9796,8 @@ contable ctbala09 periods.csv states.csv journal.csv \
 contable balance-comprobacion monedas periods.csv states.csv journal.csv \
   accounts.csv rates.csv 2024-03 101000 101999 > balance-rango.csv
 typst compile --root / --input data=/tmp/balance-monedas.csv \
-  --input month=2024-03 reports/balance-comprobacion-monedas.typ \
+  --input month=2024-03 --input spacing=2 \
+  reports/balance-comprobacion-monedas.typ \
   /tmp/balance-monedas.pdf
 ```
 
@@ -9811,8 +9812,10 @@ column. The recovered CTBALA09 handler divides the MN ending balance by the US
 ending balance and formats four decimal places (manual §7.1.1.3 p.200;
 `decompiled.vb:112978–113420`). The [implementation](../src/contabilidad/balance_comprobacion.rs)
 uses signed balances, rounds midpoint-to-even, and leaves the rate blank when
-the US ending balance is zero. Sign and rounding have not been compared with a
-populated legacy report; layout parity remains unverified.
+the US ending balance is zero. The Typst template accepts `spacing=1` or
+`spacing=2`; it defaults to `1` and doubles vertical cell padding for `2`.
+The report marks parity partial. Sign and rounding have not been compared with
+a populated legacy report; exact layout parity remains unverified.
 
 Emit the register-level Sumas y saldos workpaper for one currency:
 
