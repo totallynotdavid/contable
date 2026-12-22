@@ -22,13 +22,16 @@
   gap and keep parity partial until populated legacy results support a match.
 - Integrate a workflow's module export, public CLI route, usage, workflow docs,
   and SQL coverage row together. Test through the real CLI or import path and
-  assert output plus source and target file effects. For a legacy-named SQL
-  route, call that exact name in the test; testing only the shared workflow
-  does not cover route registration. Treat each CSV input and output as its
-  own schema, name column indexes by schema, and assert emitted field values,
-  not only row counts. Never pass one CSV path to consumers that require
-  different headers; expose separately named inputs, or normalize at an
-  explicit boundary and test that conversion through the public route.
+  assert output plus source and target file effects. For query docs, trace each
+  reported field to the command's actual query or join; name a separate command
+  when related-table details are fetched elsewhere. Test the exact emitted
+  fields and values. For a legacy-named SQL route, call that exact name in the
+  test; testing only the shared workflow does not cover route registration.
+  Treat each CSV input and output as its own schema, name column indexes by
+  schema, and assert emitted field values, not only row counts. Never pass one
+  CSV path to consumers that require different headers; expose separately named
+  inputs, or normalize at an explicit boundary and test that conversion through
+  the public route.
   Journal-derived reports validate the complete journal
   and chart before applying report filters. Include an invalid voucher outside
   the selected account or date range in the public CLI regression and assert
