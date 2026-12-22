@@ -39,9 +39,10 @@
 - Mark review workpapers as partial when parity is unverified. Keep fixed
   machine-import formats unchanged and document their parity limits alongside
   the workflow.
-- A successful Typst compile proves only that the report builds. PDF report
-  regressions must extract and assert rendered text for the selected values,
-  ordering, and visible partial-parity notice when applicable. Claim legacy
+- A successful Typst compile proves only that the report builds. New or
+  modified PDF report regressions must extract and assert rendered text for
+  selected values, ordering, and the visible partial-parity notice when
+  applicable. Claim legacy
   page or layout parity only after comparing a populated legacy report. Typst
   and PDF text extraction are required test tools; a missing tool is a test
   setup failure and must not silently skip the regression.

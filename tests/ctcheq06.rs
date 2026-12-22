@@ -2,8 +2,10 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
 
 const BANKS: &str = concat!(
     "code,description,bank_name,account_number,currency,financial_entity,report_account_type,report_order,ledger_account\n",
@@ -41,16 +43,25 @@ struct Fixture {
     annexes: PathBuf,
 }
 
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
 fn fixture() -> Fixture {
-    let directory = std::env::temp_dir().join(format!(
-        "contable-ctcheq06-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&directory).unwrap();
+    let directory = loop {
+        let candidate = std::env::temp_dir().join(format!(
+            "contable-ctcheq06-{}-{}",
+            std::process::id(),
+            NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::create_dir(&candidate) {
+            Ok(()) => break candidate,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create CTCHEQ06 fixture {}: {error}", candidate.display()),
+        }
+    };
     let fixture = Fixture {
         cheques: directory.join("PCH01.csv"),
         banks: directory.join("bank-accounts.csv"),
@@ -122,7 +133,10 @@ fn prints_the_inclusive_cheque_range_with_linked_voucher_lines() {
     assert_eq!(&totals[0][total_credit], "75.50");
     assert_eq!(&totals[1][total_debit], "125.00");
     assert_eq!(&totals[1][total_credit], "125.00");
-    fs::remove_dir_all(fixture.directory).unwrap();
+    assert_eq!(fs::read_to_string(&fixture.cheques).unwrap(), CHEQUES);
+    assert_eq!(fs::read_to_string(&fixture.banks).unwrap(), BANKS);
+    assert_eq!(fs::read_to_string(&fixture.journal).unwrap(), JOURNAL);
+    assert_eq!(fs::read_to_string(&fixture.annexes).unwrap(), ANNEXES);
 }
 
 #[test]
@@ -131,19 +145,15 @@ fn requires_both_cheque_range_endpoints_for_the_selected_bank() {
     let output = run(&fixture, "0001", "0999");
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("ending cheque 0999 does not exist"));
-    fs::remove_dir_all(fixture.directory).unwrap();
+    assert!(output.stdout.is_empty());
 }
 
 #[test]
 fn renders_the_manual_voucher_with_typst() {
-    if !available("typst", &["--version"]) || !available("pdftotext", &["-v"]) {
-        eprintln!("skipping Typst report check: typst and pdftotext are required");
-        return;
-    }
     let fixture = fixture();
     let csv = fixture.directory.join("ctcheq06.csv");
     let pdf = fixture.directory.join("ctcheq06.pdf");
-    let output = run(&fixture, "0001", "0001");
+    let output = run(&fixture, "0001", "0002");
     assert!(output.status.success());
     fs::write(&csv, output.stdout).unwrap();
     let rendered = Command::new("typst")
@@ -174,14 +184,12 @@ fn renders_the_manual_voucher_with_typst() {
     ] {
         assert!(text.contains(expected), "missing {expected:?}: {text}");
     }
-    fs::remove_dir_all(fixture.directory).unwrap();
-}
-
-fn available(tool: &str, args: &[&str]) -> bool {
-    Command::new(tool)
-        .args(args)
-        .output()
-        .is_ok_and(|result| result.status.success())
+    let first_cheque = text.find("Cheque: 0001").unwrap();
+    let second_cheque = text.find("Cheque: 0002").unwrap();
+    assert!(
+        first_cheque < second_cheque,
+        "cheques render in source order"
+    );
 }
 
 fn pdf_text(pdf: &Path) -> String {
