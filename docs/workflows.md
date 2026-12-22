@@ -7800,11 +7800,17 @@ contable ctmovi94 carga-csv plantilla > cheque-voucher-import.csv
 contable ctmovi94 carga-csv validar periods.csv states.csv journal.csv \
   cheque-voucher-import.csv accounts.csv subjournals.csv keep - rates.csv \
   centers.csv annexes.csv document-types.csv areas.csv general-tables.csv
+contable ctmovi94 carga-csv importar periods.csv states.csv journal.csv \
+  cheque-voucher-import.csv accounts.csv subjournals.csv auto numbering.csv \
+  journal-new.csv states-new.csv numbering-new.csv centers.csv annexes.csv \
+  document-types.csv areas.csv general-tables.csv
 ```
 
 The recovered form provides format export, validation, import, and a
 “Respetar numeración de comprobantes” option. `keep` preserves imported
-numbers; `auto` uses the native numbering file. The workbook columns and any
+numbers; `auto` uses the native numbering file. The direct CLI test checks all
+40 template headers, validation, both numbering modes, imported journal/state
+rows, generated numbering, and source preservation. The workbook columns and
 cheque-specific validation were not recovered, so this route uses the generic
 voucher CSV contract and does not claim Excel-format parity.
 
