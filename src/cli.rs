@@ -5504,7 +5504,10 @@ const COMPROBANTES_CONVERTIR_USAGE: &str = concat!(
     "contable ctmovi01 convertir MN|US C RATE VOUCHER | ",
     "contable ctmovi01 convertir RATES MN|US F RATE_DATE buy|sell VOUCHER"
 );
-const ASIENTOS_CIERRE_GENERAR_USAGE: &str = "contable asientos-cierre generar PERIODS STATES JOURNAL ACCOUNTS RATES RULES YYYY-12 SEQUENCE [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] [--opening-entry NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER]...";
+const ASIENTOS_CIERRE_GENERAR_USAGE: &str = concat!(
+    "contable asientos-cierre generar PERIODS STATES JOURNAL ACCOUNTS RATES RULES YYYY-12 SEQUENCE [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] [--opening-entry NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER]... | ",
+    "contable ctmovi99 generar PERIODS STATES JOURNAL ACCOUNTS RATES RULES YYYY-12 SEQUENCE [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] [--opening-entry NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER]..."
+);
 const ASIENTOS_CIERRE_GENERAR_REGISTRAR_USAGE: &str = "contable asientos-cierre generar-registrar PERIODS STATES JOURNAL ACCOUNTS RATES RULES YYYY-12 SEQUENCE JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] [--opening-entry NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER]...";
 const ASIENTOS_CIERRE_REGISTRAR_MANUAL_USAGE: &str = "contable asientos-cierre registrar-manual PERIODS STATES JOURNAL VOUCHER ACCOUNTS RATES RULES 013|014 JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
 const ASIENTOS_CIERRE_REGISTRAR_GENERADO_USAGE: &str = "contable asientos-cierre registrar-generado PERIODS STATES JOURNAL VOUCHER ACCOUNTS RATES RULES YYYY-12 SEQUENCE JOURNAL_OUT STATES_OUT SUBJOURNALS [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] [--opening-entry NEXT_YEAR_JOURNAL DATE SUBJOURNAL VOUCHER]...";
@@ -7991,7 +7994,10 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
-    } else if args.len() >= 11 && args[1] == "asientos-cierre" && args[2] == "generar" {
+    } else if args.len() >= 11
+        && matches!(args[1].to_str(), Some("asientos-cierre" | "ctmovi99"))
+        && args[2] == "generar"
+    {
         (|| {
             let mut option_index = 11;
             let mut cost_centers = None;

@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 200 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 180 are indexed and 222 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 201 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 181 are indexed and 221 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTELIM01 is indexed as partial. The SQL menu calls it “Eliminación Masiva de
@@ -137,6 +137,15 @@ A direct CLI regression converts an MN voucher with the configured M rate,
 checks the generated MN/US journal rows, and confirms that the rate and source
 voucher files remain unchanged. SQL persistence and exact legacy interaction,
 ordering, and output parity remain unverified.
+
+The menu maps CTMOVI99 to the closing-entry generator. Manual §5.14.4
+pp.184–185 describes sequential closing vouchers, while the recovered form
+caption is “Asiento de Cierre - CTMOVI99.” The exact `ctmovi99 generar` route
+emits one December subjournal 99 voucher template from consolidated, finalized
+journal balances. A direct CLI regression checks generated bimonetary detail
+values. SQL/DBF persistence, exact form interaction, generated-line aggregation
+and ordering, printed layout, and populated legacy comparison remain
+unverified.
 
 The recovered SQL menu snapshot maps CTMOVI45 to `Comprobante Importación`
 (`verification/sql-menu-modules.tsv:57`). This conflicts with recovered

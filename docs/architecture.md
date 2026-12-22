@@ -1847,9 +1847,10 @@ the recovered menu name; `asientos-cierre` remains the shared workflow route.
 the manual's 1/2 spacing choice to compact or expanded row padding; exact legacy
 selection, spacing, and layout remain unverified.
 [ctmovi99.rs](../src/contabilidad/ctmovi99.rs) implements CTMOVI99's year-end
-closing workflow. Its `generar` command prepares one December closing voucher
-at a time from consolidated, finalized annual journal balances. It accepts
-`currency,amount` and `mn_amount,us_amount` journal layouts and emits a
+closing workflow. The public `ctmovi99 generar` route exposes sequence
+generation under the recovered menu ID. It prepares one December closing
+voucher at a time from consolidated, finalized annual journal balances. It
+accepts `currency,amount` and `mn_amount,us_amount` journal layouts and emits a
 bimonetary template. It validates
 the December month and monthly consolidation cutoffs with `MesContable`. It
 reverses source balances for `S` and offsets them to configured targets for
