@@ -165,6 +165,64 @@ fn ctmovi621_lists_and_configures_the_three_recovered_table_56_accounts() {
 }
 
 #[test]
+fn ctmovi621_defaults_audit_values_to_the_local_save_time() {
+    let fixture = Fixture::new();
+    let table = fixture.table();
+    let accounts = fixture.accounts();
+    write_accounts(&accounts);
+    let original = concat!(
+        "_deleted,TCOD,TCLAVE,TDESCRI,TDATE,THORA\n",
+        "false,56,VEN01,Old MN,2025-01-01,00:00:00\n",
+    );
+    fs::write(&table, original).unwrap();
+    let before = time::OffsetDateTime::now_local().unwrap();
+
+    let updated = successful(cli(&[
+        "ctmovi621",
+        "configurar",
+        table.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        "101",
+        "201",
+        "401",
+    ]));
+    let after = time::OffsetDateTime::now_local().unwrap();
+    assert_eq!(fs::read_to_string(&table).unwrap(), original);
+
+    let date_format =
+        time::format_description::parse_borrowed::<3>("[day]/[month]/[year]").unwrap();
+    let mut reader = csv::Reader::from_reader(updated.as_bytes());
+    let headers = reader.headers().unwrap().clone();
+    let code = headers.iter().position(|name| name == "TCOD").unwrap();
+    let key = headers.iter().position(|name| name == "TCLAVE").unwrap();
+    let date = headers.iter().position(|name| name == "TDATE").unwrap();
+    let time = headers.iter().position(|name| name == "THORA").unwrap();
+    let rows = reader.records().collect::<Result<Vec<_>, _>>().unwrap();
+    let mut saved_at: Option<(time::Date, String)> = None;
+    for setting in ["VEN01", "VEN02", "VEN03"] {
+        let row = rows
+            .iter()
+            .find(|row| row.get(code) == Some("56") && row.get(key) == Some(setting))
+            .unwrap();
+        let saved_date = time::Date::parse(row.get(date).unwrap(), &date_format).unwrap();
+        assert!(saved_date == before.date() || saved_date == after.date());
+        let saved_clock = row.get(time).unwrap();
+        let clock_fields = saved_clock.split(':').collect::<Vec<_>>();
+        assert_eq!(clock_fields.len(), 3);
+        let hour = clock_fields[0].parse::<u8>().unwrap();
+        let minute = clock_fields[1].parse::<u8>().unwrap();
+        assert_eq!(clock_fields[2], "");
+        assert!((1..=12).contains(&hour));
+        assert!(minute <= 59);
+        if let Some((date, time)) = saved_at.as_ref() {
+            assert_eq!((saved_date, saved_clock), (*date, time.as_str()));
+        } else {
+            saved_at = Some((saved_date, saved_clock.to_owned()));
+        }
+    }
+}
+
+#[test]
 fn ctmovi621_rejects_invalid_inputs_and_duplicate_settings_without_output() {
     let fixture = Fixture::new();
     let table = fixture.table();

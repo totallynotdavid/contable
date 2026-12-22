@@ -1546,6 +1546,8 @@ List or update the Table 56 account settings used by the mass-sales workflow:
 
 ```sh
 contable ctmovi621 listar CTTABL.csv PCTA.csv > ctmovi621-accounts.csv
+contable ctmovi621 configurar CTTABL.csv PCTA.csv \
+  121001 121002 701101 > CTTABL-sales.csv
 contable ctmovi621 configurar CTTABL.csv PCTA.csv 22/12/2026 01:45: \
   121001 121002 701101 > CTTABL-sales.csv
 ```
@@ -1554,9 +1556,11 @@ contable ctmovi621 configurar CTTABL.csv PCTA.csv 22/12/2026 01:45: \
 dollars, and VEN03 for sales income. `configurar` checks all three account
 codes against the normalized chart before writing output. It updates active
 matching Table 56 rows, appends missing settings, and preserves unrelated and
-deleted rows. The audit date and time must use `dd/MM/yyyy` and the recovered
-six-character `hh:mm:` slice. The command writes a new CSV to standard output
-and leaves the input file unchanged.
+deleted rows. By default, it stamps the local save date as `dd/MM/yyyy` and
+time as the recovered six-character `hh:mm:` slice. Pass `TDATE THORA` before
+the account codes for reproducible output. Explicit values must use `dd/MM/yyyy`
+and a valid 12-hour clock value in `hh:mm:` form. The command writes a new CSV
+to standard output and leaves the input file unchanged.
 
 The CTTABL input needs `TCOD`, `TCLAVE`, and `TDESCRI`; `configurar` also needs
 `TDATE` and `THORA`. An optional `_deleted` column marks deleted rows. The
