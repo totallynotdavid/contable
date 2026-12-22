@@ -4519,6 +4519,11 @@ The aliases keep the legacy dependency names while sharing the CSV data and
 voucher logic described above. The populated-configuration and generated-
 voucher parity gaps remain the same.
 
+`ctmanb04` emits a CSV voucher draft; the separate `registrar-auto` command
+writes its generated rows into new journal, state, and numbering files. It does
+not reproduce the interactive `frmCTMANB04` form's number assignment or save
+behavior.
+
 Generate a bank voucher template from a receipt header and its concepts:
 
 ```csv

@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 195 unique module IDs. Of the
-403 unique IDs in the recovered SQL menu, 175 are indexed and 228 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 196 unique module IDs. Of the
+403 unique IDs in the recovered SQL menu, 176 are indexed and 227 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTRGND01 to non-domiciled service purchase entry. The public
@@ -100,6 +100,17 @@ skips deleted rows. Manual §5.8.1 pp.135–138 describes the movement and detai
 setup; recovered `frmCTMANB01` provides create, modify, search, and consult
 actions. SQL persistence, exact grid fields/order, interactive selection, and
 populated legacy comparison remain unverified.
+
+The menu maps CTMANB04 to `Comprobante Bancos` (manual §5.8.2, pp.140–144).
+Recovered `frmCTMANB04` has that caption and a save handler
+(`decompiled-clean/vb6/CTMENUW/decompiled.vb:352793–352803, 354240`).
+The exact `ctmanb04` route emits the shared CSV voucher draft: it requires the
+selected bank subjournal in Tables 02 and 42, creates the bank and configured
+concept lines, and converts both currencies. Its direct CLI regression checks
+the expected MN/US rows, required subjournal membership, and source preservation.
+It does not reproduce interactive form entry or persistence. Number assignment,
+closed-period rejection, form defaults, exact validation and output behavior,
+SQL/DBF writes, and populated legacy comparison remain unverified.
 
 The menu maps CTMOVI01 to standard voucher entry with conversion. Its exact
 route uses the shared voucher registrar and whole-voucher conversion engine.
