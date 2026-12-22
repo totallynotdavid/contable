@@ -197,8 +197,10 @@ the [PDB exchange-rate workflow](workflows.md).
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
 `ctmovi48` CSV route selects valued PE item rows by inclusive document-date
 range and delegates purchase validation to CTMOVI09. The SQL query, source
-mapping, selection details, and exact legacy posting output remain unverified;
-see the
+mapping, selection details, and exact legacy posting output remain unverified.
+Its direct CLI regression exercises both inclusive document-date boundaries
+with entry dates outside the range, checks generated detail amounts and PE
+references, and confirms source preservation; see the
 [CTMOVI48 workflow](workflows.md#account-warehouse-entries-by-document-date).
 
 The SQL menu maps `CTCOMC01` to the cash-purchase report. The `ctcomc01` route
