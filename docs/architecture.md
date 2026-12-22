@@ -603,7 +603,8 @@ and legacy output parity remain unverified.
 [ctcheq08.rs](../src/contabilidad/ctcheq08.rs) imports and maintains Table 60
 cheque concepts as account, debit/credit side, and name rows. It validates the
 manual-registration account setting and maps selected concepts into the shared
-cheque-voucher path. The supplied Table 60 sample uses key `CON01`, while
+cheque-voucher path through `ctcheq08`; `comprobantes cheques-auto` remains an
+alias. The supplied Table 60 sample uses key `CON01`, while
 recovered help strings describe `CTAxx`; imported codes are preserved. Automatic
 voucher and cheque-print parity remain open. Its CTUTIL50 adapter applies
 `automatic_cheques_60` rows by concept code, checks the source account and

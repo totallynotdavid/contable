@@ -4606,13 +4606,14 @@ does not expose a bank document-type field; the CSV requires an active Table 15
 credit type because the legacy mapping is unknown. The manual's cheque print
 format, cheque clearing, and legacy result parity remain open.
 
-Use the Table 60 concept catalog for automatic cheque vouchers:
+Use the legacy-named `ctcheq08` route for automatic cheque vouchers. The
+grouped `comprobantes cheques-auto` command remains an alias.
 
 ```sh
 contable export cp1252 /data/CTG01.DBF > CTG01.csv
-contable comprobantes cheques-auto conceptos importar CTG01.csv accounts.csv \
+contable ctcheq08 conceptos importar CTG01.csv accounts.csv \
   > cheque-concepts.csv
-contable comprobantes cheques-auto conceptos consultar \
+contable ctcheq08 conceptos consultar \
   cheque-concepts.csv accounts.csv
 ```
 
@@ -4626,9 +4627,9 @@ company contains `CON01`.
 Initialize or maintain the native catalog with add, modify, delete, and query:
 
 ```sh
-contable comprobantes cheques-auto conceptos inicializar \
+contable ctcheq08 conceptos inicializar \
   > cheque-concepts.csv
-contable comprobantes cheques-auto conceptos agregar \
+contable ctcheq08 conceptos agregar \
   cheque-concepts.csv accounts.csv CTA01 141301 D "Entrega a rendir" \
   > cheque-concepts-new.csv
 ```
@@ -4640,7 +4641,7 @@ one to 36 characters.
 Apply the `automatic_cheques_60` entries from a CTUTIL50 equivalence plan:
 
 ```sh
-contable comprobantes cheques-auto conceptos aplicar-equivalencias \
+contable ctcheq08 conceptos aplicar-equivalencias \
   cheque-concepts.csv parameter-updates.csv pcge-equivalences.csv \
   source-accounts.csv target-accounts.csv > cheque-concepts-pcge.csv
 ```
@@ -4659,7 +4660,7 @@ CON01,250.00
 ```
 
 ```sh
-contable comprobantes cheques-auto generar \
+contable ctcheq08 generar \
   cheque.csv cheque-concept-lines.csv cheque-concepts.csv journal.csv \
   accounts.csv bank-accounts.csv subjournals.csv document-types.csv rates.csv \
   > cheque-voucher.csv
