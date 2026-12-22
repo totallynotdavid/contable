@@ -4542,6 +4542,9 @@ fn emitir_balance_comprobacion_nivel(
 }
 
 fn emitir_ctbala02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if !matches!(args.len(), 10 | 11 | 13 | 14) {
+        return Err(format!("usage: {CTBALA02_USAGE}").into());
+    }
     let references = args.iter().position(|argument| argument == "--references");
     if references.is_none() && !matches!(args.len(), 10 | 11) {
         return Err("balance reference catalogs require --references".into());
@@ -9994,7 +9997,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         && args[2] == "nivel"
     {
         emitir_balance_comprobacion_nivel(&args)
-    } else if matches!(args.len(), 10 | 11 | 13 | 14) && args[1] == "ctbala02" {
+    } else if args.get(1).is_some_and(|command| command == "ctbala02") {
         emitir_ctbala02(&args)
     } else if args.len() == 11 && args[1] == "ctcobr80" {
         emitir_ctcobr80(&args)
