@@ -121,6 +121,19 @@ impl Fixture {
             .output()
             .unwrap()
     }
+
+    fn ctbala02_report(&self, level: &str, currency: &str) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_contable"))
+            .arg("ctbala02")
+            .arg(&self.periods)
+            .arg(&self.states)
+            .arg(&self.journal)
+            .arg(&self.accounts)
+            .arg(&self.rates)
+            .args(["2024-01", level, currency])
+            .output()
+            .unwrap()
+    }
 }
 
 impl Drop for Fixture {
@@ -137,14 +150,19 @@ fn assert_success(result: &Output) {
     );
 }
 
-fn compile(data: &Path, digits: &str, currency: &str, pdf: &Path) -> Output {
-    Command::new("typst")
+fn compile(data: &Path, digits: &str, currency: &str, spacing: Option<&str>, pdf: &Path) -> Output {
+    let mut command = Command::new("typst");
+    command
         .args(["compile", "--root", "/", "--input"])
         .arg(format!("data={}", data.display()))
         .args(["--input", "month=2024-01", "--input"])
         .arg(format!("digits={digits}"))
         .args(["--input"])
-        .arg(format!("currency={currency}"))
+        .arg(format!("currency={currency}"));
+    if let Some(spacing) = spacing {
+        command.arg("--input").arg(format!("spacing={spacing}"));
+    }
+    command
         .arg(format!(
             "{}/reports/balance-comprobacion-nivel.typ",
             env!("CARGO_MANIFEST_DIR")
@@ -152,6 +170,21 @@ fn compile(data: &Path, digits: &str, currency: &str, pdf: &Path) -> Output {
         .arg(pdf)
         .output()
         .unwrap()
+}
+
+fn pdf_text(pdf: &Path) -> String {
+    let text = Command::new("pdftotext")
+        .args(["-layout"])
+        .arg(pdf)
+        .arg("-")
+        .output()
+        .unwrap();
+    assert!(
+        text.status.success(),
+        "{}",
+        String::from_utf8_lossy(&text.stderr)
+    );
+    String::from_utf8(text.stdout).unwrap()
 }
 
 fn available(tool: &str, args: &[&str]) -> bool {
@@ -224,7 +257,7 @@ fn renders_grouped_balance_with_typst() {
     let data = fixture.dir.join("balance-level.csv");
     let pdf = fixture.dir.join("balance-level.pdf");
     fs::write(&data, result.stdout).unwrap();
-    let compiled = compile(&data, "2", "MN", &pdf);
+    let compiled = compile(&data, "2", "MN", None, &pdf);
     assert_success(&compiled);
     if available("pdftotext", &["-v"]) {
         let text = Command::new("pdftotext")
@@ -238,5 +271,97 @@ fn renders_grouped_balance_with_typst() {
         for expected in ["Balance de comprobación", "2 dígitos", "Activo", "Pasivo"] {
             assert!(text.contains(expected), "missing {expected:?} in {text}");
         }
+    }
+}
+
+#[test]
+fn ctbala02_exact_route_emits_grouped_balances_and_uses_the_form_spacing_default() {
+    let fixture = Fixture::new();
+    let source_files = [
+        &fixture.periods,
+        &fixture.states,
+        &fixture.journal,
+        &fixture.accounts,
+        &fixture.rates,
+    ];
+    let snapshots = source_files
+        .iter()
+        .map(|path| fs::read(path).unwrap())
+        .collect::<Vec<_>>();
+
+    for (level, expected) in [
+        (
+            "2",
+            concat!(
+                "10,Activo,2,MN,100.00,20.00,80.00,0.00\n",
+                "20,Pasivo,2,MN,0.00,80.00,0.00,80.00\n",
+            ),
+        ),
+        (
+            "3",
+            concat!(
+                "101,Efectivo,3,MN,100.00,20.00,80.00,0.00\n",
+                "201,Pasivo corriente,3,MN,0.00,80.00,0.00,80.00\n",
+            ),
+        ),
+        (
+            "4",
+            concat!(
+                "1010,Caja chica,4,MN,100.00,20.00,80.00,0.00\n",
+                "2010,Cuentas por pagar,4,MN,0.00,80.00,0.00,80.00\n",
+            ),
+        ),
+    ] {
+        let result = fixture.ctbala02_report(level, "MN");
+        assert_success(&result);
+        assert_eq!(
+            String::from_utf8(result.stdout).unwrap(),
+            format!("{REPORT_HEADERS}{expected}")
+        );
+    }
+
+    let us = fixture.ctbala02_report("2", "US");
+    assert_success(&us);
+    assert_eq!(
+        String::from_utf8(us.stdout).unwrap(),
+        concat!(
+            "account,name,level,currency,debit,credit,debit_balance,credit_balance\n",
+            "10,Activo,2,US,5.00,0.00,5.00,0.00\n",
+            "20,Pasivo,2,US,0.00,5.00,0.00,5.00\n",
+        )
+    );
+
+    let data = fixture.dir.join("ctbala02.csv");
+    fs::write(&data, fixture.ctbala02_report("2", "MN").stdout).unwrap();
+    for (spacing, input) in [("one-line default", None), ("two-line", Some("2"))] {
+        let pdf = fixture.dir.join(format!("ctbala02-{spacing}.pdf"));
+        let compiled = compile(&data, "2", "MN", input, &pdf);
+        assert_success(&compiled);
+        let text = pdf_text(&pdf);
+        for expected in [
+            "Balance de comprobación",
+            "2 dígitos",
+            "Activo",
+            "Pasivo",
+            "80.00",
+        ] {
+            assert!(text.contains(expected), "missing {expected:?} in {text}");
+        }
+    }
+
+    let missing_args = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .arg("ctbala02")
+        .output()
+        .unwrap();
+    assert!(!missing_args.status.success());
+    assert!(String::from_utf8_lossy(&missing_args.stderr).contains("usage: contable ctbala02"));
+
+    for (path, expected) in source_files.iter().zip(snapshots) {
+        assert_eq!(
+            fs::read(path).unwrap(),
+            expected,
+            "{} changed",
+            path.display()
+        );
     }
 }
