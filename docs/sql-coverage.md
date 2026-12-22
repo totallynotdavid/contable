@@ -403,10 +403,11 @@ spreadsheet, and populated legacy output remain unverified.
 The recovered SQL menu lists CTBALA18 as “Comprobación a 8 dígitos.” The
 `ctbala18` command routes to the shared eight-digit balance report, which uses
 inclusive account bounds, selects MN or US, and groups detail rows by their
-first two account digits. Its direct CLI regression checks both currencies,
-inclusive bounds, emitted values, rendered group order, and a visible
-partial-parity notice. It rejects a pending voucher outside the selected
-account range before emitting output. The SQL filter contract, exact printed
+first two account digits. Its direct CLI regression uses eight-digit account
+codes and checks both currencies, inclusive bounds, emitted values, rendered
+group order, and a visible partial-parity notice. It rejects a pending voucher
+outside the selected account range before emitting output. The SQL filter
+contract, exact printed
 layout, and populated-result comparison remain unverified.
 
 The recovered SQL menu names CTBALA16 “General hasta Doce Meses.” The
