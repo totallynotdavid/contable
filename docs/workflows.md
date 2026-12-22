@@ -1291,6 +1291,7 @@ single-entry form:
 ```sh
 contable ctrgnd01 inicializar > CTGND.csv
 contable ctrgnd01 plantilla > purchase-entry.csv
+contable ctcond01 inicializar subdiarios > non-domiciled-subjournals.csv
 ```
 
 Fill `purchase-entry.csv` from the purchase document and its service (`S`) or
@@ -1332,7 +1333,8 @@ populated. The field remains optional. A raw exported CTG CSV with
 ```sh
 contable ctrgnd01 registrar periods.csv states.csv journal.csv \
   purchase-voucher.csv \
-  accounts.csv subjournals.csv cost-centers.csv annexes.csv document-types.csv \
+  accounts.csv subjournals.csv non-domiciled-subjournals.csv \
+  cost-centers.csv annexes.csv document-types.csv \
   non-domiciled-documents.csv reference-currencies.csv \
   non-domiciled-other-taxes.csv non-domiciled-expenses.csv \
   non-domiciled-settings.csv CTGND.csv \
@@ -1340,8 +1342,11 @@ contable ctrgnd01 registrar periods.csv states.csv journal.csv \
   igv-payment-documents.csv areas.csv
 ```
 
-Use `-` for an optional cost-center or document-type catalog. `ANNEXES.csv` is
-required. The provider selected by `ND_AVANEXO` and `ND_CCODANE` must have an
+`SUBJOURNALS.csv` uses the general `code,name` schema required by voucher
+registration. `NONDOM_SUBJOURNALS.csv` uses the one-column CTCOND01
+`subjournal` schema. Both must contain the selected subjournal. Use `-` for an
+optional cost-center or document-type catalog. `ANNEXES.csv` is required. The
+provider selected by `ND_AVANEXO` and `ND_CCODANE` must have an
 identity number and nationality in its annex profile, and both values must
 match `ND_CNUMIDP` and `ND_CNACIOP`. The profile must also explicitly set
 `tax_residency_status` to `non_domiciled`; annex import does not map legacy

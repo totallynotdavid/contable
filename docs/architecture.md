@@ -3245,9 +3245,12 @@ period. Its month reader supplies validated rows to the CTLIBR82 prefill.
 CTGND record as CSV. Its registration command links one entry row to the
 generic voucher template by subjournal, number, and date, validates the
 configured non-domiciled document, subjournal, and reference currency, and
-checks the CTCOND01 account roles tagged in the voucher input. It removes the
-entry-only `ctgnd_account_role` field before passing posting lines to
-`comprobantes`, so the journal keeps its existing schema. It also checks that
+checks the CTCOND01 account roles tagged in the voucher input. It accepts the
+general `code,name` subjournal catalog separately from CTCOND01's one-column
+`subjournal` catalog; the shared voucher registrar and purchase-parameter
+validator consume different schemas. It removes the entry-only
+`ctgnd_account_role` field before passing posting lines to `comprobantes`, so
+the journal keeps its existing schema. It also checks that
 the selected provider annex has matching identity-number and nationality
 fields and requires `tax_residency_status=non_domiciled`. Annex import does not
 map legacy residence fields to this status. The command stages the journal,
