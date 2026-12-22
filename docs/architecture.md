@@ -3266,9 +3266,11 @@ unchanged. `documentos-igv` extracts active Table 06 documents whose
 description characters 59–60 are `46` from normalized general-table CSV or raw
 CTG exports; registration and validation check a populated `ND_DCBPIGV` against
 that list.
-[ctrgnd02.rs](../src/contabilidad/ctrgnd02.rs) only returns journal details
-when the CTGND table contains the requested voucher. Legacy field presentation
-and layout remain unverified.
+[ctrgnd02.rs](../src/contabilidad/ctrgnd02.rs) returns shared journal detail
+rows only when CTGND contains a matching subjournal and voucher number. Its
+direct CLI test verifies exact voucher selection, missing-link rejection, and
+source preservation. Recovered browse interaction, grid fields and order, and
+legacy layout remain unverified.
 [ctcpl534.rs](../src/contabilidad/ctcpl534.rs) shares the CTCPL533 archive,
 voucher, and metadata readers for PLE 8.1 and 8.3 output. CTREGC27 now stores
 ICBPER and other-tax amounts separately so the 8.3 fields do not infer their
