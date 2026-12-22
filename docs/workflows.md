@@ -1367,10 +1367,13 @@ Inspect the resulting account lines with:
 contable ctrgnd02 comprobante CTGND-next.csv journal-next.csv ZN 000123
 ```
 
-This records the purchase metadata and journal voucher in one command, but it
-does not derive the legacy tax or posting formulas. Role checks cover tagged
-purchase lines; an untagged line with an account outside the CTCOND01 role
-catalogs cannot be identified as a purchase line. The PLE 5.0 guide says that
+`ctrgnd02 comprobante` returns journal detail rows only when the CTGND file has
+the same subjournal and voucher number. It does not include the purchase
+metadata from CTGND; use `ctrgnd01 consultar` to inspect that record. The
+command leaves both input files unchanged. Registration does not derive legacy
+tax or posting formulas. Role checks cover tagged purchase lines; an untagged
+line with an account outside the CTCOND01 role catalogs cannot be identified as
+a purchase line. The PLE 5.0 guide says that
 deleting a non-domiciled voucher also deletes its purchase record and removes
 it from a later PLE 8.2 export (pp. 26–27). Run the deletion against the
 current CSVs:
