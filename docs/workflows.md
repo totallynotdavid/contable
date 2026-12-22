@@ -2039,15 +2039,19 @@ export with active Table 86 rows. The liquidation type must exist there.
 Contable fills `liquidation_destination` from that row's description; a
 supplied description must match. Customs declaration and liquidation memo are
 preserved when supplied. Generated rows retain the invoice fields from the
-common purchase header. The shared generator validates
+common purchase header. Each generated row also keeps its pre-conversion
+amount in `legacy_dimport`. With conversion, the output carries separate
+`mn_amount` and `us_amount` values alongside it. The shared generator validates
 account, provider, document, currency, tax, conversion, and voucher balance
 rules.
 
 This is partial coverage. The command consumes normalized CSV and does not
-read ALMOVC, ALIMPCI, or ALIMPDI DBFs. The recovered form does not establish
-how every import tax or liquidation amount maps to accounts, so users provide
-the purchase detail rows and amounts. Matching populated legacy vouchers and
-reproducing the legacy screen flow remain open.
+read ALMOVC, ALIMPCI, or ALIMPDI DBFs. The recovered form opens ALIMPCI and
+ALIMPDI when ALMOVC exists, then appends and writes records from its form
+inputs; it does not traverse those tables as import sources. The generated
+purchase detail amount maps to legacy `DIMPORT`; import tax and liquidation
+account mapping, populated legacy comparison, and exact screen parity remain
+open.
 
 Generate a cash-purchase voucher (§5.4) through the sample menu module CTMOVI43:
 

@@ -1130,9 +1130,10 @@ purchase form as CSV input and delegates purchase lines, account settings,
 taxes, and conversion to CTMOVI09. It retains customs declaration, liquidation,
 order, and shipment references on generated journal rows. It resolves the
 liquidation type and destination description through Table 86, matching the
-recovered form. The 2015 manual marks §5.10.4 out of use; the current menu and
-form strings identify CTMOVI36 as Comprobante de Importación. Direct
-ALMOVC/ALIMPCI/ALIMPDI import and exact legacy posting behavior remain
+recovered form. It preserves each source detail amount in `legacy_dimport`
+before conversion. The 2015 manual marks §5.10.4 out of use; the current menu
+and form strings identify CTMOVI36 as Comprobante de Importación. Direct
+ALMOVC/ALIMPCI/ALIMPDI input and exact legacy posting behavior remain
 unverified.
 [ctregc27.rs](../src/contabilidad/ctregc27.rs) builds a selected month's
 purchase-register workpaper from the provision and cash-purchase metadata in
