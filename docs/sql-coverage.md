@@ -194,6 +194,13 @@ output does not establish the exact record serialization or higher-precision
 rounding; PDB importer acceptance and populated legacy parity remain open; see
 the [PDB exchange-rate workflow](workflows.md).
 
+The SQL menu maps CTMOVI41 to the CTMOVI07 order-linked purchase workflow. Its
+direct CLI regression checks selected receipt/item provenance and amounts,
+validates order currency against the configured payable account, rejects
+cancelled orders, and confirms source preservation. The manual labels §5.10.1
+“En desuso”; the SQL source mapping, additional tax/detraction fields, and
+populated legacy comparison remain unverified.
+
 The SQL menu maps CTMOVI48 to the warehouse-entry accounting form. The
 `ctmovi48` CSV route selects valued PE item rows by inclusive document-date
 range and delegates purchase validation to CTMOVI09. The SQL query, source

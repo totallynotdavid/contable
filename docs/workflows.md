@@ -1869,8 +1869,10 @@ remain unverified.
 
 The SQL menu's `CTMOVI41` form exposes the same order-linked purchase fields
 and maps to this workflow through `ctmovi41`, using the same CSV arguments as
-`ctmovi07`. Its SQL source mapping and additional tax/detraction fields remain
-unverified.
+`ctmovi07`. Its direct CLI regression checks selected receipt/item provenance,
+amounts, currency matching against the configured payable account, rejection of
+cancelled orders, and source preservation. Its SQL source mapping and
+additional tax/detraction fields remain unverified.
 
 ## Account for SISPAG purchases linked to orders
 
