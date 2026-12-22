@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 197 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 177 are indexed and 225 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 198 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 178 are indexed and 224 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTRGND01 to non-domiciled service purchase entry. The public

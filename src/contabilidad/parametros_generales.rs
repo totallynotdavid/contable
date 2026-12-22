@@ -122,9 +122,9 @@ pub fn configurar(
     if key.is_empty() || key.trim() != key || key.chars().any(char::is_control) || key.len() > 8 {
         return Err("Table 93 key must fit its 8-byte field without padding".into());
     }
-    if key == "MONPRE" {
+    if matches!(key, "MONPRE" | "PUMONPRE") {
         if !matches!(value, "MN" | "US") {
-            return Err("MONPRE value must be MN or US".into());
+            return Err("MONPRE or PUMONPRE value must be MN or US".into());
         }
     } else if !matches!(value, "S" | "N") {
         return Err("setting value must be S or N".into());

@@ -2310,6 +2310,11 @@ lists, and changes active Table 93 settings in the exported general-table CSV.
 Boolean switches use `S` or `N`; `MONPRE` stores the budget currency as `MN` or
 `US`. Consolidation uses `PUDISCOS` to gate the legacy `TT_COSDIS` distribution
 center; the other switches and the all-accounts cost-center key remain open.
+[ctpara01.rs](../src/contabilidad/ctpara01.rs) exposes the seven recovered
+CTPARA01 Table 93 keys under the legacy CLI name. It filters listing to those
+keys and rejects configuration keys without a recovered mapping. `PUMONPRE`
+and the `MONPRE` key read by other budget workflows remain separate until
+their mapping is established.
 [ctcost42.rs](../src/contabilidad/ctcost42.rs) aggregates signed US and MN
 journal amounts by center and area and renders through
 [ctcost42.typ](../reports/ctcost42.typ). The area reports mark their scope

@@ -774,9 +774,28 @@ the cost-center distribution switch. Cost-center transfer consolidation reads
 that switch when `--general-tables` is supplied. The `PUDETRA` switch enables
 purchase detraction postings; CTMOVI09, CTMOVF09, and CTMOVI38 read it from a
 raw CTG export passed with `--system-settings`. A missing setting or omitted
-file leaves the corresponding behavior disabled. The `PUGVENIE` sales-register
-field mapping and the key for “centros de costos en todas las cuentas” remain
-unresolved.
+file leaves the corresponding behavior disabled. The downstream `PUGVENIE`
+sales-register field mapping and the key for “centros de costos en todas las
+cuentas” remain unresolved.
+
+The legacy `ctpara01` route limits this editor to the seven Table 93 keys
+recovered from the form: `PUWSSUNA`, `PUMONPRE`, `PUAUTO`, `PUDISCOS`,
+`PURETE`, `PUDETRA`, and `PUGVENIE`.
+
+```sh
+contable ctpara01 listar CTG.csv
+contable ctpara01 configurar CTG.csv PUDETRA S > CTG-updated.csv
+contable ctpara01 configurar CTG-updated.csv PUMONPRE US \
+  > CTG-budget-us.csv
+```
+
+`listar` emits active supported keys in form order. `configurar` accepts `S` or
+`N` for switches and `MN` or `US` for `PUMONPRE`. It writes the updated full
+Table 93 export to stdout and leaves the input unchanged. It rejects unmapped
+keys. The recovered form has a “centros de costos en todas las cuentas” check,
+but the recovered key is unknown. Its hidden URL and timeout fields are also
+outside this route. The form writes `PUMONPRE`, while other budget workflows
+read `MONPRE`; their build-specific relationship remains unresolved.
 
 Import document types from Tables 06 and 15 in the same `CTG` export:
 
