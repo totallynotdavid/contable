@@ -19,6 +19,7 @@ const JOURNAL_FIELDS: [&str; 6] = [
     "source_import_shipment",
     "source_import_liquidation_memo",
 ];
+const JOURNAL_DIMPORT_FIELD: &str = "legacy_dimport";
 
 pub fn preparar_journal(path: &Path, mut out: impl Write) -> Result<(), Box<dyn Error>> {
     let mut prepared = Vec::new();
@@ -27,12 +28,13 @@ pub fn preparar_journal(path: &Path, mut out: impl Write) -> Result<(), Box<dyn 
     let mut headers = reader.headers()?.clone();
     if JOURNAL_FIELDS
         .iter()
+        .chain([&JOURNAL_DIMPORT_FIELD])
         .any(|field| headers.iter().any(|header| header == *field))
     {
-        return Err("journal already has CTMOVI36 import-reference columns".into());
+        return Err("journal already has CTMOVI36 source columns".into());
     }
     let original_len = headers.len();
-    for field in JOURNAL_FIELDS {
+    for field in JOURNAL_FIELDS.into_iter().chain([JOURNAL_DIMPORT_FIELD]) {
         headers.push_field(field);
     }
 
@@ -112,10 +114,12 @@ pub fn generar(
         conversion_rate,
         &mut generated,
     )?;
+    generated = write_with_import_source_fields(&generated, &import)?;
     if let Some(conversion) = conversion {
         generated = comprobantes::conversion::convertir_journal_bytes(&generated, conversion)?;
     }
-    write_with_import_references(&generated, &import, &mut out)
+    out.write_all(&generated)?;
+    Ok(())
 }
 
 fn read_import(path: &Path) -> Result<Row, Box<dyn Error>> {
@@ -219,11 +223,10 @@ fn read_details(path: &Path) -> Result<Vec<Row>, Box<dyn Error>> {
         .collect()
 }
 
-fn write_with_import_references(
+fn write_with_import_source_fields(
     generated: &[u8],
     import: &Row,
-    out: impl Write,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut reader = Reader::from_reader(generated);
     let headers = reader.headers()?.clone();
     let positions: Vec<_> = JOURNAL_FIELDS
@@ -235,7 +238,18 @@ fn write_with_import_references(
                 .ok_or_else(|| format!("journal must be prepared with CTMOVI36 column {field}"))
         })
         .collect::<Result<_, _>>()?;
-    let mut writer = Writer::from_writer(out);
+    let dimport_position = headers
+        .iter()
+        .position(|header| header == JOURNAL_DIMPORT_FIELD)
+        .ok_or_else(|| {
+            format!("journal must be prepared with CTMOVI36 column {JOURNAL_DIMPORT_FIELD}")
+        })?;
+    let amount_position = headers
+        .iter()
+        .position(|header| header == "amount")
+        .ok_or("generated journal must contain source amount before conversion")?;
+    let mut output = Vec::new();
+    let mut writer = Writer::from_writer(&mut output);
     writer.write_record(&headers)?;
     for (index, record) in reader.records().enumerate() {
         let record = record?;
@@ -247,11 +261,13 @@ fn write_with_import_references(
             .into());
         }
         let mut row: Vec<_> = record.iter().map(str::to_owned).collect();
+        row[dimport_position] = row[amount_position].clone();
         for (field, position) in IMPORT_FIELDS.iter().zip(&positions) {
             row[*position] = import[*field].clone();
         }
         writer.write_record(row)?;
     }
     writer.flush()?;
-    Ok(())
+    drop(writer);
+    Ok(output)
 }
