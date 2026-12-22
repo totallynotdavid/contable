@@ -8375,7 +8375,10 @@ contable ctmovi61 registrar compras.csv periods.csv states.csv journal.csv \
 checks existing journal keys and open periods, writes new journal and state
 files, and finalizes each purchase with the native voucher checks and hash.
 Pass `-` for unused optional catalogs. M and V conversion needs a rate CSV; C
-conversion uses the row's custom rate. The optional `--ctdocf` flag appends
+conversion uses the row's custom rate. For converted vouchers, the shared
+importer preserves each source `DIMPORT` value in the journal's
+`original_amount` field while converted postings retain their currency-specific
+amounts. The optional `--ctdocf` flag appends
 modified-document references for types 07 and 08 to a new CTDOCF CSV. Pass the
 existing CTDOCF CSV as its input, or `-` to create a fresh file. The output
 preserves existing rows and adds each reference to the purchase's payable

@@ -504,10 +504,15 @@ fn ctmovi61_registration_applies_recovered_conversion_in_both_directions() {
     let account = column("account");
     let side = column("side");
     let amount = column("amount");
-    let mut actual = journal_reader
+    let original_amount = column("original_amount");
+    let records = journal_reader
         .records()
-        .map(|record| {
-            let row = record.unwrap();
+        .map(Result::unwrap)
+        .collect::<Vec<_>>();
+    assert!(records.iter().all(|row| &row[original_amount] == "118.00"));
+    let mut actual = records
+        .into_iter()
+        .map(|row| {
             (
                 row[date].to_owned(),
                 row[subjournal].to_owned(),
