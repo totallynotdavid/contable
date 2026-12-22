@@ -9300,20 +9300,21 @@ Review the monthly voucher lines that contain tax-rate or IGV fields with
 CTMOVI90:
 
 ```sh
-contable ctmovi90 journal.csv 2025-03 > ctmovi90.csv
+contable ctmovi90 journal.csv accounts.csv 2025-03 > ctmovi90.csv
 typst compile --root . --input data=./ctmovi90.csv \
   reports/ctmovi90.typ ctmovi90.pdf
 ```
 
-The recovered CTMOVI90 form selects a month or year/month, depending on the
-company setting, and loads voucher and detail fields including account,
+The recovered CTMOVI90 form loads voucher and detail fields including account,
 document, tax-rate, and IGV data
 (`decompiled.vb:1180045–1180521, 1181129–1181770`). This native review
-selects journal rows dated in the requested month that have at least one
+validates the complete journal against the supplied chart before filtering,
+then selects rows dated in the requested month that have at least one
 populated rate or IGV field. It copies their stored values and performs no tax
-calculation. The recovered selection rule, account filter, row ordering, and
-legacy grid layout are not established. Treat the output as a partial review
-workpaper, not a parity report.
+calculation. Month-only versus year/month selection depends on a company
+setting in the form; the recovered selection rule, account filter, row
+ordering, and legacy grid layout are not established. Treat the output as a
+partial review workpaper, not a parity report.
 
 Count vouchers and journal lines by subjournal:
 
