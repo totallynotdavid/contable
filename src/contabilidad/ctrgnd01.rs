@@ -771,6 +771,7 @@ pub fn registrar(
     journal_out: &Path,
     states_out: &Path,
     subjournals: &Path,
+    non_domiciled_subjournals: &Path,
     cost_centers: Option<&Path>,
     annexes: &Path,
     document_types: Option<&Path>,
@@ -796,7 +797,7 @@ pub fn registrar(
     validate_catalog_row(
         &row,
         documents,
-        subjournals,
+        non_domiciled_subjournals,
         currencies,
         igv_document_codes.as_ref(),
     )?;
@@ -820,6 +821,7 @@ pub fn registrar(
         voucher,
         accounts,
         subjournals,
+        non_domiciled_subjournals,
         records,
         entry,
         documents,
