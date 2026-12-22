@@ -11915,7 +11915,7 @@ voucher before generating the next sequence. For a reviewable CSV template,
 keep generation and registration as separate commands:
 
 ```sh
-contable asientos-cierre generar \
+contable ctmovi99 generar \
   periods.csv states.csv journal.csv accounts.csv rates.csv closing.csv \
   2024-12 002 > closing-voucher.csv
 
@@ -12008,7 +12008,7 @@ The command does not update journal, state, or consolidation files.
 For example, verify a January opening voucher before generating sequence 017:
 
 ```sh
-contable asientos-cierre generar \
+contable ctmovi99 generar \
   periods.csv states.csv journal-2024.csv accounts.csv rates.csv closing.csv \
   2024-12 017 --opening-entry journal-2025.csv 2025-01-01 00 00001 \
   > closing-017.csv

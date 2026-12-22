@@ -2,20 +2,24 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
 
+static NEXT_TEMP_DIR: AtomicU64 = AtomicU64::new(0);
+
 fn temp_dir() -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "contable-cierre-generar-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&path).unwrap();
-    path
+    loop {
+        let path = std::env::temp_dir().join(format!(
+            "contable-cierre-generar-{}-{}",
+            std::process::id(),
+            NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::create_dir(&path) {
+            Ok(()) => return path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create {}: {error}", path.display()),
+        }
+    }
 }
 
 fn cli(args: &[&str]) -> Output {
@@ -26,7 +30,7 @@ fn cli(args: &[&str]) -> Output {
 }
 
 #[test]
-fn generates_balanced_closing_templates_and_registers_them() {
+fn ctmovi99_generates_balanced_closing_templates_and_registers_them() {
     let dir = temp_dir();
     let periods = dir.join("periods.csv");
     let states = dir.join("states.csv");
@@ -125,7 +129,7 @@ fn generates_balanced_closing_templates_and_registers_them() {
     fs::write(&periods, initial_preview.stdout).unwrap();
 
     let generated = cli(&[
-        "asientos-cierre",
+        "ctmovi99",
         "generar",
         periods.to_str().unwrap(),
         states.to_str().unwrap(),
