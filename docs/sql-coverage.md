@@ -1,9 +1,19 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 198 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 178 are indexed and 224 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 199 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 179 are indexed and 223 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
+
+CTELIM01 is indexed as partial. The SQL menu calls it “Eliminación Masiva de
+Comprobantes”; the recovered form caption is “Eliminación de Comprobantes -
+CTELIM01.” The `ctelim01` route previews pending or finalized vouchers by month
+and optional subjournal and voucher, then deletes the exact hash-bound
+selection. It enforces open months and finalized voucher integrity and writes
+the remaining journal, status rows, and a native audit log to new files.
+Direct CLI tests cover stale selections, changed finalized vouchers, and
+closed-month refusal. The password and confirmation flow, legacy audit
+format/persistence, and populated SQL comparison remain unverified.
 
 The SQL menu maps CTRGND01 to non-domiciled service purchase entry. The public
 `ctrgnd01 registrar` route validates the CTGND record, configured purchase

@@ -2,8 +2,10 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
+
+static NEXT_TEMP_DIR: AtomicUsize = AtomicUsize::new(0);
 
 struct Fixture {
     dir: PathBuf,
@@ -11,15 +13,20 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!(
-            "contable-ctelim01-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&dir).unwrap();
+        let dir = (0..100)
+            .find_map(|_| {
+                let counter = NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed);
+                let candidate = std::env::temp_dir().join(format!(
+                    "contable-ctelim01-{}-{counter}",
+                    std::process::id()
+                ));
+                match fs::create_dir(&candidate) {
+                    Ok(()) => Some(candidate),
+                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => None,
+                    Err(error) => panic!("could not create test directory: {error}"),
+                }
+            })
+            .expect("could not allocate a unique test directory");
         let fixture = Self { dir };
         fixture.write("periods.csv", "month,status\n");
         fixture.write(
@@ -175,6 +182,43 @@ fn previews_and_deletes_selected_vouchers_with_audit_rows() {
     assert_eq!(log_rows.len(), 2);
     assert_eq!(log_rows[0].get(1), Some("CAPTURE"));
     assert_eq!(log_rows[0].get(2), Some("2025-01-10"));
+    assert_eq!(
+        fs::read(fixture.path("states.csv")).unwrap(),
+        original_states
+    );
+    assert_eq!(
+        fs::read(fixture.path("journal.csv")).unwrap(),
+        original_journal
+    );
+}
+
+#[test]
+fn refuses_to_delete_vouchers_from_a_closed_month() {
+    let fixture = Fixture::new();
+    let original_states = fs::read(fixture.path("states.csv")).unwrap();
+    let original_journal = fs::read(fixture.path("journal.csv")).unwrap();
+    fixture.write("selection.csv", &fixture.preview());
+    fixture.write("periods.csv", "month,status\n2025-01,D\n");
+
+    let output = fixture.run(&[
+        "ctelim01",
+        "eliminar",
+        "periods.csv",
+        "states.csv",
+        "journal.csv",
+        "selection.csv",
+        "-",
+        "CAPTURE",
+        "2025-01-31",
+        "journal-out.csv",
+        "states-out.csv",
+        "deletion-log-out.csv",
+    ]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("accounting month 2025-01 is closed"));
+    assert!(!fixture.path("journal-out.csv").exists());
+    assert!(!fixture.path("states-out.csv").exists());
+    assert!(!fixture.path("deletion-log-out.csv").exists());
     assert_eq!(
         fs::read(fixture.path("states.csv")).unwrap(),
         original_states
