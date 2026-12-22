@@ -4565,8 +4565,9 @@ aggregation, generated line order, rounding, or exact output parity. The
 supplied CBC/CBD tables have no active rows, so those behaviors remain
 unverified.
 
-Generate a manual cheque-voucher template from one cheque header and its
-counter-account lines:
+Generate a manual cheque-voucher template through the legacy-named
+`ctcheq01` command. The grouped `comprobantes cheques` command remains an alias.
+Use one cheque header and its counter-account lines:
 
 ```csv
 date,subjournal,voucher,bank_account,cheque_number,bank_document_type,currency,area,cost_center,payment_method,reference_annex,payee_annex_type,payee_annex,payee_name,concept,amount,conversion_type,rate_date,rate_selection,custom_rate
@@ -4579,7 +4580,7 @@ account,annex,side,amount,document_type,document_number,document_date,memo
 ```
 
 ```sh
-contable comprobantes cheques generar \
+contable ctcheq01 generar \
   cheque.csv cheque-details.csv journal.csv accounts.csv bank-accounts.csv \
   subjournals.csv document-types.csv rates.csv > cheque-voucher.csv
 contable comprobantes registrar-auto \
