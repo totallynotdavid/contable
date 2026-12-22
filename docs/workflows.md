@@ -10136,16 +10136,28 @@ name. These values are Typst inputs because the workpaper does not carry
 company settings. Legacy arithmetic and layout parity remain unverified.
 
 The SQL menu names this analysis CTBALA14, “Análisis del Balance General.”
-Its recovered form selects currency, balance format, year and month, and ACM
-inclusion. The `ctbala14` command uses the same CSV workpaper:
+Manual §7.1.2.3 (p.207) describes prior-month balance, selected-month
+movement, and current balance at account-register level; January uses the
+opening entry as the prior balance. The recovered form selects currency,
+month, standard or alternate format, ACM inclusion, and extended company name.
+It loads Table 10 and Table 20, with Table 10 selected by default
+(`decompiled.vb`, `frmCTBALA14.Form_Load`, 65309–65386). The exact `ctbala14`
+route accepts either currency, requires ACM inclusion explicitly, and defaults
+the omitted table to 10:
 
 ```sh
 contable ctbala14 periods.csv states.csv journal.csv accounts.csv rates.csv \
-  formats.csv 2024-03 MN 10 N > balance-general-analysis.csv
+  formats.csv 2024-03 MN N > balance-general-analysis.csv
 ```
 
-The CSV and Typst workflow replaces the form's printer, screen, and spreadsheet
-actions. SQL filters and printed layout remain unverified.
+Pass `10` or `20` before `S` or `N` to choose the table explicitly. `S` includes
+accounts marked for ACM and `N` excludes them. The CSV workpaper and Typst
+report replace the form's printer, screen, and spreadsheet actions. The
+recovered handler selects `BFORBAL+BCUENTA` for Table 10 and
+`BFOR03+BCUENTA` for Table 20, and applies `BCTAAJU='N'` when ACM is disabled
+(`decompiled.vb`, `frmCTBALA14.Proc_34_7_1138AD0`, 65527–65551). SQL filters,
+exact account selection, subtotals, sign presentation, arithmetic, and printed
+layout remain unverified.
 
 Emit the general balance through each month of the fiscal year up to the
 selected month:
