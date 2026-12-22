@@ -358,7 +358,7 @@ fn select_parts(
     let mut item_keys = HashSet::new();
     let mut parts_with_items = HashSet::new();
     let mut lines = Vec::new();
-    let document_date_index = 4 + PART_HEADERS
+    let document_date_index = PART_HEADERS
         .iter()
         .position(|field| *field == "document_date")
         .ok_or("warehouse entry part schema has no document_date field")?;
