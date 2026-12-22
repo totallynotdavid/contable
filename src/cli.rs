@@ -4016,6 +4016,14 @@ fn ejecutar_ctmovi621(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::er
             Path::new(&args[4]),
             io::stdout().lock(),
         ),
+        (Some(command), 8) if command == "configurar" => contabilidad::ctmovi621::configurar_ahora(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            io::stdout().lock(),
+        ),
         (Some(command), 10) if command == "configurar" => contabilidad::ctmovi621::configurar(
             Path::new(&args[3]),
             Path::new(&args[4]),
@@ -4080,7 +4088,7 @@ fn ejecutar_tablas_generales(
 
 const PARAMETROS_GENERALES_USAGE: &str = "contable parametros-generales listar GENERAL_TABLES.csv | configurar GENERAL_TABLES.csv KEY S|N";
 const CTPARA01_USAGE: &str = "contable ctpara01 listar CTG.csv | configurar CTG.csv PUGVENIE|PUDISCOS|PUDETRA|PURETE|PUAUTO|PUWSSUNA S|N | configurar CTG.csv PUMONPRE MN|US";
-const CTMOVI621_USAGE: &str = "contable ctmovi621 listar CTTABL.csv PCTA.csv | configurar CTTABL.csv PCTA.csv TDATE THORA VEN01_ACCOUNT VEN02_ACCOUNT VEN03_ACCOUNT";
+const CTMOVI621_USAGE: &str = "contable ctmovi621 listar CTTABL.csv PCTA.csv | configurar CTTABL.csv PCTA.csv VEN01_ACCOUNT VEN02_ACCOUNT VEN03_ACCOUNT | configurar CTTABL.csv PCTA.csv TDATE THORA VEN01_ACCOUNT VEN02_ACCOUNT VEN03_ACCOUNT";
 
 const PARAMETROS_VENTAS_USAGE: &str = "contable ventas-parametros inicializar cuentas|documentos|subdiarios|parametros|ingresos|inafectos|tasas-igv|tasas-isc | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv IGV_ACCOUNT ISC_ACCOUNT OTHER_NON_BASE_ACCOUNT DISCOUNT_ACCOUNT VOIDED_CLIENT GENERIC_CLIENT | validar RECEIVABLE_ACCOUNTS DOCUMENTS SUBJOURNALS SETTINGS SALES_ACCOUNTS UNAFFECTED_ACCOUNTS IGV_RATES ISC_RATES ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNAL_TABLE";
 

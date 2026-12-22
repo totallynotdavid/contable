@@ -2,6 +2,7 @@ use crate::contabilidad::plan_de_cuentas;
 use crate::vouchers::{column, deleted};
 use csv::{ReaderBuilder, StringRecord, Writer};
 use std::{collections::HashSet, error::Error, fs, io::Write, path::Path};
+use time::OffsetDateTime;
 
 const TABLE_CODE: &str = "56";
 const SETTINGS: [(&str, &str, &str); 3] = [
@@ -136,6 +137,18 @@ fn validate_audit_values(date: &str, time: &str) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn current_audit_values() -> Result<(String, String), Box<dyn Error>> {
+    let now = OffsetDateTime::now_local()?;
+    let date_format = time::format_description::parse_borrowed::<3>("[day]/[month]/[year]")?;
+    let date = now.date().format(&date_format)?;
+    let clock = now.time();
+    let hour = match clock.hour() % 12 {
+        0 => 12,
+        hour => hour,
+    };
+    Ok((date, format!("{hour:02}:{:02}:", clock.minute())))
+}
+
 pub fn listar(
     table_path: &Path,
     accounts_path: &Path,
@@ -235,4 +248,25 @@ pub fn configurar(
     }
     writer.flush()?;
     Ok(())
+}
+
+pub fn configurar_ahora(
+    table_path: &Path,
+    accounts_path: &Path,
+    receivable_mn: &str,
+    receivable_us: &str,
+    sales_income: &str,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let (audit_date, audit_time) = current_audit_values()?;
+    configurar(
+        table_path,
+        accounts_path,
+        &audit_date,
+        &audit_time,
+        receivable_mn,
+        receivable_us,
+        sales_income,
+        out,
+    )
 }
