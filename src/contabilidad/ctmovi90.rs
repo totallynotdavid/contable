@@ -45,9 +45,22 @@ const OUTPUT_FIELDS: [&str; 28] = [
     "source_row",
 ];
 
-pub fn emitir(journal_path: &Path, month: &str, mut out: impl Write) -> Result<(), Box<dyn Error>> {
+pub fn emitir(
+    journal_path: &Path,
+    accounts_path: &Path,
+    month: &str,
+    mut out: impl Write,
+) -> Result<(), Box<dyn Error>> {
     validate_month(month)?;
     let data = fs::read(journal_path)?;
+    let accounts = fs::read(accounts_path)?;
+    comprobantes::validate_account_types_with_cost_centers(&accounts, &data, None)?;
+    let details = comprobantes::translate_journal(&data)?;
+    let chart = comprobantes::translate_accounts(&accounts)?;
+    if !vouchers::check_bytes(&details, &chart, std::io::sink())? {
+        return Err("unbalanced voucher; run journal-check for details".into());
+    }
+
     let mut reader = csv::Reader::from_reader(data.as_slice());
     let headers = reader.headers()?.clone();
     let mut seen = HashSet::new();

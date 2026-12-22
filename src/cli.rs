@@ -5341,7 +5341,7 @@ const CTMOVI03_EXPORTAR_ADJUNTOS_USAGE: &str =
     "contable ctmovi03 exportar-adjuntos XML|PDF SELECTION.csv CTTABL.csv OUT_DIR";
 const CTANEX03_USAGE: &str = "contable ctanex03 agregar ANNEXES.csv ANNEX_TYPES.csv ENTRY.csv";
 const CTMOVI03_CONSULTA_SQL_USAGE: &str = "contable ctmovi03 consulta-sql CTCOMC.csv CTTABL.csv CPCARX.csv UTFREC.csv YYYY|0000 MM todos|pendiente|finalizado TYPE|- NUMBER_CONTAINS|-";
-const CTMOVI90_USAGE: &str = "contable ctmovi90 JOURNAL YYYY-MM";
+const CTMOVI90_USAGE: &str = "contable ctmovi90 JOURNAL ACCOUNTS YYYY-MM";
 const COMPROBANTES_COPIAR_USAGE: &str = "contable comprobantes copiar JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION] [--states STATES.csv]";
 const CTCOPI07_USAGE: &str =
     "contable ctcopi07 JOURNAL SUBJOURNAL VOUCHER SOURCE_DATE NEW_DATE [VOUCHER_DESCRIPTION]";
@@ -8581,10 +8581,11 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         )
     } else if let Some(result) = ctmovi02::dispatch(&args) {
         result
-    } else if args.len() == 4 && args[1] == "ctmovi90" {
+    } else if args.len() == 5 && args[1] == "ctmovi90" {
         contabilidad::ctmovi90::emitir(
             Path::new(&args[2]),
-            &args[3].to_string_lossy(),
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
             io::stdout().lock(),
         )
     } else if args.len() == 5 && args[1] == "comprobantes" && args[2] == "totales" {
