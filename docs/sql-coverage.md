@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 196 unique module IDs. Of the
-403 unique IDs in the recovered SQL menu, 176 are indexed and 227 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 197 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 177 are indexed and 225 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTRGND01 to non-domiciled service purchase entry. The public
@@ -896,6 +896,18 @@ Its `validar` command emits a partial migration plan. `aplicar` writes a mapped
 copy and replaces the chart at the selected path. The full legacy DBF field set,
 company-code restriction (0001–0005), common-company update order, companion
 table ordering, and populated SQL comparison remain unverified.
+
+The CTUTIL30 menu evidence conflicts on the target exercise. The SQL menu
+snapshot labels it “Asiento de Apertura 2020 con equivalencia Cuentas del
+2019” (`verification/sql-menu-modules.tsv:404`), while the recovered CTMENUW
+form labels it “Asiento de apertura ejercicio 2027”
+(`decompiled-clean/vb6/CTMENUW/forms/form-frmMENU.json:14231–14243`). The
+`ctutil30` route applies an explicit account-equivalence CSV while generating
+the opening entry. It can register MN and US in one voucher or in separate
+currency vouchers through the shared voucher registration path. Direct CLI
+tests assert the generated journal rows, pending state, numbering, and source
+preservation. Exact accumulator selection, version-specific mapping behavior,
+SQL persistence, and populated legacy comparison remain unverified.
 
 The SQL menu's `CTTABE01` create and delete commands update the CTTABE header
 and its Table 00 name row in a new output directory. Create preserves an
