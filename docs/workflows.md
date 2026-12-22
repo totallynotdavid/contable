@@ -1995,7 +1995,10 @@ number, entry date, and item so it cannot be posted twice through either
 warehouse-entry route. Amounts must already be valued; CTMOVI48 does not import
 warehouse DBFs or calculate item costs. The recovered form does not establish
 the SQL query, source-field mapping, selection details, or exact voucher layout.
-Those parts of the legacy behavior remain unverified.
+The direct CLI regression selects PE items on both date boundaries even when
+their entry dates fall outside the range, checks generated amounts and source
+references, and confirms input files remain unchanged. Those parts of the
+legacy behavior remain unverified.
 
 ## Generate an import purchase voucher
 
