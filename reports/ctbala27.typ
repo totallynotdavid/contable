@@ -64,33 +64,22 @@
 })
 #let display(value) = if value == "" { "–" } else { value }
 #let format-label = if format-table == "10" { "estándar" } else { "alternativo" }
-#let columns = [0.75in, 1.2fr, 0.65in, 1.4fr, 0.35in, 0.85in, 0.85in, 0.85in, 0.85in]
-#let alignments = [left, left, left, left, center, right, right, right, right]
-#let headers = [
+#let columns = (0.75in, 1.2fr, 0.65in, 1.4fr, 0.35in, 0.85in, 0.85in, 0.85in, 0.85in) + (if third-month == "" { () } else { (0.85in, 0.85in) })
+#let alignments = (left, left, left, left, center, right, right, right, right) + (if third-month == "" { () } else { (right, right) })
+#let base-headers = (
   [*Rubro*], [*Descripción del rubro*], [*Cuenta*], [*Descripción de la cuenta*], [*Tipo*],
   [*Debe #current-month*], [*Haber #current-month*],
   [*Debe #previous-month*], [*Haber #previous-month*],
-]
-#if third-month != "" {
-  columns.push(0.85in)
-  columns.push(0.85in)
-  alignments.push(right)
-  alignments.push(right)
-  headers.push([*Debe #third-month*])
-  headers.push([*Haber #third-month*])
-}
+)
+#let headers = base-headers + (if third-month == "" { () } else { ([*Debe #third-month*], [*Haber #third-month*]) })
 #let cells(row) = {
-  let output = [
+  let base = (
     row.at(format-code), display(row.at(format-name)), row.at(account),
     row.at(account-name), row.at(account-type),
     display(row.at(current-debit)), display(row.at(current-credit)),
     display(row.at(previous-debit)), display(row.at(previous-credit)),
-  ]
-  if third-month != "" {
-    output.push(display(row.at(third-debit)))
-    output.push(display(row.at(third-credit)))
-  }
-  output
+  )
+  base + (if third-month == "" { () } else { (display(row.at(third-debit)), display(row.at(third-credit))) })
 }
 #set document(title: "General anual comparativo")
 #set page(paper: "a4", flipped: true, numbering: "1", margin: (x: 0.8cm, y: 1cm))
