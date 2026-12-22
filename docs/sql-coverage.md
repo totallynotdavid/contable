@@ -433,12 +433,18 @@ the partial-parity notice. SQL filters, exact account selection, persistence,
 screen/text/spreadsheet behavior, printed layout, and populated-result
 comparison remain unverified.
 
-The recovered SQL menu maps CTBALA14 to “Análisis del Balance General.” Its
-form selects currency, balance format, year/month, and ACM inclusion. The
-`ctbala14` command routes to the shared balance-analysis workpaper, which emits
-prior balance, monthly debit and credit movement, and ending balance by
-account. SQL filters, exact account selection, subtotals, sign presentation,
-and printed layout remain unverified.
+The recovered SQL menu maps CTBALA14 to “Análisis del Balance General.” Manual
+§7.1.2.3 (p.207) describes prior balance, selected-month movement, and current
+balance per account-register; January uses the opening entry as prior balance.
+The recovered form loads Table 10 and 20 and selects Table 10 by default. The
+exact `ctbala14` route now defaults to Table 10 when the ACM `S|N` argument
+follows the month and currency. Its direct regression checks MN and US,
+January opening and movement, ACM inclusion, Table 20, source preservation, a
+date-inconsistent voucher outside the selected month, and rendered
+standard/extended company names, account order, values, and the partial-parity
+notice. The recovered SQL filter,
+exact account selection, subtotals, sign presentation, legacy arithmetic, and
+printed layout remain unverified.
 
 The recovered SQL form maps CTBALA40, “Análisis del Balance General Anual,”
 to the twelve-month general-balance report. It selects month, currency, balance
