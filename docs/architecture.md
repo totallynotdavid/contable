@@ -2661,7 +2661,8 @@ the recovered `optTipo1` choice. Dynamic format values and the system-date
 print option remain unrepresented.
 [ctbala27.rs](../src/contabilidad/ctbala27.rs) compares analytical balances
 for two or three selected periods, keeping debit and credit balances separate.
-It supports the form's no-percentage mode only. Its
+It supports an explicit no-percentage mode only. The recovered form defaults
+to absolute and relative values, which this route does not yet implement. Its
 [Typst report](../reports/ctbala27.typ) marks parity partial; base-100 and
 absolute/relative percentage modes, legacy account selection, rubrics, formulas,
 signs, and print layout remain unverified.

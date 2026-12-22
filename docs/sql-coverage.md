@@ -459,11 +459,15 @@ comparison remain unverified.
 
 The recovered `CTBALA27` form selects two or three comparison periods and one
 of three percentage modes: no percentages, base 100, or absolute and relative
-values. The `ctbala27` route compares two periods by default and accepts an
-optional third period in no-percentage mode, using the shared analytical
-balance and preserving debit and credit amounts. Base-100 and absolute/relative
-calculations, SQL filtering, legacy account selection and rubrics, printed
-layout, and populated-result comparison remain unverified.
+values. The captured `optPorcentaje(0)` control selects absolute and relative
+values by default. The `ctbala27` route currently requires the explicit `none`
+mode and compares two periods, with an optional third period, through the
+shared analytical balance. Its direct-route regression checks two and three
+periods, Table 10 and 20, MN and US, exact balances, input preservation, and
+both two- and three-period rendered layouts with a partial-parity notice. The
+native default, base-100 and absolute/relative calculations, SQL filtering,
+legacy account selection and rubrics, printed layout, and populated-result
+comparison remain unverified.
 
 The SQL menu's `CTMOVI70` cash-purchase entry now reaches the shared CTMOVI43/45
 generator through the legacy-named `ctmovi70` route. It uses the documented

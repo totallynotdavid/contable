@@ -29,6 +29,12 @@
   Do not use another native route's output as the only oracle for a new route;
   routes sharing an implementation can share the same defect. Cross-route
   equality may supplement explicit expected fields and amounts.
+- In Typst, use tuples for table columns, alignments, headers, and cells;
+  square brackets create content blocks. Build conditional columns and cells
+  by tuple concatenation, then compile and inspect every supported layout.
+- Keep conditional Typst schemas and row cells the same width. A report's
+  optional headers, alignments, columns, and row values must be built from the
+  same selection, and each supported variant must compile and render values.
 - Integrate a workflow's module export, public CLI route, usage, workflow docs,
   and SQL coverage row together. Test through the real CLI or import path and
   assert output plus source and target file effects. For query docs, trace each

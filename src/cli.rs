@@ -253,6 +253,9 @@ fn emitir_ctbala10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctbala27(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if !(13..=19).contains(&args.len()) {
+        return Err(format!("usage: {}", contabilidad::ctbala27::USAGE).into());
+    }
     let mut cursor = 13;
     let mut cost_center_index = None;
     let mut third_month_index = None;
@@ -9231,7 +9234,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ctvari06(&args)
     } else if matches!(args.len(), 18 | 19 | 21 | 22) && args[1] == "ctbala03" {
         emitir_ctbala03(&args)
-    } else if (13..=19).contains(&args.len()) && args[1] == "ctbala27" {
+    } else if args.get(1).is_some_and(|command| command == "ctbala27") {
         emitir_ctbala27(&args)
     } else if args.len() == 14 && args[1] == "ctbala04" {
         emitir_ctbala04(&args)
