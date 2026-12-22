@@ -2,8 +2,10 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
+
+static NEXT_DIRECTORY: AtomicUsize = AtomicUsize::new(0);
 
 struct Fixture {
     dir: PathBuf,
@@ -12,15 +14,18 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!(
-            "contable-consolidation-query-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&dir).unwrap();
+        let dir = loop {
+            let dir = std::env::temp_dir().join(format!(
+                "contable-consolidation-query-{}-{}",
+                std::process::id(),
+                NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed)
+            ));
+            match fs::create_dir(&dir) {
+                Ok(()) => break dir,
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("could not create {}: {error}", dir.display()),
+            }
+        };
         let periods = dir.join("periods.csv");
         fs::write(&periods, "month,status\n2024-02,D\n2024-03,P\n").unwrap();
         Self { dir, periods }
