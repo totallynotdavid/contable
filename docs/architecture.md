@@ -453,11 +453,12 @@ its raw BCP file mapping and SQL persistence remain unverified.
 menu's Citibank statement import through the same CTFOES02 normalized-CSV
 contract. Its recovered form offers ITF consolidation, but its raw Citibank
 file mapping and SQL persistence remain unverified.
-[ctconp02.rs](../src/contabilidad/conciliacion/ctconp02.rs) maps the SQL
-control inquiry to the shared reconciliation-history query in
-[estado.rs](../src/contabilidad/conciliacion/estado.rs). The recovered SQL form
-shows a locked next-run field and a searchable grid, but not the SQL field
-binding.
+[ctconp02.rs](../src/contabilidad/conciliacion/ctconp02.rs) maps the control
+inquiry's `CL_CONNRO` next number and seven `CO_*` history fields from separate
+normalized CSV inputs. The generic reconciliation-history query remains in
+[estado.rs](../src/contabilidad/conciliacion/estado.rs) for its other caller.
+Native DBF import, search semantics, ordering, and populated-result parity
+remain unverified.
 [ctconp03.rs](../src/contabilidad/conciliacion/ctconp03.rs) exposes the SQL
 movement-correction name through the shared accumulated-movement correction
 logic in [movimientos_contables.rs](../src/contabilidad/conciliacion/movimientos_contables.rs).

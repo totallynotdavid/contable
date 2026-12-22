@@ -1039,10 +1039,12 @@ CSV rows through the shared CTFOES02 import contract. Citibank raw-file
 mapping, checkbox default, SQL persistence, and populated-result parity remain
 unverified.
 
-The recovered SQL `frmCTCONP02` form shows a locked next-reconciliation field,
-a search button, and a grid. The `ctconp02 consultar` CLI queries the shared
-reconciliation history and emits bank, next run, month, run, and statement
-columns. SQL column binding, grid order and layout, persistence, and
+The recovered `frmCTCONP02` form reads `CL_CONNRO` for the locked next number
+and maps seven `CO_*` expressions into its grid in the recovered order. The
+`ctconp02 consultar` CLI accepts a one-row next-number CSV and a control-history
+CSV, then emits tagged `NEXT` and `HISTORY` CSV rows. A public CLI regression
+asserts the field values and filtering while preserving both inputs. The SQL
+search semantics, result ordering, native DBF-to-CSV mapping, and
 populated-result parity remain unverified.
 
 The recovered SQL `frmCTCONP03` form has a movement grid and consultation,
