@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 204 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 184 are indexed and 218 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 205 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 185 are indexed and 217 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
@@ -24,6 +24,16 @@ The existing `ctmovi45` route implements the recovered cash-purchase behavior,
 including ICBPER and other-tax details. The evidence does not settle whether
 the SQL menu entry refers to that form or the obsolete import workflow. SQL
 persistence and populated legacy comparison remain unverified.
+
+CTMOVI07 has an unresolved mapping. The SQL menu calls it Comprobante de
+Honorarios, but the recovered form is titled Comprobantes de Compras con Orden
+Compra - CTMOVI07. The public `ctmovi07` route generates order-linked purchases;
+direct CLI coverage also exercises the CTMOVI41 alias and checks receipt/item
+provenance, amounts, order currency, cancelled-order rejection, and source
+preservation. Manual §5.10.1 describes this purchase workflow and marks it “En
+desuso.” The available evidence does not establish whether the SQL menu label
+belongs to a different build or workflow. SQL controls and persistence, exact
+legacy output, and populated comparison remain unverified.
 
 CTELIM01 is indexed as partial. The SQL menu calls it “Eliminación Masiva de
 Comprobantes”; the recovered form caption is “Eliminación de Comprobantes -
@@ -242,10 +252,11 @@ output does not establish the exact record serialization or higher-precision
 rounding; PDB importer acceptance and populated legacy parity remain open; see
 the [PDB exchange-rate workflow](workflows.md).
 
-The SQL menu maps CTMOVI41 to the CTMOVI07 order-linked purchase workflow. Its
-direct CLI regression checks selected receipt/item provenance and amounts,
-validates order currency against the configured payable account, rejects
-cancelled orders, and confirms source preservation. The manual labels §5.10.1
+The SQL menu separately lists CTMOVI41 as “Comprobante Compras - Orden
+Compra.” Its recovered fields map to the CTMOVI07 order-linked purchase
+workflow, and both `ctmovi41` and `ctmovi07` routes have direct CLI coverage
+for selected receipt/item provenance and amounts, order currency validation,
+cancelled-order rejection, and source preservation. The manual labels §5.10.1
 “En desuso”; the SQL source mapping, additional tax/detraction fields, and
 populated legacy comparison remain unverified.
 

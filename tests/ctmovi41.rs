@@ -14,7 +14,7 @@ impl Fixture {
         loop {
             let id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
             let path =
-                std::env::temp_dir().join(format!("contable-ctmovi41-{}-{id}", std::process::id()));
+                std::env::temp_dir().join(format!("contable-ctmovi07-{}-{id}", std::process::id()));
             match fs::create_dir(&path) {
                 Ok(()) => return Self(path),
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -43,15 +43,74 @@ fn run(args: &[String]) -> Output {
         .expect("run Contable CLI")
 }
 
-fn generate_args(paths: &[PathBuf]) -> Vec<String> {
-    let mut args = vec!["ctmovi41".to_owned(), "generar".to_owned()];
+fn generate_args(module: &str, paths: &[PathBuf]) -> Vec<String> {
+    let mut args = vec![module.to_owned(), "generar".to_owned()];
     args.extend(paths.iter().map(|path| path.display().to_string()));
     args.extend(["001".to_owned(), "000014".to_owned()]);
     args
 }
 
+fn assert_order_detail(output: &Output) {
+    let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
+    let headers = reader.headers().expect("voucher output headers").clone();
+    let column = |name: &str| {
+        headers
+            .iter()
+            .position(|header| header == name)
+            .unwrap_or_else(|| panic!("missing output column {name}"))
+    };
+    let source_receipt_item = column("source_receipt_item");
+    let detail = reader
+        .records()
+        .map(|record| record.expect("voucher output row"))
+        .find(|row| row.get(source_receipt_item) == Some("001"))
+        .expect("generated warehouse detail");
+    let detail_fields = [
+        "source_order_company",
+        "source_order_number",
+        "source_receipt_warehouse",
+        "source_receipt_type",
+        "source_receipt_number",
+        "source_receipt_item",
+        "source_inventory_code",
+        "source_item_description",
+        "source_item_quantity",
+        "source_item_unit_price",
+        "source_item_amount",
+        "source_item_currency",
+        "account",
+        "side",
+        "amount",
+    ]
+    .map(column);
+    let actual = detail_fields
+        .iter()
+        .map(|index| detail.get(*index).unwrap().to_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        actual,
+        [
+            "001",
+            "000014",
+            "001",
+            "PE",
+            "PE-000014",
+            "001",
+            "INV-001",
+            "Office supplies",
+            "2.00",
+            "50.00",
+            "100.00",
+            "MN",
+            "630101",
+            "D",
+            "100.00",
+        ]
+    );
+}
+
 #[test]
-fn ctmovi41_checks_order_currency_status_and_receipt_provenance() {
+fn ctmovi07_and_ctmovi41_cover_order_currency_status_and_receipt_provenance() {
     let fixture = Fixture::new();
     let purchase_accounts = fixture.write("purchase-accounts.csv", "account,currency\n421001,MN\n");
     let purchase_documents = fixture.write(
@@ -175,68 +234,32 @@ fn ctmovi41_checks_order_currency_status_and_receipt_provenance() {
     }
     fs::write(&prepared_journal, prepared.stdout).expect("write prepared journal");
 
-    let output = run(&generate_args(&paths));
+    let output = run(&generate_args("ctmovi41", &paths));
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
-    let headers = reader.headers().expect("voucher output headers").clone();
-    let column = |name: &str| {
-        headers
-            .iter()
-            .position(|header| header == name)
-            .unwrap_or_else(|| panic!("missing output column {name}"))
-    };
-    let source_receipt_item = column("source_receipt_item");
-    let detail = reader
-        .records()
-        .map(|record| record.expect("voucher output row"))
-        .find(|row| row.get(source_receipt_item) == Some("001"))
-        .expect("generated warehouse detail");
-    let detail_fields = [
-        "source_order_company",
-        "source_order_number",
-        "source_receipt_warehouse",
-        "source_receipt_type",
-        "source_receipt_number",
-        "source_receipt_item",
-        "source_inventory_code",
-        "source_item_description",
-        "source_item_quantity",
-        "source_item_unit_price",
-        "source_item_amount",
-        "source_item_currency",
-        "account",
-        "side",
-        "amount",
-    ]
-    .map(column);
-    let actual = detail_fields
-        .iter()
-        .map(|index| detail.get(*index).unwrap().to_owned())
-        .collect::<Vec<_>>();
-    assert_eq!(
-        actual,
-        [
-            "001",
-            "000014",
-            "001",
-            "PE",
-            "PE-000014",
-            "001",
-            "INV-001",
-            "Office supplies",
-            "2.00",
-            "50.00",
-            "100.00",
-            "MN",
-            "630101",
-            "D",
-            "100.00",
-        ]
+    assert_order_detail(&output);
+
+    let prepared_ctmovi07 = run(&[
+        "ctmovi07".to_owned(),
+        "preparar-journal".to_owned(),
+        journal.display().to_string(),
+    ]);
+    assert!(
+        prepared_ctmovi07.status.success(),
+        "{}",
+        String::from_utf8_lossy(&prepared_ctmovi07.stderr)
     );
+    fs::write(&prepared_journal, prepared_ctmovi07.stdout).expect("write CTMOVI07 journal");
+    let ctmovi07_output = run(&generate_args("ctmovi07", &paths));
+    assert!(
+        ctmovi07_output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctmovi07_output.stderr)
+    );
+    assert_order_detail(&ctmovi07_output);
 
     for (path, expected) in source_before {
         assert_eq!(
@@ -252,21 +275,41 @@ fn ctmovi41_checks_order_currency_status_and_receipt_provenance() {
         "company,number,type,status,currency,provider\n001,000014,OC,1,US,P001\n",
     )
     .expect("set order currency mismatch");
-    let mismatch = run(&generate_args(&paths));
-    assert!(!mismatch.status.success());
-    assert!(
-        String::from_utf8_lossy(&mismatch.stderr)
-            .contains("purchase document currency differs from the order currency")
-    );
-    assert!(mismatch.stdout.is_empty());
+    for module in ["ctmovi41", "ctmovi07"] {
+        let mismatch = run(&generate_args(module, &paths));
+        assert!(
+            !mismatch.status.success(),
+            "{module} accepted a currency mismatch"
+        );
+        assert!(
+            String::from_utf8_lossy(&mismatch.stderr)
+                .contains("purchase document currency differs from the order currency"),
+            "{module} did not explain the currency mismatch"
+        );
+        assert!(
+            mismatch.stdout.is_empty(),
+            "{module} wrote output on failure"
+        );
+    }
 
     fs::write(
         &orders,
         "company,number,type,status,currency,provider\n001,000014,OC,7,MN,P001\n",
     )
     .expect("mark order cancelled");
-    let cancelled = run(&generate_args(&paths));
-    assert!(!cancelled.status.success());
-    assert!(String::from_utf8_lossy(&cancelled.stderr).contains("purchase order is cancelled"));
-    assert!(cancelled.stdout.is_empty());
+    for module in ["ctmovi41", "ctmovi07"] {
+        let cancelled = run(&generate_args(module, &paths));
+        assert!(
+            !cancelled.status.success(),
+            "{module} accepted a cancelled order"
+        );
+        assert!(
+            String::from_utf8_lossy(&cancelled.stderr).contains("purchase order is cancelled"),
+            "{module} did not explain the cancelled order"
+        );
+        assert!(
+            cancelled.stdout.is_empty(),
+            "{module} wrote output on failure"
+        );
+    }
 }
