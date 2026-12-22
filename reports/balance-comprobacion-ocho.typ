@@ -80,3 +80,5 @@
     ..report-rows,
   )
 }
+#v(6pt)
+#align(left)[#text(size: 8pt, weight: "bold")[Aviso: la paridad de cálculos y presentación con CONCAR no está verificada.]]
