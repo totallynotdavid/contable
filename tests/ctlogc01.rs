@@ -2,8 +2,10 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
+
+static NEXT_TEMP_DIR: AtomicUsize = AtomicUsize::new(0);
 
 struct Fixture {
     dir: PathBuf,
@@ -11,15 +13,20 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!(
-            "contable-ctlogc01-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&dir).unwrap();
+        let dir = (0..100)
+            .find_map(|_| {
+                let counter = NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed);
+                let candidate = std::env::temp_dir().join(format!(
+                    "contable-ctlogc01-{}-{counter}",
+                    std::process::id()
+                ));
+                match fs::create_dir(&candidate) {
+                    Ok(()) => Some(candidate),
+                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => None,
+                    Err(error) => panic!("could not create test directory: {error}"),
+                }
+            })
+            .expect("could not allocate a unique test directory");
         Self { dir }
     }
 
