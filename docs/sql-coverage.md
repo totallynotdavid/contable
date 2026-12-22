@@ -290,6 +290,13 @@ imported journal and pending-state rows, and source-file preservation. The
 CTMOVI47 workbook schema and field mapping were not recovered; workbook-format
 parity remains unverified.
 
+The SQL menu maps CTMOVI94 to cheque vouchers loaded from Excel. The `ctmovi94`
+route exposes the native CSV template, validation, and import with preserved or
+generated numbering. Its direct CLI regression checks all 40 template headers,
+both numbering modes, journal/state/numbering outputs, and source preservation.
+The cheque workbook fields and any cheque-specific validation remain
+unverified, so the route does not claim Excel-format parity.
+
 The SQL menu maps `CTANAC01` to the §8.4.6 document statement. The legacy
 module route reuses the native `estado-cuenta documento` selection and its
 CSV/Typst report; the date-field and printed-layout parity limits remain open.
