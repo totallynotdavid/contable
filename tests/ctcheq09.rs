@@ -3,7 +3,6 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Output},
     sync::atomic::{AtomicU64, Ordering},
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
@@ -54,17 +53,25 @@ struct Fixture {
     annexes: PathBuf,
 }
 
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
 fn fixture() -> Fixture {
-    let directory = std::env::temp_dir().join(format!(
-        "contable-ctcheq09-{}-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos(),
-        NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed)
-    ));
-    fs::create_dir(&directory).unwrap();
+    let directory = loop {
+        let candidate = std::env::temp_dir().join(format!(
+            "contable-ctcheq09-{}-{}",
+            std::process::id(),
+            NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::create_dir(&candidate) {
+            Ok(()) => break candidate,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create CTCHEQ09 fixture {}: {error}", candidate.display()),
+        }
+    };
     let fixture = Fixture {
         cheques: directory.join("PCH01.csv"),
         annexes: directory.join("annexes.csv"),
@@ -157,7 +164,8 @@ fn filters_cheques_by_date_and_annex_range_and_totals_each_currency() {
     let report = String::from_utf8(result).unwrap();
     assert!(!report.contains("Anulado"));
     assert!(!report.contains("Estado E"));
-    fs::remove_dir_all(fixture.directory).unwrap();
+    assert_eq!(fs::read_to_string(&fixture.cheques).unwrap(), CHEQUES);
+    assert_eq!(fs::read_to_string(&fixture.annexes).unwrap(), ANNEXES);
 }
 
 #[test]
@@ -173,6 +181,7 @@ fn rejects_invalid_ranges_and_unknown_annex_endpoints() {
         "0002",
     );
     assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
     assert!(String::from_utf8_lossy(&result.stderr).contains("date start must not be after"));
 
     let result = run(
@@ -198,14 +207,6 @@ fn rejects_invalid_ranges_and_unknown_annex_endpoints() {
     );
     assert!(!result.status.success());
     assert!(String::from_utf8_lossy(&result.stderr).contains("unknown starting annex P/0099"));
-    fs::remove_dir_all(fixture.directory).unwrap();
-}
-
-fn available(program: &str, args: &[&str]) -> bool {
-    Command::new(program)
-        .args(args)
-        .output()
-        .is_ok_and(|result| result.status.success())
 }
 
 fn report_text(pdf: &Path) -> String {
@@ -221,10 +222,6 @@ fn report_text(pdf: &Path) -> String {
 
 #[test]
 fn renders_the_report_with_typst() {
-    if !available("typst", &["--version"]) || !available("pdftotext", &["-v"]) {
-        eprintln!("skipping CTCHEQ09 Typst check: typst and pdftotext are required");
-        return;
-    }
     let fixture = fixture();
     let csv = fixture.directory.join("ctcheq09.csv");
     let pdf = fixture.directory.join("ctcheq09.pdf");
@@ -249,6 +246,11 @@ fn renders_the_report_with_typst() {
     assert!(text.contains("Proveedor Uno"));
     assert!(text.contains("125.00"));
     assert!(text.contains("25.50"));
+    let first_cheque = text.find("0002").expect("first cheque number is rendered");
+    let second_cheque = text.find("0003").expect("second cheque number is rendered");
+    assert!(
+        first_cheque < second_cheque,
+        "cheques render in annex order"
+    );
     assert!(text.contains("Paridad parcial"));
-    fs::remove_dir_all(fixture.directory).unwrap();
 }

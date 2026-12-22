@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 185 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 165 are indexed and 237 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 186 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 166 are indexed and 236 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTPLAN01 to main chart maintenance. A direct CLI regression
@@ -711,6 +711,15 @@ and A. Direct CLI tests check selected rows and totals, and the PDF regression
 checks selected values, order, and the visible partial-parity notice. State
 meanings, legacy ordering, printed layout, and populated legacy comparison
 remain open.
+
+The SQL menu maps `CTCHEQ09` to the creditor cheque report (§5.9.4, p.154). The
+exact route filters inclusive cheque-date and annex-key ranges, joins PCH rows
+with annex names, excludes recovered one-character states E and A, and emits
+cheque details plus per-annex and grand totals by currency. Direct CLI tests
+check selected values, bounds, and totals; extracted PDF text checks the report
+title, creditor values, amounts, and visible partial-parity notice. State
+meanings, ordering, printed layout, SQL persistence, and populated legacy
+comparison remain open.
 
 The SQL menu's `CTCHEQ07` route exposes CSV bank-account maintenance from §4.8
 and an explicit command to synchronize active bank codes, descriptions, and
