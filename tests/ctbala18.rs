@@ -182,12 +182,16 @@ fn ctbala18_reports_eight_digit_accounts_through_the_public_route() {
     );
 
     let unselected_journal = dir.join("journal-unselected-pending.csv");
+    let unselected_states = dir.join("states-unselected-pending.csv");
     let mut unselected_journal_data = String::from_utf8(journal_input.clone()).unwrap();
     unselected_journal_data.push_str("2024-02-03,01,000009,MN,30100001,D,1.00\n");
     fs::write(&unselected_journal, unselected_journal_data).unwrap();
+    let mut unselected_state_data = String::from_utf8(state_input.clone()).unwrap();
+    unselected_state_data.push_str("2024-02-03,01,000009,P,\n");
+    fs::write(&unselected_states, unselected_state_data).unwrap();
     let pending = report(
         &periods,
-        &states,
+        &unselected_states,
         &unselected_journal,
         &accounts,
         &rates,
@@ -195,9 +199,7 @@ fn ctbala18_reports_eight_digit_accounts_through_the_public_route() {
     );
     assert!(!pending.status.success());
     assert!(pending.stdout.is_empty());
-    assert!(
-        String::from_utf8_lossy(&pending.stderr).contains("missing status for voucher 01/000009")
-    );
+    assert!(String::from_utf8_lossy(&pending.stderr).contains("pending voucher 01/000009"));
 
     let data = dir.join("ctbala18.csv");
     let pdf = dir.join("ctbala18.pdf");
