@@ -2656,7 +2656,9 @@ invocation and CSV behavior are in
 [ctbala16.rs](../src/contabilidad/ctbala16.rs) routes the recovered SQL menu
 name to this shared workflow.
 [ctbala40.rs](../src/contabilidad/ctbala40.rs) maps the annual analysis form
-to the same workpaper; its system date option remains unrepresented.
+to the same workpaper and defaults its omitted measure to “Saldos del Mes,”
+the recovered `optTipo1` choice. Dynamic format values and the system-date
+print option remain unrepresented.
 [ctbala27.rs](../src/contabilidad/ctbala27.rs) compares analytical balances
 for two or three selected periods, keeping debit and credit balances separate.
 It supports the form's no-percentage mode only. Its
