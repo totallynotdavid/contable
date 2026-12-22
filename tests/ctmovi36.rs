@@ -171,6 +171,40 @@ impl Fixture {
             &self.general_tables,
         ]
     }
+
+    fn set_custom_conversion(&self) {
+        let mut reader = csv::Reader::from_path(&self.header).unwrap();
+        let headers = reader.headers().unwrap().clone();
+        let source = reader.records().next().unwrap().unwrap();
+        let conversion = [
+            ("conversion_type", "C"),
+            ("rate_date", ""),
+            ("rate_selection", ""),
+            ("custom_rate", "3.70"),
+        ];
+        let mut output_headers = csv::StringRecord::new();
+        let mut output_row = csv::StringRecord::new();
+        for (index, field) in headers.iter().enumerate() {
+            output_headers.push_field(field);
+            output_row.push_field(
+                conversion
+                    .iter()
+                    .find_map(|(name, value)| (*name == field).then_some(*value))
+                    .unwrap_or_else(|| source.get(index).unwrap()),
+            );
+        }
+        for (field, value) in conversion {
+            if !headers.iter().any(|header| header == field) {
+                output_headers.push_field(field);
+                output_row.push_field(value);
+            }
+        }
+        let mut writer = csv::Writer::from_writer(Vec::new());
+        writer.write_record(&output_headers).unwrap();
+        writer.write_record(&output_row).unwrap();
+        let bytes = writer.into_inner().unwrap();
+        fs::write(&self.header, bytes).unwrap();
+    }
 }
 
 impl Drop for Fixture {
@@ -292,6 +326,10 @@ fn ctmovi36_requires_general_tables_and_preserves_import_references() {
 
     for row in &rows {
         assert_eq!(
+            output_value(&headers, row, "legacy_dimport"),
+            output_value(&headers, row, "amount")
+        );
+        assert_eq!(
             output_value(&headers, row, "source_import_customs_declaration"),
             "DUA-0001"
         );
@@ -340,4 +378,41 @@ fn ctmovi36_requires_general_tables_and_preserves_import_references() {
     assert!(
         String::from_utf8_lossy(&rejected.stderr).contains("Table 86 has no liquidation type 01")
     );
+}
+
+#[test]
+fn ctmovi36_preserves_dimport_when_conversion_replaces_source_amount() {
+    let fixture = Fixture::new();
+    fixture.set_custom_conversion();
+    let prepared = run([
+        "ctmovi36",
+        "preparar-journal",
+        fixture.journal.to_str().unwrap(),
+    ]);
+    assert!(
+        prepared.status.success(),
+        "{}",
+        String::from_utf8_lossy(&prepared.stderr)
+    );
+    fs::write(&fixture.prepared_journal, prepared.stdout).unwrap();
+
+    let output = run(["ctmovi36".to_owned(), "generar".to_owned()]
+        .into_iter()
+        .chain(fixture.base_args())
+        .chain(["-".to_owned(), fixture.general_tables.display().to_string()]));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let rows = reader.records().map(Result::unwrap).collect::<Vec<_>>();
+    let expense = rows
+        .iter()
+        .find(|row| output_value(&headers, row, "account") == "630101")
+        .unwrap();
+    assert_eq!(output_value(&headers, expense, "legacy_dimport"), "100.00");
+    assert_eq!(output_value(&headers, expense, "mn_amount"), "100.00");
+    assert_eq!(output_value(&headers, expense, "us_amount"), "27.03");
 }
