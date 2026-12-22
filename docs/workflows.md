@@ -1895,6 +1895,8 @@ branch, but their exact configuration semantics are unverified. The command
 checks the purchase header's provider against the supplier file, then applies
 the same order, receipt, item, currency, and duplicate-posting checks as
 CTMOVI07. The purchase lines pass through the shared CTMOVI09 generator.
+The CLI regression in `tests/ctmovi31.rs` checks both SISPAG gate failures,
+generated order and receipt provenance, and source preservation.
 
 Manual §5.10.2 is marked “En desuso” and gives no workflow. Recovered CTMOVI31
 strings include a missing-SISPAG-provider error and a Table 93 account prompt;
