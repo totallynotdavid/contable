@@ -585,7 +585,12 @@ fn ctmovi62_registration_preserves_xanul_rows_and_zeroes_canonical_details() {
     let tables_path = fixture.path("general-tables.csv");
     let journal_output = fixture.path("journal-output.csv");
     let states_output = fixture.path("states-output.csv");
+    let general_tables_output = fixture.path("general-tables-output.csv");
     let voided_output = fixture.path("voided-sales.csv");
+    let configured_tables_path = fixture.path("configured-general-tables.csv");
+    let configured_journal_output = fixture.path("configured-journal-output.csv");
+    let configured_states_output = fixture.path("configured-states-output.csv");
+    let configured_voided_output = fixture.path("configured-voided-sales.csv");
 
     let template = run(&["ctmovi62", "plantilla"]);
     assert!(template.status.success());
@@ -637,9 +642,7 @@ fn ctmovi62_registration_preserves_xanul_rows_and_zeroes_canonical_details() {
 
     let mn_receivable = format!("{:<2}{:<7}{:<12}", "MN", "", "401001");
     let us_receivable = format!("{:<2}{:<7}{:<12}", "US", "", "401002");
-    let mn_mapping = format!("{:<9}{:<12}", "", "401001");
-    let us_mapping = format!("{:<9}{:<12}", "", "401002");
-    let income_mapping = format!("{:<9}{:<12}", "", "701001");
+    let income_mapping = format!("{:<8} {:<12}", "701001", "701001");
     let document_type = format!("{:<58}01", "Invoice");
     let mut tables = csv::Writer::from_path(&tables_path).unwrap();
     tables.write_record(["table", "code", "name"]).unwrap();
@@ -652,14 +655,13 @@ fn ctmovi62_registration_preserves_xanul_rows_and_zeroes_canonical_details() {
         ["56", "DOC01", "01       D"],
         ["56", "CTA01", mn_receivable.as_str()],
         ["56", "CTA02", us_receivable.as_str()],
-        ["56", "VEN01", mn_mapping.as_str()],
-        ["56", "VEN02", us_mapping.as_str()],
-        ["56", "VEN03", income_mapping.as_str()],
+        ["56", "VTA01", income_mapping.as_str()],
         ["56", "XANUL", "XANUL001"],
     ] {
         tables.write_record(row).unwrap();
     }
     tables.flush().unwrap();
+    let original_general_tables = fs::read_to_string(&tables_path).unwrap();
     fs::write(
         &accounts_path,
         concat!(
@@ -719,23 +721,104 @@ fn ctmovi62_registration_preserves_xanul_rows_and_zeroes_canonical_details() {
         journal_output.to_str().unwrap(),
         states_output.to_str().unwrap(),
     ];
-    let missing_sidecar = run(&base_args);
-    assert!(!missing_sidecar.status.success());
+
+    let mn_mapping = format!("{:<9}{:<12}", "", "401001");
+    let us_mapping = format!("{:<9}{:<12}", "", "401002");
+    let income_account_mapping = format!("{:<9}{:<12}", "", "701001");
+    let mut configured_tables = csv::Writer::from_path(&configured_tables_path).unwrap();
+    configured_tables
+        .write_record(["table", "code", "name"])
+        .unwrap();
+    for row in csv::Reader::from_path(&tables_path)
+        .unwrap()
+        .records()
+        .map(Result::unwrap)
+    {
+        configured_tables.write_record(row.iter()).unwrap();
+    }
+    for row in [
+        ["56", "VEN01", mn_mapping.as_str()],
+        ["56", "VEN02", us_mapping.as_str()],
+        ["56", "VEN03", income_account_mapping.as_str()],
+    ] {
+        configured_tables.write_record(row).unwrap();
+    }
+    configured_tables.flush().unwrap();
+
+    let mut configured_args = base_args.to_vec();
+    configured_args[13] = configured_tables_path.to_str().unwrap();
+    configured_args[14] = configured_journal_output.to_str().unwrap();
+    configured_args[15] = configured_states_output.to_str().unwrap();
+    configured_args.extend([
+        "--voided-sales-out",
+        configured_voided_output.to_str().unwrap(),
+    ]);
+    let configured_result = run(&configured_args);
     assert!(
-        String::from_utf8_lossy(&missing_sidecar.stderr)
-            .contains("XANUL sales rows require --voided-sales-out"),
+        configured_result.status.success(),
         "{}",
-        String::from_utf8_lossy(&missing_sidecar.stderr)
+        String::from_utf8_lossy(&configured_result.stderr)
+    );
+    assert!(configured_journal_output.exists());
+    assert!(!general_tables_output.exists());
+
+    let missing_general_tables = run(&base_args);
+    assert!(!missing_general_tables.status.success());
+    assert!(
+        String::from_utf8_lossy(&missing_general_tables.stderr).contains(
+            "sales defaults require --general-tables-out to preserve inserted Table 56 mappings"
+        ),
+        "{}",
+        String::from_utf8_lossy(&missing_general_tables.stderr)
     );
     assert!(!journal_output.exists());
+    assert!(!general_tables_output.exists());
 
     let mut args = base_args.to_vec();
+    args.extend([
+        "--general-tables-out",
+        general_tables_output.to_str().unwrap(),
+    ]);
+    let missing_voided_sales = run(&args);
+    assert!(!missing_voided_sales.status.success());
+    assert!(
+        String::from_utf8_lossy(&missing_voided_sales.stderr)
+            .contains("XANUL sales rows require --voided-sales-out"),
+        "{}",
+        String::from_utf8_lossy(&missing_voided_sales.stderr)
+    );
+    assert!(!journal_output.exists());
+    assert!(!general_tables_output.exists());
+
     args.extend(["--voided-sales-out", voided_output.to_str().unwrap()]);
     let result = run(&args);
     assert!(
         result.status.success(),
         "{}",
         String::from_utf8_lossy(&result.stderr)
+    );
+
+    let generated_general_tables = csv::Reader::from_path(&general_tables_output)
+        .unwrap()
+        .records()
+        .map(Result::unwrap)
+        .map(|row| (row[0].to_owned(), row[1].to_owned(), row[2].to_owned()))
+        .collect::<Vec<_>>();
+    for (code, account, name) in [
+        ("VEN01", "401001", "Cuentas por Cobrar Soles"),
+        ("VEN02", "401002", "Cuentas por Cobrar Dolares"),
+        ("VEN03", "701001", "Cuenta de Ingresos Ventas"),
+    ] {
+        let generated = generated_general_tables
+            .iter()
+            .find(|(table, generated_code, _)| table == "56" && generated_code == code)
+            .unwrap_or_else(|| panic!("missing generated Table 56 {code}"));
+        assert!(generated.2.contains(account), "{code}: {}", generated.2);
+        assert!(generated.2.contains(name), "{code}: {}", generated.2);
+    }
+    assert_eq!(
+        fs::read_to_string(&tables_path).unwrap(),
+        original_general_tables
     );
 
     let mut journal_reader = csv::Reader::from_path(&journal_output).unwrap();
