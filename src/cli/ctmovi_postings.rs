@@ -197,7 +197,7 @@ pub(super) fn ejecutar_ctmovi36(
         (Some(command), 4) if command == "preparar-journal" => {
             ctmovi36::preparar_journal(Path::new(&args[3]), io::stdout().lock())
         }
-        (Some(command), count) if command == "generar" && (17..=21).contains(&count) => {
+        (Some(command), count) if command == "generar" && (19..=21).contains(&count) => {
             let options = purchase_options(args, 17)?;
             ctmovi36::generar(
                 Path::new(&args[3]),
