@@ -2,8 +2,10 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     directory: PathBuf,
@@ -12,15 +14,18 @@ struct Fixture {
 }
 
 fn fixture() -> Fixture {
-    let directory = std::env::temp_dir().join(format!(
-        "contable-voucher-bimonetary-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&directory).unwrap();
+    let directory = loop {
+        let id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "contable-voucher-bimonetary-{}-{id}",
+            std::process::id()
+        ));
+        match fs::create_dir(&path) {
+            Ok(()) => break path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create fixture directory: {error}"),
+        }
+    };
     let periods = directory.join("periods.csv");
     let states = directory.join("states.csv");
     let journal = directory.join("journal.csv");
@@ -71,6 +76,12 @@ fn fixture() -> Fixture {
     }
 }
 
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
 fn bimoneda(
     fixture: &Fixture,
     start: &str,
@@ -81,6 +92,23 @@ fn bimoneda(
 ) -> Output {
     Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["comprobantes", "bimoneda"])
+        .arg(&fixture.states)
+        .arg(&fixture.journal)
+        .args(["01", start, end, signatures, mode, glosa])
+        .output()
+        .unwrap()
+}
+
+fn ctmovi28(
+    fixture: &Fixture,
+    start: &str,
+    end: &str,
+    signatures: &str,
+    mode: &str,
+    glosa: &str,
+) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctmovi28"])
         .arg(&fixture.states)
         .arg(&fixture.journal)
         .args(["01", start, end, signatures, mode, glosa])
@@ -136,11 +164,19 @@ fn selects_subjournal_range_and_renders_persisted_currency_amounts() {
     assert_eq!(&details[2][currency], "US");
     assert_eq!(&details[2][amount], "25.00");
 
+    let legacy_route = ctmovi28(&fixture, "000001", "000001", "3", "completa", "2");
+    assert!(
+        legacy_route.status.success(),
+        "{}",
+        String::from_utf8_lossy(&legacy_route.stderr)
+    );
+    assert_eq!(legacy_route.stdout, output.stdout);
+
     for mode in ["completa", "media"] {
         let mode_output = if mode == "completa" {
-            output.stdout.clone()
+            legacy_route.stdout.clone()
         } else {
-            let media = bimoneda(&fixture, "000001", "000001", "3", mode, "2");
+            let media = ctmovi28(&fixture, "000001", "000001", "3", mode, "2");
             assert!(
                 media.status.success(),
                 "{}",
@@ -164,7 +200,7 @@ fn selects_subjournal_range_and_renders_persisted_currency_amounts() {
 #[test]
 fn preserves_empty_ranges_and_rejects_invalid_options_or_changed_finalized_rows() {
     let fixture = fixture();
-    let empty = bimoneda(&fixture, "000003", "000004", "1", "completa", "0");
+    let empty = ctmovi28(&fixture, "000003", "000004", "1", "completa", "0");
     assert!(empty.status.success());
     assert!(String::from_utf8_lossy(&empty.stdout).contains("criteria,partial"));
 
@@ -173,7 +209,7 @@ fn preserves_empty_ranges_and_rejects_invalid_options_or_changed_finalized_rows(
         ("1", "full", "4"),
         ("1", "media", "-1"),
     ] {
-        let invalid = bimoneda(&fixture, "000001", "000001", signatures, mode, glosa);
+        let invalid = ctmovi28(&fixture, "000001", "000001", signatures, mode, glosa);
         assert!(!invalid.status.success());
         assert!(invalid.stdout.is_empty());
     }
@@ -184,7 +220,7 @@ fn preserves_empty_ranges_and_rejects_invalid_options_or_changed_finalized_rows(
         journal.replace("MN,101,D,100.00", "MN,101,D,99.00"),
     )
     .unwrap();
-    let changed = bimoneda(&fixture, "000001", "000001", "1", "completa", "4");
+    let changed = ctmovi28(&fixture, "000001", "000001", "1", "completa", "4");
     assert!(!changed.status.success());
     assert!(String::from_utf8_lossy(&changed.stderr).contains("changed since finalization"));
     assert!(changed.stdout.is_empty());
