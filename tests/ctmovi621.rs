@@ -191,6 +191,17 @@ fn ctmovi621_defaults_audit_values_to_the_local_save_time() {
 
     let date_format =
         time::format_description::parse_borrowed::<3>("[day]/[month]/[year]").unwrap();
+    let audit_values = |stamp: time::OffsetDateTime| {
+        let date = stamp.date().format(&date_format).unwrap();
+        let clock = stamp.time();
+        let hour = match clock.hour() % 12 {
+            0 => 12,
+            hour => hour,
+        };
+        (date, format!("{hour:02}:{:02}:", clock.minute()))
+    };
+    let before_values = audit_values(before);
+    let after_values = audit_values(after);
     let mut reader = csv::Reader::from_reader(updated.as_bytes());
     let headers = reader.headers().unwrap().clone();
     let code = headers.iter().position(|name| name == "TCOD").unwrap();
@@ -198,14 +209,14 @@ fn ctmovi621_defaults_audit_values_to_the_local_save_time() {
     let date = headers.iter().position(|name| name == "TDATE").unwrap();
     let time = headers.iter().position(|name| name == "THORA").unwrap();
     let rows = reader.records().collect::<Result<Vec<_>, _>>().unwrap();
-    let mut saved_at: Option<(time::Date, String)> = None;
+    let mut saved_at: Option<(String, String)> = None;
     for setting in ["VEN01", "VEN02", "VEN03"] {
         let row = rows
             .iter()
             .find(|row| row.get(code) == Some("56") && row.get(key) == Some(setting))
             .unwrap();
-        let saved_date = time::Date::parse(row.get(date).unwrap(), &date_format).unwrap();
-        assert!(saved_date == before.date() || saved_date == after.date());
+        let saved_date = row.get(date).unwrap().to_owned();
+        time::Date::parse(&saved_date, &date_format).unwrap();
         let saved_clock = row.get(time).unwrap();
         let clock_fields = saved_clock.split(':').collect::<Vec<_>>();
         assert_eq!(clock_fields.len(), 3);
@@ -214,12 +225,15 @@ fn ctmovi621_defaults_audit_values_to_the_local_save_time() {
         assert_eq!(clock_fields[2], "");
         assert!((1..=12).contains(&hour));
         assert!(minute <= 59);
-        if let Some((date, time)) = saved_at.as_ref() {
-            assert_eq!((saved_date, saved_clock), (*date, time.as_str()));
+        let saved_values = (saved_date, saved_clock.to_owned());
+        if let Some(values) = saved_at.as_ref() {
+            assert_eq!(&saved_values, values);
         } else {
-            saved_at = Some((saved_date, saved_clock.to_owned()));
+            saved_at = Some(saved_values);
         }
     }
+    let saved_at = saved_at.unwrap();
+    assert!(saved_at == before_values || saved_at == after_values);
 }
 
 #[test]
