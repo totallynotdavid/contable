@@ -10207,12 +10207,14 @@ format values, system-date output, and printed layout remain unverified.
 ## Compare annual general balances with CTBALA27
 
 The recovered `CTBALA27` form selects two or three periods and offers no
-percentages, base-100 percentages, or absolute and relative values. The
-`ctbala27` command compares two periods without percentages by default. Add
-`--third-period YYYY-MM` to compare three selected periods. Each period uses
-the shared analytical-balance workflow, and rows join by balance format and
-account. Debit and credit balances remain separate; an account missing from a
-period has blank amounts for that period.
+percentages, base-100 percentages, or absolute and relative values. Its captured
+`optPorcentaje(0)` control selects absolute and relative values by default.
+Those calculations are not implemented. The `ctbala27` command requires an
+explicit `none` value for its supported no-percentage comparison; this is not
+the recovered form default. Add `--third-period YYYY-MM` to compare three
+selected periods. Each period uses the shared analytical-balance workflow, and
+rows join by balance format and account. Debit and credit balances remain
+separate; an account missing from a period has blank amounts for that period.
 
 ```sh
 contable ctbala27 periods.csv states.csv journal.csv accounts.csv rates.csv \
@@ -10238,9 +10240,10 @@ typst compile --root / --input data=balance-comparativo.csv \
 Pass a cost-center CSV after `none` when required by the journal; pass `-` if
 there is no center file. Append `--references ANNEXES DOCUMENT_TYPES` after the
 center argument when those catalogs are needed. The Typst report labels each
-selected period's debit and credit columns. Base-100 and absolute/relative
-percentage calculations are not implemented. Legacy account selection, rubric
-mapping, formulas, signs, ordering, and printed layout remain unverified.
+selected period's debit and credit columns and marks parity partial. Base-100
+and absolute/relative percentage calculations are not implemented. Legacy
+account selection, rubric mapping, formulas, signs, ordering, and printed
+layout remain unverified.
 
 The selected month needs a `P` or `D` consolidation record. Choose Table `10`
 or `20`, currency `MN` or `US`, measure `S` for each month's ending balance or
