@@ -2,20 +2,24 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
 
+static NEXT_TEMP_DIR: AtomicU64 = AtomicU64::new(0);
+
 fn temp_dir() -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "contable-ctregu04-fixed-destinations-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&path).unwrap();
-    path
+    loop {
+        let path = std::env::temp_dir().join(format!(
+            "contable-ctregu04-fixed-destinations-{}-{}",
+            std::process::id(),
+            NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::create_dir(&path) {
+            Ok(()) => return path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create {}: {error}", path.display()),
+        }
+    }
 }
 
 fn cli(args: &[&str]) -> Output {
@@ -82,6 +86,56 @@ fn regularization_voucher_keeps_fixed_destinations_for_monthly_consolidation() {
     fs::write(&states, "date,subjournal,voucher,status,finalized_hash\n").unwrap();
     fs::write(&subjournals, "code,name\n55,Exchange difference\n").unwrap();
     fs::write(&rates, "date,currency,buy,sell\n2024-03-01,US,3.70,3.80\n").unwrap();
+
+    let inputs_before =
+        [&candidates, &journal, &accounts, &parameters].map(|path| fs::read(path).unwrap());
+    let single = cli(&[
+        "ctregu04",
+        "generar-asiento",
+        candidates.to_str().unwrap(),
+        journal.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        parameters.to_str().unwrap(),
+        "2024-03-31",
+        "US",
+    ]);
+    assert!(
+        single.status.success(),
+        "{}",
+        String::from_utf8_lossy(&single.stderr)
+    );
+    let mut single_reader = csv::Reader::from_reader(single.stdout.as_slice());
+    let headers = single_reader.headers().unwrap().clone();
+    let rows = single_reader
+        .records()
+        .map(Result::unwrap)
+        .collect::<Vec<_>>();
+    let field = |name: &str| headers.iter().position(|header| header == name).unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(rows.iter().any(|row| {
+        row.get(field("date")) == Some("2024-03-31")
+            && row.get(field("subjournal")) == Some("55")
+            && row.get(field("voucher")) == Some("030001")
+            && row.get(field("account")) == Some("120101")
+            && row.get(field("side")) == Some("H")
+            && row.get(field("us_amount")) == Some("10.00")
+    }));
+    assert!(rows.iter().any(|row| {
+        row.get(field("account")) == Some("676101")
+            && row.get(field("side")) == Some("D")
+            && row.get(field("us_amount")) == Some("10.00")
+    }));
+    for (path, before) in [&candidates, &journal, &accounts, &parameters]
+        .into_iter()
+        .zip(inputs_before)
+    {
+        assert_eq!(
+            fs::read(path).unwrap(),
+            before,
+            "changed {}",
+            path.display()
+        );
+    }
 
     let generated_dir = dir.join("generated-vouchers");
     let generated = cli(&[

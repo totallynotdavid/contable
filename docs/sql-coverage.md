@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 201 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 181 are indexed and 221 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 202 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 182 are indexed and 220 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTELIM01 is indexed as partial. The SQL menu calls it “Eliminación Masiva de
@@ -767,6 +767,15 @@ spacing/detail choices, emitted account and document fields, separate MN/US
 totals, and unchanged candidate/voucher inputs. It compiles the Typst report
 and checks rendered text. SQL selection, exact printed layout, and populated
 legacy comparison remain unverified.
+
+The menu maps CTREGU04 to exchange-regularization voucher generation. Manual
+§5.14.2 pp.179–180 and the recovered form describe posting to subjournal 55.
+The `ctregu04 generar-asiento` route emits a selected-currency voucher, and
+`generar-asientos` writes templates for candidate currencies with the manual's
+US and MN voucher numbers. Direct CLI tests check source and offset lines and
+fixed-destination consolidation. Currency selection from the complete journal,
+legacy posting signs and aggregation, exact ordering, SQL/DBF persistence, and
+populated legacy comparison remain unverified.
 
 The SQL menu maps `CTCUEN05` to FASB 52 adjustment-account maintenance. The
 `ctcuen05` route exposes the existing typed Table 58 configuration commands;
