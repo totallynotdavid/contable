@@ -272,7 +272,9 @@ dataset and its catalogs, producing complete new journal and state CSV
 snapshots. The same CTMOVI37 identifier in the CTMENUW decompile names a
 voucher-detail form and does not verify this SQL workflow. Existing-file
 replacement, destination-unit lookup, SQL persistence, and populated legacy
-comparison remain unverified.
+comparison remain unverified. The exact `ctmovi37` CLI tests check month and
+inclusive voucher-range selection, finalized-hash rejection, destination
+loading, invalid destination accounts, and source preservation.
 
 The SQL menu maps CTAJU01 to ACM adjustment-account maintenance. The `ctaju01`
 route imports CAJ01 rows, keeps the B/N/F account pairs in CSV, and supports
