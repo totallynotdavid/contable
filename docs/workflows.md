@@ -6092,11 +6092,22 @@ cost-center and annex files follow the month. The
 The recovered SQL form has additional reconciliation controls and state. See
 the [SQL coverage entry](sql-coverage.csv) for this route's limits.
 
-The recovered SQL `frmCTCONP02` form has a locked next-reconciliation number,
-a search button, and a grid. `ctconp02 consultar HISTORY [QUERY]` searches the
-shared history by bank, month, run, or statement and emits the matching rows
-with the next run number. The SQL grid's field binding, order, and layout
-remain unverified.
+The recovered `frmCTCONP02` form reads `CL_CONNRO` for its locked next-number
+field. Its grid reads `CO_CONTIP`, `CO_CONNRO`, `CO_CONFEC`, `DTOC(CO_CONPRO)`,
+`CO_HORAI`, `CO_HORAF`, and `CO_USER` in that order
+(`decompiled.vb:431929-431932,432086-432092`). The public route takes a
+one-row `NEXT_CONTROL` CSV with `next_reconciliation` and a `HISTORY` CSV with
+`operation,number,closing_date,process_date,start_time,end_time,user`:
+
+```sh
+contable ctconp02 consultar next-control.csv control-history.csv [QUERY]
+```
+
+The output is one CSV with a `NEXT` row carrying the locked number, followed by
+`HISTORY` rows for the grid. An optional query performs a case-insensitive
+substring filter over the displayed history fields. The route preserves both
+input files and history CSV order. Search matching, result ordering, native
+DBF-to-CSV mapping, and populated-result parity remain unverified.
 
 The recovered SQL `frmCTCONP03` form exposes consultation, search, and modify
 controls over accumulated movements. `ctconp03 corregir` accepts the movement
@@ -6166,8 +6177,9 @@ pending rows carried from the previous definitive month. A definitive run must
 follow the bank's latest definitive month; use `comparar` with the history file
 for repeatable preliminary previews that include those pending rows.
 
-List definitive runs and search the control history by a bank, month, run, or
-statement substring:
+List definitive runs and search the normalized reconciliation history by a
+bank, month, run, or statement substring. This generic history summary is
+separate from the recovered CTCONP02 control grid described above:
 
 ```sh
 contable conciliacion control consultar reconciliation-history.csv \

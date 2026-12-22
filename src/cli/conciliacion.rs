@@ -14,7 +14,7 @@ const CTCONE05_USAGE: &str = "contable ctcone05 situacion BANK_ACCOUNTS DOCUMENT
 const CTCONE12_USAGE: &str = "contable ctcone12 consultar BANK_ACCOUNTS STATEMENTS BANK NUMBER | contable ctcone12 buscar BANK_ACCOUNTS STATEMENTS QUERY";
 const CTCONE13_USAGE: &str = "contable ctcone13 relacion BANK_ACCOUNTS STATEMENTS numero|banco RANGE_START RANGE_END DATE_START DATE_END MN|US|-";
 const CTCONP01_USAGE: &str = "contable ctconp01 JOURNAL ACCOUNTS BANK_ACCOUNTS DOCUMENT_TYPES YYYY-MM [COST_CENTERS|-] [ANNEXES|-]";
-const CTCONP02_USAGE: &str = "contable ctconp02 consultar HISTORY [QUERY]";
+const CTCONP02_USAGE: &str = "contable ctconp02 consultar NEXT_CONTROL HISTORY [QUERY]";
 const CTCONP03_USAGE: &str = "contable ctconp03 corregir MOVEMENTS DOCUMENT_TYPES BANK YYYY-MM DATE SUBJOURNAL VOUCHER SEQUENCE DOCUMENT_TYPE|- DOCUMENT_NUMBER|- DOCUMENT_DATE|-";
 const CTCONP04_USAGE: &str = "contable ctconp04 comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] [DATE_MODE:1|2] | contable ctconp04 definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] [DATE_MODE:1|2]";
 const CTCONP05_USAGE: &str =
@@ -250,13 +250,14 @@ fn ejecutar_ctconp01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
 }
 
 fn ejecutar_ctconp02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    if !matches!(args.len(), 4 | 5) || args[2] != "consultar" {
+    if !matches!(args.len(), 5 | 6) || args[2] != "consultar" {
         return Err(CTCONP02_USAGE.into());
     }
     contabilidad::conciliacion::ctconp02::consultar_control(
         Path::new(&args[3]),
+        Path::new(&args[4]),
         &args
-            .get(4)
+            .get(5)
             .map(|query| query.to_string_lossy().into_owned())
             .unwrap_or_default(),
         io::stdout().lock(),
@@ -604,7 +605,7 @@ fn estado_conciliacion_con_alias(
     let text = |index: usize| args[index].to_string_lossy().into_owned();
     let result = match args.get(2).and_then(|verb| verb.to_str()) {
         Some("control") if matches!(args.len(), 5 | 6) && args[3] == "consultar" => {
-            contabilidad::conciliacion::ctconp02::consultar_control(
+            contabilidad::conciliacion::estado::consultar_control(
                 Path::new(&args[4]),
                 &args
                     .get(5)
