@@ -1938,9 +1938,12 @@ account fields because the complete legacy DBF field set is not recovered.
 opening-entry path for a new chart. It accepts an explicit CSV equivalence map,
 checks the recovered account-type, annex, currency, and balance-level
 constraints, then groups prior balances by the mapped account's controls before
-writing the normal opening template. It reuses CTMOVI25's consolidation,
-closing-order, and voucher-balance checks. The legacy equivalence DBF is not
-imported, and exact grouping and output parity remain unverified.
+writing the opening template. Its registration commands use the voucher
+numbering and registration functions in `comprobantes.rs` to write new journal,
+pending-state, and numbering CSVs for the combined or per-currency entry mode.
+It reuses CTMOVI25's consolidation, closing-order, and voucher-balance checks.
+The legacy equivalence DBF is not imported, and exact grouping and output
+parity remain unverified.
 
 [ctutil50.rs](../src/contabilidad/ctutil50.rs) audits normalized account
 references from the thirteen parameter groups named by the recovered CTUTIL50
