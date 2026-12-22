@@ -497,8 +497,9 @@ The report reads the selected MN or US amount from either `currency,amount` or
 groups by the selected account prefix, and emits the month-end net balance. The
 CSV preserves cents. `S` or `N` controls only displayed decimals. Vertical
 percentages use the net total for the month; horizontal percentages use each
-account's total over the selected months. The recovered form also exposes
-spacing and a title.
+account's total over the selected months. The command validates every active
+journal row's date, account, side, and currency amounts before applying report
+filters. The recovered form also exposes spacing and a title.
 Opening balances, status filters, the legacy grouping and percentage formulas,
 and printed layout still need comparison with populated CONCAR output.
 

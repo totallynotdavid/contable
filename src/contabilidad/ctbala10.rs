@@ -95,23 +95,29 @@ pub fn emitir(
         if !comprobantes::valid_date(date_value) {
             return Err(format!("journal row {} has an invalid date", index + 2).into());
         }
-        if date_value
-            .get(..7)
-            .is_none_or(|period| period > selection.month_end)
-            || !amounts.has_amount_for_currency_trimmed(&row, selection.currency)
-        {
-            continue;
-        }
         let account_code = row[account].trim();
-        if account_code < selection.account_start || account_code > selection.account_end {
-            continue;
-        }
         let account_name = account_names.get(account_code).ok_or_else(|| {
             format!(
                 "journal row {} uses unknown account {account_code}",
                 index + 2
             )
         })?;
+        let (mn_amount, us_amount) = amounts.both_trimmed(&row, index + 2)?;
+        let amount = if selection.currency == "MN" {
+            mn_amount
+        } else {
+            us_amount
+        };
+        let signed_amount = signed_amount(row[side].trim(), amount)?;
+        let Some(period) = date_value.get(..7) else {
+            return Err(format!("journal row {} has an invalid date", index + 2).into());
+        };
+        if period > selection.month_end
+            || account_code < selection.account_start
+            || account_code > selection.account_end
+        {
+            continue;
+        }
         let group_code = if digits == 0 {
             account_code.to_owned()
         } else {
@@ -121,10 +127,6 @@ pub fn emitir(
             .get(&group_code)
             .cloned()
             .unwrap_or_else(|| format!("Grupo contable {group_code}"));
-        let amount = amounts
-            .amount_for_currency_if_present_trimmed(&row, selection.currency, index + 2)?
-            .ok_or_else(|| format!("journal row {} has no selected currency amount", index + 2))?;
-        let signed_amount = signed_amount(row[side].trim(), amount)?;
         let balance = balances.entry(group_code).or_default();
         if balance.name.is_empty() {
             balance.name = if digits == 0 {
@@ -133,7 +135,6 @@ pub fn emitir(
                 group_name
             };
         }
-        let period = &date_value[..7];
         if period < selection.month_start {
             balance.opening = balance
                 .opening

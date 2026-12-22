@@ -232,6 +232,9 @@ fn emitir_ctbala04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctbala10(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 14 {
+        return Err(format!("usage: {CTBALA10_USAGE}").into());
+    }
     let decimals = yes_no(&args[10], "decimals")?;
     contabilidad::ctbala10::emitir(
         Path::new(&args[2]),
@@ -9241,7 +9244,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ctbala27(&args)
     } else if args.len() == 14 && args[1] == "ctbala04" {
         emitir_ctbala04(&args)
-    } else if args.len() == 14 && args[1] == "ctbala10" {
+    } else if args.get(1).is_some_and(|command| command == "ctbala10") {
         emitir_ctbala10(&args)
     } else if matches!(args.len(), 20..=23) && args[1] == "ctgraf01" {
         emitir_ctgraf01(&args)
