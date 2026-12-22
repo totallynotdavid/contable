@@ -163,6 +163,32 @@ fn balance_ocho_report(
     command.output().unwrap()
 }
 
+fn ctbala18_report(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    account_start: &str,
+    account_end: &str,
+    currency: &str,
+) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctbala18"])
+        .arg(periods)
+        .arg(states)
+        .arg(journal)
+        .arg(accounts)
+        .arg(rates)
+        .arg(month)
+        .arg(account_start)
+        .arg(account_end)
+        .arg(currency)
+        .output()
+        .unwrap()
+}
+
 fn sumas_saldos_report(
     periods: &Path,
     states: &Path,
@@ -669,6 +695,110 @@ fn trial_balance_reports_require_consolidation_and_preserve_sources() {
     );
     assert!(expected_eight.status.success());
     assert_eq!(eight_csv, String::from_utf8(expected_eight.stdout).unwrap());
+    let ctbala18_mn = ctbala18_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-02", "101", "201", "MN",
+    );
+    assert!(
+        ctbala18_mn.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctbala18_mn.stderr)
+    );
+    let ctbala18_mn_csv = String::from_utf8(ctbala18_mn.stdout).unwrap();
+    assert_eq!(
+        ctbala18_mn_csv,
+        concat!(
+            "account,name,type,currency,debit,credit,debit_balance,credit_balance\n",
+            "101,Cash,A,MN,140.00,0.00,140.00,0.00\n",
+            "201,Liability,P,MN,0.00,100.00,0.00,100.00\n",
+        )
+    );
+    let ctbala18_us = ctbala18_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-02", "101", "201", "US",
+    );
+    assert!(
+        ctbala18_us.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctbala18_us.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(ctbala18_us.stdout).unwrap(),
+        concat!(
+            "account,name,type,currency,debit,credit,debit_balance,credit_balance\n",
+            "101,Cash,A,US,10.00,0.00,10.00,0.00\n",
+            "201,Liability,P,US,0.00,10.00,0.00,10.00\n",
+        )
+    );
+    let ctbala18_invalid_currency = ctbala18_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-02", "101", "201", "-",
+    );
+    assert!(!ctbala18_invalid_currency.status.success());
+    assert!(
+        String::from_utf8_lossy(&ctbala18_invalid_currency.stderr)
+            .contains("currency must be MN or US")
+    );
+    let unselected_journal = dir.join("ctbala18-unselected-pending.csv");
+    let mut unselected_journal_data = String::from_utf8(journal_input.clone()).unwrap();
+    unselected_journal_data.push_str("2024-02-03,01,000099,MN,301,D,1.00\n");
+    fs::write(&unselected_journal, unselected_journal_data).unwrap();
+    let unselected_pending = ctbala18_report(
+        &periods,
+        &states,
+        &unselected_journal,
+        &accounts,
+        &rates,
+        "2024-02",
+        "101",
+        "201",
+        "MN",
+    );
+    assert!(!unselected_pending.status.success());
+    assert!(unselected_pending.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&unselected_pending.stderr)
+            .contains("missing status for voucher 01/000099")
+    );
+    let ctbala18_data = dir.join("ctbala18.csv");
+    let ctbala18_pdf = dir.join("ctbala18.pdf");
+    fs::write(&ctbala18_data, &ctbala18_mn_csv).unwrap();
+    let ctbala18_render = compile_ocho_report(&ctbala18_data, "2024-02", "MN", &ctbala18_pdf);
+    assert!(
+        ctbala18_render.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctbala18_render.stderr)
+    );
+    let ctbala18_text = pdf_text(&ctbala18_pdf);
+    for expected in [
+        "Balance de comprobación a 8 dígitos",
+        "Período consolidado: 2024-02 · Moneda: MN",
+        "Cuenta principal: 10",
+        "Cuenta principal: 20",
+        "140.00",
+        "100.00",
+        "la paridad de cálculos y presentación con CONCAR no está verificada",
+    ] {
+        assert!(
+            ctbala18_text.contains(expected),
+            "missing {expected:?} in {ctbala18_text}"
+        );
+    }
+    let group_10 = ctbala18_text.find("Cuenta principal: 10").unwrap();
+    let account_101 = ctbala18_text.find("101").unwrap();
+    let cash = ctbala18_text.find("Cash").unwrap();
+    let group_20 = ctbala18_text.find("Cuenta principal: 20").unwrap();
+    let account_201 = ctbala18_text.find("201").unwrap();
+    let liability = ctbala18_text.find("Liability").unwrap();
+    assert!(
+        group_10 < account_101
+            && account_101 < cash
+            && cash < group_20
+            && group_20 < account_201
+            && account_201 < liability
+    );
+    assert_eq!(fs::read(&periods).unwrap(), period_input);
+    assert_eq!(fs::read(&states).unwrap(), state_input);
+    assert_eq!(fs::read(&journal).unwrap(), journal_input);
+    assert_eq!(fs::read(&accounts).unwrap(), account_input);
+    assert_eq!(fs::read(&rates).unwrap(), rate_input);
     let eight_with_centers = balance_ocho_report(
         &periods,
         &states,
