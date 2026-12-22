@@ -5501,6 +5501,7 @@ const COMPROBANTES_BANCOS_USAGE: &str = "contable comprobantes bancos generar RE
 const CTMANB01_USAGE: &str = "contable ctmanb01 movimientos|detalles inicializar|importar|agregar|modificar|eliminar|consultar ...";
 const CTMANB04_USAGE: &str = "contable ctmanb04 RECEIPT CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS MOVEMENTS DETAILS SUBJOURNALS BANK_SUBJOURNALS DOCUMENT_TYPES RATES";
 const COMPROBANTES_CHEQUES_USAGE: &str = "contable comprobantes cheques generar RECEIPT DETAILS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
+const CTCHEQ01_USAGE: &str = "contable ctcheq01 generar RECEIPT.csv DETAILS.csv JOURNAL.csv ACCOUNTS.csv BANK_ACCOUNTS.csv SUBJOURNALS.csv DOCUMENT_TYPES.csv RATES.csv";
 const COMPROBANTES_CHEQUES_AUTO_USAGE: &str = "contable comprobantes cheques-auto conceptos inicializar | importar CTG_CSV ACCOUNTS | aplicar-equivalencias CONCEPTS CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | agregar|modificar CONCEPTS ACCOUNTS CODE ACCOUNT D|H NAME | eliminar CONCEPTS ACCOUNTS CODE | consultar CONCEPTS ACCOUNTS [QUERY] | contable comprobantes cheques-auto generar RECEIPT DETAILS CONCEPTS JOURNAL ACCOUNTS BANK_ACCOUNTS SUBJOURNALS DOCUMENT_TYPES RATES";
 const ESTADO_CONCILIACION_USAGE: &str = "contable conciliacion comparar BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT [MANUAL_PAIRS|-] [HISTORY|-] [INITIAL_ENTRIES|-] [DATE_MODE:1|2] | contable conciliacion definitivo BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS STATEMENT_MOVEMENTS ACCOUNTING_MOVEMENTS BANK STATEMENT HISTORY [MANUAL_PAIRS|-] [INITIAL_ENTRIES|-] [DATE_MODE:1|2] | contable conciliacion control consultar HISTORY [QUERY] | contable conciliacion reporte-documentos carga-inicial ENTRIES BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos pendientes MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos estado-cuenta BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY BANK_START BANK_END DATE_START DATE_END | contable conciliacion reporte-documentos manuales COMPARISON BANK_START BANK_END DATE_START DATE_END | contable conciliacion reportes cancelacion-documentos HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes movimiento-contable-bancario PERIODS STATES JOURNAL ACCOUNTS RATES BANK_ACCOUNTS MN|US [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES] | contable conciliacion reportes resumen-conciliacion HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-comparativo HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion reportes pendientes-rubro HISTORY BANK_ACCOUNTS MN|US BANK_START BANK_END | contable conciliacion consultas movimiento-contable-banco MOVEMENTS HISTORY [QUERY] | contable conciliacion consultas movimientos-estado-banco BANK_ACCOUNTS DOCUMENT_TYPES STATEMENTS MOVEMENTS HISTORY [QUERY] | contable conciliacion transferir-pendientes HISTORY BANK TARGET_YEAR | contable conciliacion desconciliar HISTORY BANK ultima|todas KEEP_MANUAL:S|N | contable conciliacion manuales exportar HISTORY BANK STATEMENT";
 const SUNAT_CPE_USAGE: &str = "contable sunat cpe consultar RUC TYPE SERIES NUMBER DD/MM/YYYY AMOUNT | contable sunat cpe consultar-soap ISSUER_RUC TYPE SERIES NUMBER RECIPIENT_TYPE RECIPIENT_NUMBER DD/MM/YYYY AMOUNT AUTHORIZATION";
@@ -5652,15 +5653,29 @@ fn comprobantes_cheques(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::
     if args.len() != 12 || args[3] != "generar" {
         return Err(COMPROBANTES_CHEQUES_USAGE.into());
     }
+    generar_comprobante_cheque(args, 4)
+}
+
+fn ctcheq01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    if args.len() != 11 || args[2] != "generar" {
+        return Err(CTCHEQ01_USAGE.into());
+    }
+    generar_comprobante_cheque(args, 3)
+}
+
+fn generar_comprobante_cheque(
+    args: &[std::ffi::OsString],
+    first_path: usize,
+) -> Result<(), Box<dyn std::error::Error>> {
     contabilidad::ctcheq01::generar(
-        Path::new(&args[4]),
-        Path::new(&args[5]),
-        Path::new(&args[6]),
-        Path::new(&args[7]),
-        Path::new(&args[8]),
-        Path::new(&args[9]),
-        Path::new(&args[10]),
-        Path::new(&args[11]),
+        Path::new(&args[first_path]),
+        Path::new(&args[first_path + 1]),
+        Path::new(&args[first_path + 2]),
+        Path::new(&args[first_path + 3]),
+        Path::new(&args[first_path + 4]),
+        Path::new(&args[first_path + 5]),
+        Path::new(&args[first_path + 6]),
+        Path::new(&args[first_path + 7]),
         io::stdout().lock(),
     )
 }
@@ -9029,6 +9044,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         )
     } else if args.len() >= 5 && args[1] == "comprobantes" && args[2] == "bancos" {
         comprobantes_bancos(&args)
+    } else if args.len() >= 2 && args[1] == "ctcheq01" {
+        ctcheq01(&args)
     } else if args.len() >= 5 && args[1] == "comprobantes" && args[2] == "cheques" {
         comprobantes_cheques(&args)
     } else if args.len() >= 5 && args[1] == "comprobantes" && args[2] == "cheques-auto" {
@@ -10303,6 +10320,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {CTMOVI05_USAGE}");
         eprintln!("       {COMPROBANTES_BANCOS_USAGE}");
         eprintln!("       {COMPROBANTES_CHEQUES_USAGE}");
+        eprintln!("       {CTCHEQ01_USAGE}");
         eprintln!("       {COMPROBANTES_CHEQUES_AUTO_USAGE}");
         eprintln!("       contable honorarios inicializar");
         eprintln!(

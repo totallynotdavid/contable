@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 182 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 162 are indexed and 240 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 183 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 163 are indexed and 239 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTPLAN01 to main chart maintenance. A direct CLI regression
@@ -685,6 +685,16 @@ interprets the range and two/three-digit selector as applying to center-account
 codes and their prefixes. Period-field mapping, range target, prefix grouping,
 net formulas, opening balances, consolidation, SQL persistence, and legacy
 layout remain unverified.
+
+The SQL menu maps `CTCHEQ01` to manual cheque entry (§5.9.1, p.145). Its
+`ctcheq01 generar` route builds a bank credit line and counter-account lines,
+checks the cheque number against the journal, applies selected-currency
+conversion, and validates MN and US balances. A direct CLI regression checks
+those postings, four-digit sequences, duplicate rejection, source preservation,
+and the existing `comprobantes cheques generar` alias. The manual form does not
+expose the Table 15 bank-document type required by the CSV workflow; exact
+legacy mapping, cheque clearing and printing, SQL persistence, and
+populated-result parity remain open.
 
 The SQL menu's `CTCHEQ07` route exposes CSV bank-account maintenance from §4.8
 and an explicit command to synchronize active bank codes, descriptions, and
