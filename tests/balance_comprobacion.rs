@@ -101,6 +101,34 @@ fn balance_monedas_report(
     command.output().unwrap()
 }
 
+fn ctbala09_report(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    month: &str,
+    account_start: &str,
+    account_end: &str,
+    include_exchange_rate: bool,
+) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+    command
+        .args(["ctbala09"])
+        .arg(periods)
+        .arg(states)
+        .arg(journal)
+        .arg(accounts)
+        .arg(rates)
+        .arg(month)
+        .arg(account_start)
+        .arg(account_end);
+    if include_exchange_rate {
+        command.arg("--exchange-rate");
+    }
+    command.output().unwrap()
+}
+
 fn balance_ocho_report(
     periods: &Path,
     states: &Path,
@@ -191,6 +219,28 @@ fn compile_monedas_report(data: &Path, month: &str, pdf: &Path) -> Output {
         .unwrap()
 }
 
+fn compile_monedas_report_with_spacing(
+    data: &Path,
+    month: &str,
+    spacing: &str,
+    pdf: &Path,
+) -> Output {
+    Command::new("typst")
+        .args(["compile", "--root", "/", "--input"])
+        .arg(format!("data={}", data.display()))
+        .arg("--input")
+        .arg(format!("month={month}"))
+        .arg("--input")
+        .arg(format!("spacing={spacing}"))
+        .arg(format!(
+            "{}/reports/balance-comprobacion-monedas.typ",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .arg(pdf)
+        .output()
+        .unwrap()
+}
+
 fn compile_ocho_report(data: &Path, month: &str, currency: &str, pdf: &Path) -> Output {
     Command::new("typst")
         .args(["compile", "--root", "/", "--input"])
@@ -267,8 +317,32 @@ fn pdf_text(pdf: &Path) -> String {
     String::from_utf8(output.stdout).unwrap()
 }
 
+fn pdf_word_y(pdf: &Path, word: &str) -> f64 {
+    let output = Command::new("pdftotext")
+        .args(["-bbox"])
+        .arg(pdf)
+        .arg("-")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let bbox = String::from_utf8(output.stdout).unwrap();
+    let marker = format!(">{word}</word>");
+    let line = bbox
+        .lines()
+        .find(|line| line.contains(&marker))
+        .unwrap_or_else(|| panic!("missing {word:?} in PDF bounding boxes"));
+    line.split_once("yMin=\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .and_then(|(value, _)| value.parse().ok())
+        .unwrap_or_else(|| panic!("missing yMin for {word:?} in {line}"))
+}
+
 #[test]
-fn emits_cumulative_balances_only_after_consolidation() {
+fn trial_balance_reports_require_consolidation_and_preserve_sources() {
     let dir = temp_dir("contable-balance");
     let periods = dir.join("periods.csv");
     let states = dir.join("states.csv");
@@ -802,15 +876,86 @@ fn emits_cumulative_balances_only_after_consolidation() {
     );
     let currencies_with_exchange_rate_csv =
         String::from_utf8(currencies_with_exchange_rate.stdout).unwrap();
+    let expected_currencies_with_exchange_rate = concat!(
+        "account,name,type,mn_debit,mn_credit,mn_debit_balance,mn_credit_balance,us_debit,us_credit,us_debit_balance,us_credit_balance,exchange_rate\n",
+        "101,Cash,A,140.00,0.00,140.00,0.00,10.00,0.00,10.00,0.00,14.0000\n",
+        "201,Liability,P,0.00,100.00,0.00,100.00,0.00,10.00,0.00,10.00,10.0000\n",
+        "301,Sales,G,0.00,40.00,0.00,40.00,0.00,0.00,0.00,0.00,\n",
+    );
     assert_eq!(
         currencies_with_exchange_rate_csv,
+        expected_currencies_with_exchange_rate
+    );
+    let ctbala09_range = ctbala09_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-02", "101", "201", false,
+    );
+    assert!(
+        ctbala09_range.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctbala09_range.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(ctbala09_range.stdout).unwrap(),
         concat!(
-            "account,name,type,mn_debit,mn_credit,mn_debit_balance,mn_credit_balance,us_debit,us_credit,us_debit_balance,us_credit_balance,exchange_rate\n",
-            "101,Cash,A,140.00,0.00,140.00,0.00,10.00,0.00,10.00,0.00,14.0000\n",
-            "201,Liability,P,0.00,100.00,0.00,100.00,0.00,10.00,0.00,10.00,10.0000\n",
-            "301,Sales,G,0.00,40.00,0.00,40.00,0.00,0.00,0.00,0.00,\n",
+            "account,name,type,mn_debit,mn_credit,mn_debit_balance,mn_credit_balance,us_debit,us_credit,us_debit_balance,us_credit_balance\n",
+            "101,Cash,A,140.00,0.00,140.00,0.00,10.00,0.00,10.00,0.00\n",
+            "201,Liability,P,0.00,100.00,0.00,100.00,0.00,10.00,0.00,10.00\n",
         )
     );
+    let ctbala09_with_rate = ctbala09_report(
+        &periods, &states, &journal, &accounts, &rates, "2024-02", "101", "301", true,
+    );
+    assert!(
+        ctbala09_with_rate.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctbala09_with_rate.stderr)
+    );
+    let ctbala09_csv = String::from_utf8(ctbala09_with_rate.stdout).unwrap();
+    assert_eq!(ctbala09_csv, expected_currencies_with_exchange_rate);
+    assert_eq!(fs::read(&periods).unwrap(), period_input);
+    assert_eq!(fs::read(&states).unwrap(), state_input);
+    assert_eq!(fs::read(&journal).unwrap(), journal_input);
+    assert_eq!(fs::read(&accounts).unwrap(), account_input);
+    assert_eq!(fs::read(&rates).unwrap(), rate_input);
+    let ctbala09_data = dir.join("ctbala09.csv");
+    let one_line_pdf = dir.join("ctbala09-one-line.pdf");
+    let two_line_pdf = dir.join("ctbala09-two-line.pdf");
+    fs::write(&ctbala09_data, &ctbala09_csv).unwrap();
+    for (spacing, pdf) in [("1", &one_line_pdf), ("2", &two_line_pdf)] {
+        let rendered = compile_monedas_report_with_spacing(&ctbala09_data, "2024-02", spacing, pdf);
+        assert!(
+            rendered.status.success(),
+            "{}",
+            String::from_utf8_lossy(&rendered.stderr)
+        );
+        let text = pdf_text(pdf);
+        for expected in [
+            "Saldos en dólares y moneda nacional",
+            "Período consolidado: 2024-02",
+            &format!("Espaciado: {spacing}"),
+            "Cash",
+            "Liability",
+            "Sales",
+            "14.0000",
+            "la paridad de cálculos y presentación con CONCAR no está verificada",
+        ] {
+            assert!(text.contains(expected), "missing {expected:?} in {text}");
+        }
+        assert!(text.find("Cash").unwrap() < text.find("Liability").unwrap());
+        assert!(text.find("Liability").unwrap() < text.find("Sales").unwrap());
+    }
+    assert!(
+        pdf_word_y(&two_line_pdf, "Liability") > pdf_word_y(&one_line_pdf, "Liability"),
+        "two-line spacing did not increase the rendered row position"
+    );
+    let invalid_spacing = compile_monedas_report_with_spacing(
+        &ctbala09_data,
+        "2024-02",
+        "3",
+        &dir.join("ctbala09-invalid-spacing.pdf"),
+    );
+    assert!(!invalid_spacing.status.success());
+    assert!(String::from_utf8_lossy(&invalid_spacing.stderr).contains("expected 1 or 2 lines"));
     let currencies_with_centers = balance_monedas_report(
         &periods,
         &states,
