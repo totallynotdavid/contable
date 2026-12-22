@@ -447,12 +447,15 @@ exact account selection, subtotals, sign presentation, legacy arithmetic, and
 printed layout remain unverified.
 
 The recovered SQL form maps CTBALA40, “Análisis del Balance General Anual,”
-to the twelve-month general-balance report. It selects month, currency, balance
-format, and ending balance or monthly movement. The `ctbala40` command requires
-an explicit Table 10 or 20 because the recovered form does not expose its
-format values. It also requires an explicit 80- or 132-column output form. The
-system date option is not represented. SQL filters, printed layout, and
-populated-result comparison remain unverified.
+to the twelve-month general-balance report. Its `optTipo1` radio defaults to
+“Saldos del Mes”; the exact `ctbala40` route now uses that default when the
+measure is omitted before the required 80- or 132-column form. The route
+regression checks its default and explicit movement mode in MN and US, exact
+CSV values, the shared rendered report, source preservation, and invalid
+voucher rejection outside the selected month. Table 10 or 20 remains explicit
+because dynamic format values are unavailable in the recovered form. The
+system-date option, SQL filters, exact printed layout, and populated-result
+comparison remain unverified.
 
 The recovered `CTBALA27` form selects two or three comparison periods and one
 of three percentage modes: no percentages, base 100, or absolute and relative

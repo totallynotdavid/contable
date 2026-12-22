@@ -24,7 +24,8 @@ fn temp_dir() -> std::path::PathBuf {
     panic!("could not allocate a unique balance general test directory");
 }
 
-fn emit_ctbala16(
+fn emit_route(
+    module: &str,
     periods: &Path,
     states: &Path,
     journal: &Path,
@@ -33,20 +34,23 @@ fn emit_ctbala16(
     formats: &Path,
     currency: &str,
     format_table: &str,
-    measure: &str,
+    measure: Option<&str>,
     form: &str,
 ) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args(["ctbala16"])
+    let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+    command
+        .arg(module)
         .arg(periods)
         .arg(states)
         .arg(journal)
         .arg(accounts)
         .arg(rates)
         .arg(formats)
-        .args(["2024-02", currency, format_table, measure, form])
-        .output()
-        .unwrap()
+        .args(["2024-02", currency, format_table]);
+    if let Some(measure) = measure {
+        command.arg(measure);
+    }
+    command.arg(form).output().unwrap()
 }
 
 fn compile_report(
@@ -96,7 +100,7 @@ fn pdf_text(pdf: &Path) -> String {
 }
 
 #[test]
-fn ctbala16_route_reports_monthly_balances_and_movements() {
+fn ctbala16_and_ctbala40_routes_report_supported_month_modes() {
     let dir = temp_dir();
     let periods = dir.join("periods.csv");
     let states = dir.join("states.csv");
@@ -213,8 +217,18 @@ fn ctbala16_route_reports_monthly_balances_and_movements() {
         .map(|path| fs::read(path).unwrap())
         .collect::<Vec<_>>();
 
-    let balances = emit_ctbala16(
-        &periods, &states, &journal, &accounts, &rates, &formats, "MN", "10", "S", "80",
+    let balances = emit_route(
+        "ctbala16",
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        &formats,
+        "MN",
+        "10",
+        Some("S"),
+        "80",
     );
     assert!(
         balances.status.success(),
@@ -231,8 +245,55 @@ fn ctbala16_route_reports_monthly_balances_and_movements() {
         )
     );
 
-    let movements = emit_ctbala16(
-        &periods, &states, &journal, &accounts, &rates, &formats, "US", "20", "M", "132",
+    let annual_balances = emit_route(
+        "ctbala40", &periods, &states, &journal, &accounts, &rates, &formats, "MN", "10", None,
+        "80",
+    );
+    assert!(
+        annual_balances.status.success(),
+        "{}",
+        String::from_utf8_lossy(&annual_balances.stderr)
+    );
+    let annual_balance_text = String::from_utf8(annual_balances.stdout).unwrap();
+    assert_eq!(
+        annual_balance_text,
+        concat!(
+            "format_table,format_code,format_name,account,account_name,type,currency,measure,initial_balance,month_01,month_02\n",
+            "10,1101,Activo corriente,101,Caja,A,MN,saldo_del_mes,100.00,130.00,105.00\n",
+            "10,2100,Patrimonio,201,Capital,P,MN,saldo_del_mes,-100.00,-130.00,-125.00\n",
+        )
+    );
+
+    let annual_us_balances = emit_route(
+        "ctbala40", &periods, &states, &journal, &accounts, &rates, &formats, "US", "10", None,
+        "80",
+    );
+    assert!(
+        annual_us_balances.status.success(),
+        "{}",
+        String::from_utf8_lossy(&annual_us_balances.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(annual_us_balances.stdout).unwrap(),
+        concat!(
+            "format_table,format_code,format_name,account,account_name,type,currency,measure,initial_balance,month_01,month_02\n",
+            "10,1101,Activo corriente,101,Caja,A,US,saldo_del_mes,100.00,130.00,105.00\n",
+            "10,2100,Patrimonio,201,Capital,P,US,saldo_del_mes,-100.00,-130.00,-125.00\n",
+        )
+    );
+
+    let movements = emit_route(
+        "ctbala16",
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        &formats,
+        "US",
+        "20",
+        Some("M"),
+        "132",
     );
     assert!(
         movements.status.success(),
@@ -249,8 +310,63 @@ fn ctbala16_route_reports_monthly_balances_and_movements() {
         )
     );
 
+    let annual_movements = emit_route(
+        "ctbala40",
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        &formats,
+        "US",
+        "20",
+        Some("M"),
+        "132",
+    );
+    assert!(
+        annual_movements.status.success(),
+        "{}",
+        String::from_utf8_lossy(&annual_movements.stderr)
+    );
+    let annual_movement_text = String::from_utf8(annual_movements.stdout).unwrap();
+    assert_eq!(
+        annual_movement_text,
+        concat!(
+            "format_table,format_code,format_name,account,account_name,type,currency,measure,initial_balance,month_01,month_02\n",
+            "20,2001,Activo corriente alternativo,101,Caja,A,US,movimiento_mensual,100.00,30.00,-25.00\n",
+            "20,2002,Patrimonio alternativo,201,Capital,P,US,movimiento_mensual,-100.00,-30.00,5.00\n",
+        )
+    );
+
+    let annual_mn_movements = emit_route(
+        "ctbala40",
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        &formats,
+        "MN",
+        "20",
+        Some("M"),
+        "132",
+    );
+    assert!(
+        annual_mn_movements.status.success(),
+        "{}",
+        String::from_utf8_lossy(&annual_mn_movements.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(annual_mn_movements.stdout).unwrap(),
+        concat!(
+            "format_table,format_code,format_name,account,account_name,type,currency,measure,initial_balance,month_01,month_02\n",
+            "20,2001,Activo corriente alternativo,101,Caja,A,MN,movimiento_mensual,100.00,30.00,-25.00\n",
+            "20,2002,Patrimonio alternativo,201,Capital,P,MN,movimiento_mensual,-100.00,-30.00,5.00\n",
+        )
+    );
+
     let report = dir.join("balance-general.pdf");
-    fs::write(dir.join("balance-general.csv"), balance_text).unwrap();
+    fs::write(dir.join("balance-general.csv"), annual_balance_text).unwrap();
     let output = compile_report(
         &dir.join("balance-general.csv"),
         "2024-02",
@@ -275,7 +391,7 @@ fn ctbala16_route_reports_monthly_balances_and_movements() {
 
     let movement_csv = dir.join("balance-general-movement.csv");
     let movement_pdf = dir.join("balance-general-movement.pdf");
-    fs::write(&movement_csv, movement_text).unwrap();
+    fs::write(&movement_csv, annual_movement_text).unwrap();
     let output = compile_report(
         &movement_csv,
         "2024-02",
@@ -313,7 +429,8 @@ fn ctbala16_route_reports_monthly_balances_and_movements() {
         b"2024-03-02,01,000005,MN,301,D,1.00\n2024-03-03,01,000005,MN,301,H,1.00\n",
     );
     fs::write(&invalid_journal, invalid_data).unwrap();
-    let rejected = emit_ctbala16(
+    let rejected = emit_route(
+        "ctbala16",
         &periods,
         &states,
         &invalid_journal,
@@ -322,12 +439,31 @@ fn ctbala16_route_reports_monthly_balances_and_movements() {
         &formats,
         "MN",
         "10",
-        "S",
+        Some("S"),
         "80",
     );
     assert!(!rejected.status.success());
     assert!(rejected.stdout.is_empty());
     assert!(String::from_utf8_lossy(&rejected.stderr).contains("voucher has different dates"));
+
+    let annual_rejected = emit_route(
+        "ctbala40",
+        &periods,
+        &states,
+        &invalid_journal,
+        &accounts,
+        &rates,
+        &formats,
+        "MN",
+        "10",
+        None,
+        "80",
+    );
+    assert!(!annual_rejected.status.success());
+    assert!(annual_rejected.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&annual_rejected.stderr).contains("voucher has different dates")
+    );
 
     for (path, expected) in source_files.iter().zip(source_snapshots) {
         assert_eq!(

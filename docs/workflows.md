@@ -10186,18 +10186,23 @@ The journal accepts `currency,amount` or `mn_amount,us_amount` columns. The
 report selects the requested currency and keeps the twelve monthly columns.
 
 The recovered SQL form names an annual analysis CTBALA40. It selects a month,
-currency, balance format, and ending balances or monthly movement. The form's
-format values are unavailable, so `ctbala40` requires an explicit Table 10 or
-20 selection and routes it to the same twelve-month workpaper:
+currency, balance format, and ending balances or monthly movement. The form
+defaults to “Saldos del Mes” (`optTipo1.Value=true` in
+`.work/vb6-sql/RSCONCAR-unl/form-frmCTBALA40.json`). Its dynamic format values
+are unavailable, so `ctbala40` requires an explicit Table 10 or 20 selection.
+Omit `S` or `M` to use the recovered monthly-balance default; the route uses
+the same twelve-month workpaper:
 
 ```sh
 contable ctbala40 periods.csv states.csv journal.csv accounts.csv rates.csv \
-  formats.csv 2024-06 MN 10 M 80 > balance-annual-analysis.csv
+  formats.csv 2024-06 MN 10 80 > balance-annual-analysis.csv
 ```
 
-The form also offers a system date print option. The shared Typst report does
-not yet represent that option. The SQL filters and printed layout remain
-unverified.
+The form also offers a system-date print option. The shared Typst report does
+not yet represent that option. The exact route regression checks the default
+and explicit measures in MN and US, both supported table/form combinations,
+source preservation, and invalid-journal rejection. SQL filters, recovered
+format values, system-date output, and printed layout remain unverified.
 
 ## Compare annual general balances with CTBALA27
 
