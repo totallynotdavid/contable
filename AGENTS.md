@@ -20,6 +20,11 @@
 - Trace the manual, recovered handlers, and callers separately. Do not infer
   missing calculations, filters, ordering, or persistence. Record the exact
   gap and keep parity partial until populated legacy results support a match.
+- Fail closed when required legacy meaning is unresolved. A missing required
+  mapping, join row, or persisted selector must return a clear error; do not
+  replace it with a blank label, zero, arbitrary match, or derived value that
+  looks valid. When the supported portion is still useful, show a visible
+  partial-parity notice and record the exact gap.
 - Treat recovered form defaults as part of the public route contract. Record
   each selector's default, supported explicit options, and unknown values from
   the exact form/build. Test an omitted default and each supported explicit
