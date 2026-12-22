@@ -2,53 +2,71 @@ use std::{
     fs,
     path::Path,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
+static NEXT_TEMP_DIR: AtomicUsize = AtomicUsize::new(0);
+
 fn temp_dir() -> std::path::PathBuf {
-    std::env::temp_dir().join(format!(
-        "contable-balance-general-doce-meses-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ))
+    let root = std::env::temp_dir();
+    for _ in 0..100 {
+        let id = NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed);
+        let path = root.join(format!(
+            "contable-balance-general-doce-meses-{}-{id}",
+            std::process::id()
+        ));
+        match fs::create_dir(&path) {
+            Ok(()) => return path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("failed to create {}: {error}", path.display()),
+        }
+    }
+    panic!("could not allocate a unique balance general test directory");
 }
 
-fn emit(
+fn emit_ctbala16(
     periods: &Path,
     states: &Path,
     journal: &Path,
     accounts: &Path,
     rates: &Path,
     formats: &Path,
+    currency: &str,
+    format_table: &str,
     measure: &str,
     form: &str,
 ) -> Output {
     Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args(["balance-general", "doce-meses"])
+        .args(["ctbala16"])
         .arg(periods)
         .arg(states)
         .arg(journal)
         .arg(accounts)
         .arg(rates)
         .arg(formats)
-        .args(["2024-02", "MN", "10", measure, form])
+        .args(["2024-02", currency, format_table, measure, form])
         .output()
         .unwrap()
 }
 
-fn compile_report(data: &Path, month: &str, measure: &str, form: &str, pdf: &Path) -> Output {
+fn compile_report(
+    data: &Path,
+    month: &str,
+    currency: &str,
+    table: &str,
+    measure: &str,
+    form: &str,
+    pdf: &Path,
+) -> Output {
     Command::new("typst")
         .args(["compile", "--root", "/", "--input"])
         .arg(format!("data={}", data.display()))
         .arg("--input")
         .arg(format!("month={month}"))
         .arg("--input")
-        .arg("currency=MN")
+        .arg(format!("currency={currency}"))
         .arg("--input")
-        .arg("table=10")
+        .arg(format!("table={table}"))
         .arg("--input")
         .arg(format!("measure={measure}"))
         .arg("--input")
@@ -62,10 +80,24 @@ fn compile_report(data: &Path, month: &str, measure: &str, form: &str, pdf: &Pat
         .unwrap()
 }
 
+fn pdf_text(pdf: &Path) -> String {
+    let output = Command::new("pdftotext")
+        .args(["-layout"])
+        .arg(pdf)
+        .arg("-")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).unwrap()
+}
+
 #[test]
-fn reports_opening_monthly_balance_and_movement_through_selected_month() {
+fn ctbala16_route_reports_monthly_balances_and_movements() {
     let dir = temp_dir();
-    fs::create_dir(&dir).unwrap();
     let periods = dir.join("periods.csv");
     let states = dir.join("states.csv");
     let journal = dir.join("journal.csv");
@@ -89,12 +121,20 @@ fn reports_opening_monthly_balance_and_movement_through_selected_month() {
             "date,subjournal,voucher,currency,account,side,amount\n",
             "2024-01-01,00,000001,MN,101,D,100.00\n",
             "2024-01-01,00,000001,MN,201,H,100.00\n",
+            "2024-01-01,00,000001,US,101,D,100.00\n",
+            "2024-01-01,00,000001,US,201,H,100.00\n",
             "2024-01-15,01,000002,MN,101,D,30.00\n",
             "2024-01-15,01,000002,MN,201,H,30.00\n",
+            "2024-01-15,01,000002,US,101,D,30.00\n",
+            "2024-01-15,01,000002,US,201,H,30.00\n",
             "2024-02-10,01,000003,MN,101,H,5.00\n",
             "2024-02-10,01,000003,MN,201,D,5.00\n",
+            "2024-02-10,01,000003,US,101,H,5.00\n",
+            "2024-02-10,01,000003,US,201,D,5.00\n",
             "2024-02-15,01,000004,MN,301,D,20.00\n",
             "2024-02-15,01,000004,MN,101,H,20.00\n",
+            "2024-02-15,01,000004,US,301,D,20.00\n",
+            "2024-02-15,01,000004,US,101,H,20.00\n",
         ),
     )
     .unwrap();
@@ -120,6 +160,8 @@ fn reports_opening_monthly_balance_and_movement_through_selected_month() {
             "table,code,name\n",
             "10,1101,Activo corriente\n",
             "10,2100,Patrimonio\n",
+            "20,2001,Activo corriente alternativo\n",
+            "20,2002,Patrimonio alternativo\n",
         ),
     )
     .unwrap();
@@ -165,8 +207,14 @@ fn reports_opening_monthly_balance_and_movement_through_selected_month() {
         fs::write(&periods, consolidated.stdout).unwrap();
     }
 
-    let balances = emit(
-        &periods, &states, &journal, &accounts, &rates, &formats, "S", "80",
+    let source_files = [&periods, &states, &journal, &accounts, &rates, &formats];
+    let source_snapshots = source_files
+        .iter()
+        .map(|path| fs::read(path).unwrap())
+        .collect::<Vec<_>>();
+
+    let balances = emit_ctbala16(
+        &periods, &states, &journal, &accounts, &rates, &formats, "MN", "10", "S", "80",
     );
     assert!(
         balances.status.success(),
@@ -174,12 +222,17 @@ fn reports_opening_monthly_balance_and_movement_through_selected_month() {
         String::from_utf8_lossy(&balances.stderr)
     );
     let balance_text = String::from_utf8(balances.stdout).unwrap();
-    assert!(balance_text.contains("101,Caja,A,MN,saldo_del_mes,100.00,130.00,105.00"));
-    assert!(balance_text.contains("201,Capital,P,MN,saldo_del_mes,-100.00,-130.00,-125.00"));
-    assert!(!balance_text.contains("301,Gastos"));
+    assert_eq!(
+        balance_text,
+        concat!(
+            "format_table,format_code,format_name,account,account_name,type,currency,measure,initial_balance,month_01,month_02\n",
+            "10,1101,Activo corriente,101,Caja,A,MN,saldo_del_mes,100.00,130.00,105.00\n",
+            "10,2100,Patrimonio,201,Capital,P,MN,saldo_del_mes,-100.00,-130.00,-125.00\n",
+        )
+    );
 
-    let movements = emit(
-        &periods, &states, &journal, &accounts, &rates, &formats, "M", "132",
+    let movements = emit_ctbala16(
+        &periods, &states, &journal, &accounts, &rates, &formats, "US", "20", "M", "132",
     );
     assert!(
         movements.status.success(),
@@ -187,14 +240,22 @@ fn reports_opening_monthly_balance_and_movement_through_selected_month() {
         String::from_utf8_lossy(&movements.stderr)
     );
     let movement_text = String::from_utf8(movements.stdout).unwrap();
-    assert!(movement_text.contains("101,Caja,A,MN,movimiento_mensual,100.00,30.00,-25.00"));
-    assert!(movement_text.contains("201,Capital,P,MN,movimiento_mensual,-100.00,-30.00,5.00"));
+    assert_eq!(
+        movement_text,
+        concat!(
+            "format_table,format_code,format_name,account,account_name,type,currency,measure,initial_balance,month_01,month_02\n",
+            "20,2001,Activo corriente alternativo,101,Caja,A,US,movimiento_mensual,100.00,30.00,-25.00\n",
+            "20,2002,Patrimonio alternativo,201,Capital,P,US,movimiento_mensual,-100.00,-30.00,5.00\n",
+        )
+    );
 
     let report = dir.join("balance-general.pdf");
     fs::write(dir.join("balance-general.csv"), balance_text).unwrap();
     let output = compile_report(
         &dir.join("balance-general.csv"),
         "2024-02",
+        "MN",
+        "10",
         "S",
         "80",
         &report,
@@ -205,23 +266,84 @@ fn reports_opening_monthly_balance_and_movement_through_selected_month() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(report.exists());
+    let balance_pdf_text = pdf_text(&report);
+    assert!(balance_pdf_text.contains("Balance general hasta doce meses"));
+    assert!(balance_pdf_text.contains("Moneda: MN"));
+    assert!(balance_pdf_text.contains("Activo corriente"));
+    assert!(balance_pdf_text.contains("130.00"));
+    assert!(balance_pdf_text.contains("Paridad parcial:"));
+
     let movement_csv = dir.join("balance-general-movement.csv");
     let movement_pdf = dir.join("balance-general-movement.pdf");
     fs::write(&movement_csv, movement_text).unwrap();
-    let output = compile_report(&movement_csv, "2024-02", "M", "132", &movement_pdf);
+    let output = compile_report(
+        &movement_csv,
+        "2024-02",
+        "US",
+        "20",
+        "M",
+        "132",
+        &movement_pdf,
+    );
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(movement_pdf.exists());
+    let movement_pdf_text = pdf_text(&movement_pdf);
+    assert!(movement_pdf_text.contains("Moneda: US"));
+    assert!(movement_pdf_text.contains("Formato Tabla 20 (alternativo)"));
+    assert!(movement_pdf_text.contains("Movimientos netos del mes"));
+    assert!(movement_pdf_text.contains("Formulario 132 columnas"));
+    assert!(movement_pdf_text.contains("Activo corriente alternativo"));
+    assert!(movement_pdf_text.contains("Patrimonio alternativo"));
+    assert!(movement_pdf_text.contains("-25.00"));
+    assert!(movement_pdf_text.contains("Paridad parcial:"));
+    assert!(
+        movement_pdf_text
+            .find("Activo corriente alternativo")
+            .unwrap()
+            < movement_pdf_text.find("Patrimonio alternativo").unwrap()
+    );
+
+    let invalid_journal = dir.join("invalid-journal.csv");
+    let mut invalid_data = fs::read(&journal).unwrap();
+    invalid_data.extend_from_slice(
+        b"2024-03-02,01,000005,MN,301,D,1.00\n2024-03-03,01,000005,MN,301,H,1.00\n",
+    );
+    fs::write(&invalid_journal, invalid_data).unwrap();
+    let rejected = emit_ctbala16(
+        &periods,
+        &states,
+        &invalid_journal,
+        &accounts,
+        &rates,
+        &formats,
+        "MN",
+        "10",
+        "S",
+        "80",
+    );
+    assert!(!rejected.status.success());
+    assert!(rejected.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("voucher has different dates"));
+
+    for (path, expected) in source_files.iter().zip(source_snapshots) {
+        assert_eq!(
+            fs::read(path).unwrap(),
+            expected,
+            "{} changed",
+            path.display()
+        );
+    }
+
     fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn splits_the_80_column_report_after_june() {
     let dir = temp_dir();
-    fs::create_dir(&dir).unwrap();
     let csv = dir.join("balance-general.csv");
     let pdf = dir.join("balance-general.pdf");
     let mut header = String::from(
@@ -234,30 +356,25 @@ fn splits_the_80_column_report_after_june() {
     }
     fs::write(&csv, format!("{header}\n{row}\n")).unwrap();
 
-    let output = compile_report(&csv, "2024-12", "S", "80", &pdf);
+    let output = compile_report(&csv, "2024-12", "MN", "10", "S", "80", &pdf);
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
     let wide_pdf = dir.join("balance-general-wide.pdf");
-    let wide_output = compile_report(&csv, "2024-12", "S", "132", &wide_pdf);
+    let wide_output = compile_report(&csv, "2024-12", "MN", "10", "S", "132", &wide_pdf);
     assert!(
         wide_output.status.success(),
         "{}",
         String::from_utf8_lossy(&wide_output.stderr)
     );
-    if let Ok(extracted) = Command::new("pdftotext")
-        .arg("-layout")
-        .arg(&pdf)
-        .arg("-")
-        .output()
-        && extracted.status.success()
-    {
-        let text = String::from_utf8_lossy(&extracted.stdout);
-        assert!(text.contains("Ene"));
-        assert!(text.contains("Jul"));
-        assert!(text.matches('\u{c}').count() >= 2);
-    }
+    let text = pdf_text(&pdf);
+    assert!(text.contains("Ene"));
+    assert!(text.contains("Jul"));
+    assert!(text.matches('\u{c}').count() >= 2);
+    let wide_text = pdf_text(&wide_pdf);
+    assert!(wide_text.contains("Dic"));
+    assert_eq!(wide_text.matches('\u{c}').count(), 1);
     fs::remove_dir_all(dir).unwrap();
 }

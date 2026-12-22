@@ -414,7 +414,11 @@ The recovered SQL menu names CTBALA16 “General hasta Doce Meses.” The
 `ctbala16` command routes to the shared twelve-month general-balance workpaper,
 which accepts a selected month, Table 10 or 20, measure `S` or `M`, currency
 MN or US, and an 80- or 132-column form. The SQL query filters, printed
-layout, and populated-result comparison remain unverified.
+layout, and populated-result comparison remain unverified. Its direct CLI
+regression asserts exact Table 10/MN balance and Table 20/US movement CSV rows,
+renders the 80- and 132-column reports, checks selected values, row order and
+the partial-parity notice, rejects a voucher with inconsistent dates outside
+the selected month, and verifies that report inputs stay unchanged.
 
 The recovered SQL menu maps CTBALA34 to “General Analítico.” Its form selects
 currency and year/month, and offers an extended-company name option. The
