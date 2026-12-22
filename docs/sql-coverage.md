@@ -283,10 +283,12 @@ validation, user authentication, the CAJ02 relationship, and adjustment
 calculation remain unverified.
 
 The SQL menu lists CTMOVI47 as voucher loading from Excel. The `ctmovi47`
-route exposes the shared CSV batch template and validation workflow, so the
-replacement path has no Office runtime dependency. The CTMOVI47 workbook schema
-and field mapping were not recovered; workbook-format parity remains
-unverified.
+route exposes the shared CSV batch template, validation, and import workflow,
+so the replacement path has no Office runtime dependency. Its direct CLI test
+checks all 40 template headers, validation of a balanced two-line voucher,
+imported journal and pending-state rows, and source-file preservation. The
+CTMOVI47 workbook schema and field mapping were not recovered; workbook-format
+parity remains unverified.
 
 The SQL menu maps `CTANAC01` to the §8.4.6 document statement. The legacy
 module route reuses the native `estado-cuenta documento` selection and its

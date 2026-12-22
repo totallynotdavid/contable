@@ -7785,11 +7785,12 @@ contable ctmovi47 carga-csv importar periods.csv states.csv journal.csv \
   document-types.csv areas.csv general-tables.csv
 ```
 
-`ctmovi47` uses the shared native voucher CSV contract and validation. It does
-not read an Excel workbook. The recovered CTMOVI47 workbook schema and its
-column mapping are unavailable, so this route does not claim workbook-format
-parity. The `importar` command writes new journal, state, and numbering files.
-Add `--exercise-year YYYY` to constrain vouchers to one accounting year.
+`ctmovi47` uses the shared native voucher CSV contract for template generation,
+validation, and import. It does not read an Excel workbook. The recovered
+CTMOVI47 workbook schema and its column mapping are unavailable, so this route
+does not claim workbook-format parity. The `importar` command writes new
+journal, state, and numbering files. Add `--exercise-year YYYY` to constrain
+vouchers to one accounting year.
 
 The SQL menu's `CTMOVI94` entry uses the same native CSV batch loader for
 cheque vouchers:
