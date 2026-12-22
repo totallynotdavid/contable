@@ -27,6 +27,8 @@
   when related-table details are fetched elsewhere. Test the exact emitted
   fields and values. For a legacy-named SQL route, call that exact name in the
   test; testing only the shared workflow does not cover route registration.
+  Audit route coverage by reading command arguments in test bodies; one test
+  file can cover several legacy names.
   Treat each CSV input and output as its own schema, name column indexes by
   schema, and assert emitted field values, not only row counts. Never pass one
   CSV path to consumers that require different headers; expose separately named
