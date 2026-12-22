@@ -350,10 +350,12 @@ open period and finalized integrity.
 
 [ctmovi90.rs](../src/contabilidad/ctmovi90.rs) maps the recovered CTMOVI90
 monthly voucher query to the native journal. It emits tax-populated detail rows
-to CSV for review and leaves stored amounts unchanged. The recovered form names
-year/month selection and loads voucher, account, document, rate, and IGV fields;
-the exact row filter, account selection, and display order remain unknown, so
-the workpaper is explicitly partial.
+to CSV for review and leaves stored amounts unchanged. The command validates
+the complete journal against the supplied chart before filtering. The recovered
+form loads voucher, account, document, rate, and IGV fields; month-only versus
+year/month selection depends on a company setting, while the exact row filter,
+account selection, and display order remain unknown, so the workpaper is
+explicitly partial.
 
 [ctcopi07.rs](../src/contabilidad/ctcopi07.rs) selects one voucher from the
 journal and emits an editable copy with a new date and automatic number. Its
