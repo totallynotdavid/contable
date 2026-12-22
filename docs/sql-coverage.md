@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 205 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 185 are indexed and 217 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 206 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 186 are indexed and 216 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
@@ -34,6 +34,17 @@ preservation. Manual §5.10.1 describes this purchase workflow and marks it “E
 desuso.” The available evidence does not establish whether the SQL menu label
 belongs to a different build or workflow. SQL controls and persistence, exact
 legacy output, and populated comparison remain unverified.
+
+CTMOVI08 is indexed as partial. The SQL menu and recovered form both call it
+“Emite Comprobantes Condicional,” and manual §5.13.1 p.169 defines the report's
+subjournal and voucher-range selection, source-currency output, signature
+count, page mode, and optional detail glosas. The `ctmovi08` CLI emits the
+selected report as CSV for Typst. Direct CLI tests cover stored or safely
+inferred source currency, option validation, hidden glosa, ambiguous old
+multi-currency vouchers, and PDF compilation. SQL selection and persistence,
+exact printed and text output, layout parity, and populated legacy comparison
+remain unverified; old vouchers without a source-currency marker cannot be
+reported when their journal contains both currencies.
 
 CTELIM01 is indexed as partial. The SQL menu calls it “Eliminación Masiva de
 Comprobantes”; the recovered form caption is “Eliminación de Comprobantes -
