@@ -2,8 +2,10 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
 
 const BANKS: &str = concat!(
     "code,description,bank_name,account_number,currency,financial_entity,report_account_type,report_order,ledger_account\n",
@@ -17,6 +19,7 @@ const CHEQUES: &str = concat!(
     "false,011,20250102,0002,125.00,MN,Proveedor Uno,E\n",
     "false,012,20250103,9999,999.00,US,Otra cuenta,P\n",
     "false,011,,0003,25.50,MN,Proveedor Dos,A\n",
+    "false,013,20250104,0010,75.00,MN,Proveedor Tres,P\n",
     "true,011,20250104,0004,50.00,MN,Eliminado,P\n",
 );
 
@@ -26,16 +29,25 @@ struct Fixture {
     banks: PathBuf,
 }
 
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
 fn fixture() -> Fixture {
-    let directory = std::env::temp_dir().join(format!(
-        "contable-ctcheq10-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&directory).unwrap();
+    let directory = loop {
+        let candidate = std::env::temp_dir().join(format!(
+            "contable-ctcheq10-{}-{}",
+            std::process::id(),
+            NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::create_dir(&candidate) {
+            Ok(()) => break candidate,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create CTCHEQ10 fixture {}: {error}", candidate.display()),
+        }
+    };
     let fixture = Fixture {
         cheques: directory.join("PCH01.csv"),
         banks: directory.join("bank-accounts.csv"),
@@ -102,7 +114,8 @@ fn lists_all_non_deleted_cheques_for_one_bank_account_in_source_order() {
     assert_eq!(&details[1][amount], "25.50");
     assert_eq!(&details[1][state], "A");
     assert!(rows.iter().all(|row| &row[parity] == "partial"));
-    fs::remove_dir_all(fixture.directory).unwrap();
+    assert_eq!(fs::read_to_string(&fixture.cheques).unwrap(), CHEQUES);
+    assert_eq!(fs::read_to_string(&fixture.banks).unwrap(), BANKS);
 }
 
 #[test]
@@ -125,10 +138,15 @@ fn accepts_catalog_account_currency_without_converting_cheques() {
         .iter()
         .position(|header| header == "account_currency")
         .unwrap();
+    let amount = headers
+        .iter()
+        .position(|header| header == "amount")
+        .unwrap();
     let criteria = rows.iter().find(|row| &row[kind] == "criteria").unwrap();
     assert_eq!(&criteria[currency], "XX");
-    assert_eq!(rows.iter().filter(|row| &row[kind] == "cheque").count(), 0);
-    fs::remove_dir_all(fixture.directory).unwrap();
+    let cheques: Vec<_> = rows.iter().filter(|row| &row[kind] == "cheque").collect();
+    assert_eq!(cheques.len(), 1);
+    assert_eq!(&cheques[0][amount], "75.00");
 }
 
 #[test]
@@ -136,16 +154,12 @@ fn rejects_bank_accounts_missing_from_the_catalog() {
     let fixture = fixture();
     let output = run(&fixture, "099");
     assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
     assert!(String::from_utf8_lossy(&output.stderr).contains("bank account 099 does not exist"));
-    fs::remove_dir_all(fixture.directory).unwrap();
 }
 
 #[test]
 fn renders_the_inquiry_with_typst() {
-    if !available("typst", &["--version"]) || !available("pdftotext", &["-v"]) {
-        eprintln!("skipping Typst report check: typst and pdftotext are required");
-        return;
-    }
     let fixture = fixture();
     let csv = fixture.directory.join("ctcheq10.csv");
     let pdf = fixture.directory.join("ctcheq10.pdf");
@@ -178,14 +192,12 @@ fn renders_the_inquiry_with_typst() {
     ] {
         assert!(text.contains(expected), "missing {expected:?}: {text}");
     }
-    fs::remove_dir_all(fixture.directory).unwrap();
-}
-
-fn available(tool: &str, args: &[&str]) -> bool {
-    Command::new(tool)
-        .args(args)
-        .output()
-        .is_ok_and(|result| result.status.success())
+    let first_cheque = text.find("0002").expect("first cheque number is rendered");
+    let second_cheque = text.find("0003").expect("second cheque number is rendered");
+    assert!(
+        first_cheque < second_cheque,
+        "cheques render in the native source order"
+    );
 }
 
 fn pdf_text(pdf: &Path) -> String {
