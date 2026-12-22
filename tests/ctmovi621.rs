@@ -196,6 +196,25 @@ fn ctmovi621_rejects_invalid_inputs_and_duplicate_settings_without_output() {
     assert!(invalid_audit.stdout.is_empty());
     assert_eq!(fs::read_to_string(&table).unwrap(), original);
 
+    let invalid_time = cli(&[
+        "ctmovi621",
+        "configurar",
+        table.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        "22/12/2026",
+        "13:45:",
+        "101",
+        "201",
+        "401",
+    ]);
+    assert!(!invalid_time.status.success());
+    assert!(
+        String::from_utf8_lossy(&invalid_time.stderr)
+            .contains("CTMOVI621 audit time must use a valid 12-hour clock value")
+    );
+    assert!(invalid_time.stdout.is_empty());
+    assert_eq!(fs::read_to_string(&table).unwrap(), original);
+
     let duplicate = cli(&[
         "ctmovi621",
         "configurar",
