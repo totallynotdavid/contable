@@ -1,9 +1,20 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 190 unique module IDs. Of the
-403 unique IDs in the recovered SQL menu, 170 are indexed and 233 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 191 unique module IDs. Of the
+403 unique IDs in the recovered SQL menu, 171 are indexed and 232 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
+
+The SQL menu maps CTRGND01 to non-domiciled service purchase entry. The public
+`ctrgnd01 registrar` route validates the CTGND record, configured purchase
+subjournal, provider identity and tax-residency status, and tagged account
+roles before registering balanced journal lines. Its direct CLI test verifies
+the journal, state, and CTGND outputs, source preservation, and rejection
+without publication for a domiciled provider. The general voucher subjournal
+catalog and the CTCOND01 configured-subjournal catalog have separate schemas
+and separate inputs. IGV and income-tax calculations, source-currency
+conversion, exact posting formulas, SQL persistence, and populated legacy
+comparison remain unverified.
 
 The SQL menu maps CTPLAN01 to main chart maintenance. A direct CLI regression
 verifies code/name consult and search, add, modify, account configuration, and

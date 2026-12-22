@@ -26,7 +26,10 @@
   route, call that exact name in the test; testing only the shared workflow
   does not cover route registration. Treat each CSV input and output as its
   own schema, name column indexes by schema, and assert emitted field values,
-  not only row counts. Journal-derived reports validate the complete journal
+  not only row counts. Never pass one CSV path to consumers that require
+  different headers; expose separately named inputs, or normalize at an
+  explicit boundary and test that conversion through the public route.
+  Journal-derived reports validate the complete journal
   and chart before applying report filters. Include an invalid voucher outside
   the selected account or date range in the public CLI regression and assert
   that the command fails without publishing a report.
