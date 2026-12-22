@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 189 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 169 are indexed and 233 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 190 unique module IDs. Of the
+403 unique IDs in the recovered SQL menu, 170 are indexed and 233 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTPLAN01 to main chart maintenance. A direct CLI regression

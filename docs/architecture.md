@@ -1022,6 +1022,10 @@ beneficiary annex type, other-tax accounts, reference currencies, and expense
 accounts. Its validator joins those rows to the chart, document-type,
 subjournal, and annex-type catalogs. Its account-role reader supplies the
 acquisition, other-concept, and service income-tax checks used by CTGND entry.
+The recovered form also opens CTA/RTA/BIEN-tagged tables and contains PDB
+controls that the PLE manual does not map to these six catalogs; their
+relationships and persistence remain unresolved. See the partial CTCOND01 row
+in [SQL coverage](sql-coverage.md).
 The recovered VB6 menu identifies CTMOVI09 as
 Comprobantes de Compras and CTMOVI12 as Comprobantes de Ventas; recovered form
 strings identify CTMOVF09 for §5.5; see
