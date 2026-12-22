@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 188 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 168 are indexed and 234 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 189 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 169 are indexed and 233 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTPLAN01 to main chart maintenance. A direct CLI regression
@@ -740,6 +740,17 @@ printer density, source preservation, and invalid-output behavior; extracted
 PDF text checks selected values, row order, and the visible partial-parity
 notice. The menu/form/manual mapping, unsupported control meanings, SQL
 persistence, exact geometry, and populated legacy comparison remain open.
+
+The SQL menu names `CTCHEQ06` “Impresión Cheque-Voucher Formato,” while
+`frmCTCHEQ06.Form_Load` captions itself “Imprimir Voucher Cheque Manual”;
+manual §5.9.5.1 describes the manual voucher and §§5.9.5.2–5.9.5.3 separately
+describe custom-format maintenance and printing. The exact `ctcheq06` route
+selects an inclusive cheque range, joins PCH rows to journal vouchers and
+annexes, and emits voucher details with currency totals. Direct CLI tests check
+range bounds, linked rows, totals, and unchanged source files; required PDF text
+checks cover voucher values, cheque order, and the visible partial notice.
+Menu/form naming, cheque-state field mapping, SQL persistence, exact print
+layout, and populated legacy comparison remain open.
 
 The SQL menu's `CTCHEQ07` route exposes CSV bank-account maintenance from §4.8
 and an explicit command to synchronize active bank codes, descriptions, and
