@@ -1,9 +1,24 @@
 use std::{
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static NEXT_TEST_DIRECTORY: AtomicU64 = AtomicU64::new(0);
+
+fn test_directory(label: &str) -> PathBuf {
+    loop {
+        let counter = NEXT_TEST_DIRECTORY.fetch_add(1, Ordering::Relaxed);
+        let dir =
+            std::env::temp_dir().join(format!("contable-{label}-{}-{counter}", std::process::id()));
+        match fs::create_dir(&dir) {
+            Ok(()) => return dir,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create test directory {}: {error}", dir.display()),
+        }
+    }
+}
 
 fn run_opening(
     prior_periods: &Path,
@@ -63,15 +78,7 @@ fn run_opening_generation(
 
 #[test]
 fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
-    let dir = std::env::temp_dir().join(format!(
-        "contable-apertura-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&dir).unwrap();
+    let dir = test_directory("apertura");
     let prior_periods = dir.join("prior-periods.csv");
     let prior_states = dir.join("prior-states.csv");
     let prior_journal = dir.join("prior-journal.csv");
@@ -390,6 +397,126 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
     assert_eq!(
         fs::read_to_string(&mapped_us).unwrap(),
         fs::read_to_string(&us_template_path).unwrap()
+    );
+
+    let mapped_registered_journal = dir.join("mapped-current-journal.csv");
+    let mapped_registered_states = dir.join("mapped-current-states.csv");
+    let mapped_registered_numbering = dir.join("mapped-current-numbering.csv");
+    let mapped_registered = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctutil30", "generar-registrar"])
+        .arg(&prior_periods)
+        .arg(&prior_states)
+        .arg(&prior_journal)
+        .arg(&prior_accounts)
+        .arg(&prior_rates)
+        .arg(&current_periods)
+        .arg(&current_states)
+        .arg(&current_journal)
+        .arg(&current_accounts)
+        .arg(&closing_rules)
+        .arg(&equivalences)
+        .arg(&current_numbering)
+        .arg(&subjournals)
+        .args(["2025-01-15", "AMBAS", "-", "-", "-", "-", "-", "-"])
+        .arg(&mapped_registered_journal)
+        .arg(&mapped_registered_states)
+        .arg(&mapped_registered_numbering)
+        .output()
+        .unwrap();
+    assert!(
+        mapped_registered.status.success(),
+        "{}",
+        String::from_utf8_lossy(&mapped_registered.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(mapped_registered.stdout).unwrap(),
+        "currency,subjournal,voucher\nAMBAS,00,010001\n"
+    );
+    let mapped_registered_journal_data = fs::read_to_string(&mapped_registered_journal).unwrap();
+    assert!(mapped_registered_journal_data.contains("2025-01-15,00,010001,MN,101,D,100.00"));
+    assert!(mapped_registered_journal_data.contains("2025-01-15,00,010001,MN,201,H,100.00"));
+    assert!(mapped_registered_journal_data.contains("2025-01-15,00,010001,US,101,H,5.00"));
+    assert!(mapped_registered_journal_data.contains("2025-01-15,00,010001,US,201,D,5.00"));
+    assert_eq!(
+        fs::read_to_string(&mapped_registered_states).unwrap(),
+        "date,subjournal,voucher,status,finalized_hash\n2025-01-15,00,010001,P,\n"
+    );
+    assert_eq!(
+        fs::read_to_string(&mapped_registered_numbering).unwrap(),
+        "month,subjournal,last_number\n2025-01,00,0001\n"
+    );
+    assert_eq!(
+        fs::read_to_string(&current_states).unwrap(),
+        "date,subjournal,voucher,status,finalized_hash\n"
+    );
+    assert_eq!(
+        fs::read_to_string(&current_journal).unwrap(),
+        "date,subjournal,voucher,currency,account,side,amount,source_ref\n"
+    );
+    assert_eq!(
+        fs::read_to_string(&current_numbering).unwrap(),
+        "month,subjournal,last_number\n"
+    );
+
+    let mapped_separate_journal = dir.join("mapped-current-journal-per-currency.csv");
+    let mapped_separate_states = dir.join("mapped-current-states-per-currency.csv");
+    let mapped_separate_numbering = dir.join("mapped-current-numbering-per-currency.csv");
+    let mapped_separate = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctutil30", "generar-registrar-por-moneda"])
+        .arg(&prior_periods)
+        .arg(&prior_states)
+        .arg(&prior_journal)
+        .arg(&prior_accounts)
+        .arg(&prior_rates)
+        .arg(&current_periods)
+        .arg(&current_states)
+        .arg(&current_journal)
+        .arg(&current_accounts)
+        .arg(&closing_rules)
+        .arg(&equivalences)
+        .arg(&current_numbering)
+        .arg(&subjournals)
+        .args(["2025-01-15", "-", "-", "-", "-", "-", "-"])
+        .arg(&mapped_separate_journal)
+        .arg(&mapped_separate_states)
+        .arg(&mapped_separate_numbering)
+        .output()
+        .unwrap();
+    assert!(
+        mapped_separate.status.success(),
+        "{}",
+        String::from_utf8_lossy(&mapped_separate.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(mapped_separate.stdout).unwrap(),
+        "currency,subjournal,voucher\nMN,00,010001\nUS,00,010002\n"
+    );
+    let mapped_separate_journal_data = fs::read_to_string(&mapped_separate_journal).unwrap();
+    assert!(mapped_separate_journal_data.contains("2025-01-15,00,010001,MN,101,D,100.00"));
+    assert!(mapped_separate_journal_data.contains("2025-01-15,00,010002,US,101,H,5.00"));
+    assert_eq!(
+        fs::read_to_string(&mapped_separate_states).unwrap(),
+        concat!(
+            "date,subjournal,voucher,status,finalized_hash\n",
+            "2025-01-15,00,010001,P,\n",
+            "2025-01-15,00,010002,P,\n",
+        )
+    );
+    assert_eq!(
+        fs::read_to_string(&mapped_separate_numbering).unwrap(),
+        "month,subjournal,last_number\n2025-01,00,0002\n"
+    );
+    assert_eq!(
+        fs::read_to_string(&current_states).unwrap(),
+        "date,subjournal,voucher,status,finalized_hash\n"
+    );
+    assert_eq!(
+        fs::read_to_string(&current_journal).unwrap(),
+        "date,subjournal,voucher,currency,account,side,amount,source_ref\n"
+    );
+    assert_eq!(
+        fs::read_to_string(&current_numbering).unwrap(),
+        "month,subjournal,last_number\n"
     );
 
     let separate_journal = dir.join("current-journal-per-currency.csv");
@@ -926,15 +1053,7 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
 
 #[test]
 fn opening_uses_dfeccom2_for_prior_balance_cutoff_and_falls_back_to_voucher_date() {
-    let dir = std::env::temp_dir().join(format!(
-        "contable-apertura-dfeccom2-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&dir).unwrap();
+    let dir = test_directory("apertura-dfeccom2");
     let prior_periods = dir.join("prior-periods.csv");
     let prior_states = dir.join("prior-states.csv");
     let prior_journal = dir.join("prior-journal.csv");
@@ -1108,15 +1227,7 @@ fn opening_uses_dfeccom2_for_prior_balance_cutoff_and_falls_back_to_voucher_date
 
 #[test]
 fn document_opening_uses_snapshot_document_and_due_dates() {
-    let dir = std::env::temp_dir().join(format!(
-        "contable-apertura-due-date-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&dir).unwrap();
+    let dir = test_directory("apertura-due-date");
     let prior_periods = dir.join("prior-periods.csv");
     let prior_states = dir.join("prior-states.csv");
     let prior_journal = dir.join("prior-journal.csv");
@@ -1269,15 +1380,7 @@ fn document_opening_uses_snapshot_document_and_due_dates() {
 
 #[test]
 fn rejects_opening_when_the_prior_year_has_no_journal_entries() {
-    let dir = std::env::temp_dir().join(format!(
-        "contable-apertura-empty-prior-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&dir).unwrap();
+    let dir = test_directory("apertura-empty-prior");
     let prior_periods = dir.join("prior-periods.csv");
     let prior_states = dir.join("prior-states.csv");
     let prior_journal = dir.join("prior-journal.csv");

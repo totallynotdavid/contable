@@ -749,6 +749,273 @@ pub fn generar_con_equivalencias_por_moneda(
     escribir_resumen_plantillas_por_moneda(&templates, mn_output, us_output, out)
 }
 
+#[allow(clippy::too_many_arguments)]
+pub fn generar_con_equivalencias_y_registrar(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_states: &Path,
+    current_journal: &Path,
+    current_accounts: &Path,
+    closing_rules: &Path,
+    equivalences: &Path,
+    numbering: &Path,
+    subjournals: &Path,
+    opening_date: &str,
+    currency: &str,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+    current_cost_centers: Option<&Path>,
+    current_annexes: Option<&Path>,
+    current_document_types: Option<&Path>,
+    journal_output: &Path,
+    states_output: &Path,
+    numbering_output: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut inputs = apertura_inputs(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    );
+    inputs.extend([current_states, current_journal, numbering, subjournals]);
+    inputs.extend(current_cost_centers);
+    inputs.extend(current_annexes);
+    inputs.extend(current_document_types);
+    inputs.push(equivalences);
+    let snapshot = capturar_entradas(&inputs)?;
+
+    let mut template = Vec::new();
+    generar_con_equivalencias(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        equivalences,
+        opening_date,
+        currency,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+        &mut template,
+    )?;
+
+    registrar_plantillas_apertura(
+        &snapshot,
+        &inputs,
+        current_periods,
+        current_states,
+        current_journal,
+        current_accounts,
+        numbering,
+        subjournals,
+        current_cost_centers,
+        current_annexes,
+        current_document_types,
+        vec![(currency.to_owned(), template)],
+        journal_output,
+        states_output,
+        numbering_output,
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn generar_con_equivalencias_y_registrar_por_moneda(
+    prior_periods: &Path,
+    prior_states: &Path,
+    prior_journal: &Path,
+    prior_accounts: &Path,
+    prior_rates: &Path,
+    current_periods: &Path,
+    current_states: &Path,
+    current_journal: &Path,
+    current_accounts: &Path,
+    closing_rules: &Path,
+    equivalences: &Path,
+    numbering: &Path,
+    subjournals: &Path,
+    opening_date: &str,
+    prior_cost_centers: Option<&Path>,
+    prior_annexes: Option<&Path>,
+    prior_document_types: Option<&Path>,
+    current_cost_centers: Option<&Path>,
+    current_annexes: Option<&Path>,
+    current_document_types: Option<&Path>,
+    journal_output: &Path,
+    states_output: &Path,
+    numbering_output: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut inputs = apertura_inputs(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    );
+    inputs.extend([current_states, current_journal, numbering, subjournals]);
+    inputs.extend(current_cost_centers);
+    inputs.extend(current_annexes);
+    inputs.extend(current_document_types);
+    inputs.push(equivalences);
+    let snapshot = capturar_entradas(&inputs)?;
+
+    let period = periodo_apertura(opening_date)?;
+    let (prior, current, mappings) = validar_requisitos_con_equivalencias(
+        prior_periods,
+        prior_states,
+        prior_journal,
+        prior_accounts,
+        prior_rates,
+        current_periods,
+        current_accounts,
+        closing_rules,
+        equivalences,
+        &period,
+        prior_cost_centers,
+        prior_annexes,
+        prior_document_types,
+    )?;
+    validar_mapeos_con_diario(
+        prior_journal,
+        &prior,
+        &current,
+        &mappings,
+        period.prior_month,
+    )?;
+    let mn_balances = calcular_saldos_de_apertura_mapeado(
+        prior_journal,
+        prior_accounts,
+        &prior,
+        &current,
+        &mappings,
+        period.prior_month,
+        "MN",
+    )?;
+    let us_balances = calcular_saldos_de_apertura_mapeado(
+        prior_journal,
+        prior_accounts,
+        &prior,
+        &current,
+        &mappings,
+        period.prior_month,
+        "US",
+    )?;
+    let templates =
+        plantillas_por_moneda(&mn_balances, &us_balances, opening_date, &period.subjournal)?;
+
+    registrar_plantillas_apertura(
+        &snapshot,
+        &inputs,
+        current_periods,
+        current_states,
+        current_journal,
+        current_accounts,
+        numbering,
+        subjournals,
+        current_cost_centers,
+        current_annexes,
+        current_document_types,
+        vec![
+            ("MN".to_owned(), templates[0].clone()),
+            ("US".to_owned(), templates[1].clone()),
+        ],
+        journal_output,
+        states_output,
+        numbering_output,
+        out,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn registrar_plantillas_apertura(
+    snapshot: &[(PathBuf, Option<Vec<u8>>)],
+    inputs: &[&Path],
+    current_periods: &Path,
+    current_states: &Path,
+    current_journal: &Path,
+    current_accounts: &Path,
+    numbering: &Path,
+    subjournals: &Path,
+    current_cost_centers: Option<&Path>,
+    current_annexes: Option<&Path>,
+    current_document_types: Option<&Path>,
+    templates: Vec<(String, Vec<u8>)>,
+    journal_output: &Path,
+    states_output: &Path,
+    numbering_output: &Path,
+    out: impl Write,
+) -> Result<(), Box<dyn Error>> {
+    let mut numbering_data = numeracion_comprobantes::read_or_empty(numbering)?;
+    let subjournal_data = fs::read(subjournals)?;
+    let mut numbered_templates = Vec::new();
+    let mut currencies = Vec::new();
+    for (currency, template) in templates {
+        if plantilla_tiene_detalles(&template)? {
+            let (_, numbered, updated_numbering) =
+                comprobantes::number_voucher(&template, &numbering_data, &subjournal_data)?;
+            numbering_data = updated_numbering;
+            numbered_templates.push(numbered);
+            currencies.push(currency);
+        }
+    }
+    if numbered_templates.is_empty() {
+        return Err("no opening balances for selected currencies".into());
+    }
+    let (journal_data, states_data, registered) = comprobantes::registrar_secuencia(
+        current_periods,
+        current_states,
+        current_journal,
+        &numbered_templates,
+        current_accounts,
+        subjournals,
+        current_cost_centers,
+        current_annexes,
+        current_document_types,
+        None,
+        false,
+    )?;
+    validar_entradas_sin_cambios(snapshot)?;
+    comprobantes::write_new_files(
+        &[
+            (journal_output, &journal_data),
+            (states_output, &states_data),
+            (numbering_output, &numbering_data),
+        ],
+        inputs,
+    )?;
+    let mut writer = csv::Writer::from_writer(out);
+    writer.write_record(["currency", "subjournal", "voucher"])?;
+    for (currency, (subjournal, voucher)) in currencies.iter().zip(registered) {
+        writer.write_record([currency, &subjournal, &voucher])?;
+    }
+    writer.flush()?;
+    Ok(())
+}
+
 fn validar_requisitos_con_equivalencias(
     prior_periods: &Path,
     prior_states: &Path,

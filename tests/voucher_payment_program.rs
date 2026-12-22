@@ -2,8 +2,10 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static NEXT_FIXTURE_DIRECTORY: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     periods: PathBuf,
@@ -16,15 +18,18 @@ struct Fixture {
 }
 
 fn fixture() -> Fixture {
-    let directory = std::env::temp_dir().join(format!(
-        "contable-voucher-payment-program-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&directory).unwrap();
+    let directory = loop {
+        let counter = NEXT_FIXTURE_DIRECTORY.fetch_add(1, Ordering::Relaxed);
+        let directory = std::env::temp_dir().join(format!(
+            "contable-voucher-payment-program-{}-{counter}",
+            std::process::id()
+        ));
+        match fs::create_dir(&directory) {
+            Ok(()) => break directory,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create test directory {}: {error}", directory.display()),
+        }
+    };
     let paths = Fixture {
         periods: directory.join("periods.csv"),
         journal: directory.join("journal.csv"),

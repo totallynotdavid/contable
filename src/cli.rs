@@ -7632,6 +7632,62 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             optional_path(&args, 17),
             io::stdout().lock(),
         )
+    } else if args.len() == 27 && args[1] == "ctutil30" && args[2] == "generar-registrar" {
+        contabilidad::ctutil30::generar_y_registrar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            Path::new(&args[13]),
+            Path::new(&args[14]),
+            Path::new(&args[15]),
+            &args[16].to_string_lossy(),
+            &args[17].to_string_lossy(),
+            optional_path(&args, 18),
+            optional_path(&args, 19),
+            optional_path(&args, 20),
+            optional_path(&args, 21),
+            optional_path(&args, 22),
+            optional_path(&args, 23),
+            Path::new(&args[24]),
+            Path::new(&args[25]),
+            Path::new(&args[26]),
+            io::stdout().lock(),
+        )
+    } else if args.len() == 26 && args[1] == "ctutil30" && args[2] == "generar-registrar-por-moneda"
+    {
+        contabilidad::ctutil30::generar_y_registrar_por_moneda(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            Path::new(&args[5]),
+            Path::new(&args[6]),
+            Path::new(&args[7]),
+            Path::new(&args[8]),
+            Path::new(&args[9]),
+            Path::new(&args[10]),
+            Path::new(&args[11]),
+            Path::new(&args[12]),
+            Path::new(&args[13]),
+            Path::new(&args[14]),
+            Path::new(&args[15]),
+            &args[16].to_string_lossy(),
+            optional_path(&args, 17),
+            optional_path(&args, 18),
+            optional_path(&args, 19),
+            optional_path(&args, 20),
+            optional_path(&args, 21),
+            optional_path(&args, 22),
+            Path::new(&args[23]),
+            Path::new(&args[24]),
+            Path::new(&args[25]),
+            io::stdout().lock(),
+        )
     } else if matches!(args.len(), 12 | 13 | 16)
         && args[1] == "asientos-apertura"
         && args[2] == "validar"
@@ -10526,6 +10582,12 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         );
         eprintln!(
             "       contable ctutil30 generar-por-moneda PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_ACCOUNTS CLOSING_RULES EQUIVALENCES.csv OPENING_DATE MN_OUTPUT US_OUTPUT PRIOR_COST_CENTERS|- PRIOR_ANNEXES|- PRIOR_DOCUMENT_TYPES|-"
+        );
+        eprintln!(
+            "       contable ctutil30 generar-registrar PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_STATES CURRENT_JOURNAL CURRENT_ACCOUNTS CLOSING_RULES EQUIVALENCES.csv NUMBERING.csv SUBJOURNALS.csv OPENING_DATE MN|US|AMBAS PRIOR_COST_CENTERS|- PRIOR_ANNEXES|- PRIOR_DOCUMENT_TYPES|- CURRENT_COST_CENTERS|- CURRENT_ANNEXES|- CURRENT_DOCUMENT_TYPES|- JOURNAL_OUT STATES_OUT NUMBERING_OUT"
+        );
+        eprintln!(
+            "       contable ctutil30 generar-registrar-por-moneda PRIOR_PERIODS PRIOR_STATES PRIOR_JOURNAL PRIOR_ACCOUNTS PRIOR_RATES CURRENT_PERIODS CURRENT_STATES CURRENT_JOURNAL CURRENT_ACCOUNTS CLOSING_RULES EQUIVALENCES.csv NUMBERING.csv SUBJOURNALS.csv OPENING_DATE PRIOR_COST_CENTERS|- PRIOR_ANNEXES|- PRIOR_DOCUMENT_TYPES|- CURRENT_COST_CENTERS|- CURRENT_ANNEXES|- CURRENT_DOCUMENT_TYPES|- JOURNAL_OUT STATES_OUT NUMBERING_OUT"
         );
         eprintln!("       {ASIENTOS_CIERRE_GENERAR_USAGE}");
         eprintln!("       {ASIENTOS_CIERRE_GENERAR_REGISTRAR_USAGE}");

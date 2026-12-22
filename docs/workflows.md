@@ -12710,11 +12710,41 @@ contable ctutil30 generar \
   > opening-pcge.csv
 ```
 
+Register the generated opening entry through the voucher numbering and
+registration path. The combined mode writes one voucher for MN and US; the
+per-currency mode writes one voucher for each currency with balances. Use new
+paths for the journal, state, and numbering outputs:
+
+```sh
+contable ctutil30 generar-registrar \
+  prior-periods.csv prior-states.csv prior-journal.csv prior-accounts.csv \
+  prior-rates.csv current-periods.csv current-states.csv current-journal.csv \
+  current-accounts.csv closing.csv pcge-equivalences.csv numbering.csv \
+  subjournals.csv 2027-01-01 AMBAS \
+  - prior-annexes.csv prior-document-types.csv \
+  - current-annexes.csv current-document-types.csv \
+  journal-next.csv states-next.csv numbering-next.csv
+contable ctutil30 generar-registrar-por-moneda \
+  prior-periods.csv prior-states.csv prior-journal.csv prior-accounts.csv \
+  prior-rates.csv current-periods.csv current-states.csv current-journal.csv \
+  current-accounts.csv closing.csv pcge-equivalences.csv numbering.csv \
+  subjournals.csv 2027-01-01 \
+  - prior-annexes.csv prior-document-types.csv \
+  - current-annexes.csv current-document-types.csv \
+  journal-next.csv states-next.csv numbering-next.csv
+```
+
+Each command prints the currency, subjournal, and assigned voucher number. It
+writes the registered journal, pending voucher states, and updated numbering
+to the three new files. The commands reject an empty selected balance set and
+do not overwrite their input files.
+
 The generator groups balances using the target account's balance level and
 posting controls, then writes the equivalent account code. It accepts `MN`,
 `US`, or `AMBAS`. CTUTIL22 maintains this CSV map against the source and target
 charts. Direct legacy equivalence DBF import, table updates, and the original
-screen remain unimplemented. Exact legacy grouping, conversion of every chart
+screen remain unimplemented. The recovered CTUTIL30 form identifies combined
+and per-currency entry modes; generated grouping, conversion of every chart
 setting, and output parity remain unverified.
 
 ## Maintain account equivalences with CTUTIL22
