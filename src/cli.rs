@@ -4009,6 +4009,27 @@ fn ejecutar_ctpara01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
+fn ejecutar_ctmovi621(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    match (args.get(2).map(|value| value.to_string_lossy()), args.len()) {
+        (Some(command), 5) if command == "listar" => contabilidad::ctmovi621::listar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            io::stdout().lock(),
+        ),
+        (Some(command), 10) if command == "configurar" => contabilidad::ctmovi621::configurar(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            &args[7].to_string_lossy(),
+            &args[8].to_string_lossy(),
+            &args[9].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTMOVI621_USAGE.into()),
+    }
+}
+
 fn ejecutar_tablas_generales(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -4059,6 +4080,7 @@ fn ejecutar_tablas_generales(
 
 const PARAMETROS_GENERALES_USAGE: &str = "contable parametros-generales listar GENERAL_TABLES.csv | configurar GENERAL_TABLES.csv KEY S|N";
 const CTPARA01_USAGE: &str = "contable ctpara01 listar CTG.csv | configurar CTG.csv PUGVENIE|PUDISCOS|PUDETRA|PURETE|PUAUTO|PUWSSUNA S|N | configurar CTG.csv PUMONPRE MN|US";
+const CTMOVI621_USAGE: &str = "contable ctmovi621 listar CTTABL.csv PCTA.csv | configurar CTTABL.csv PCTA.csv TDATE THORA VEN01_ACCOUNT VEN02_ACCOUNT VEN03_ACCOUNT";
 
 const PARAMETROS_VENTAS_USAGE: &str = "contable ventas-parametros inicializar cuentas|documentos|subdiarios|parametros|ingresos|inafectos|tasas-igv|tasas-isc | aplicar-equivalencias SETTINGS.csv CTUTIL50_UPDATES.csv EQUIVALENCES.csv SOURCE_ACCOUNTS.csv TARGET_ACCOUNTS.csv | listar CATALOG CSV [QUERY] | agregar CATALOG CSV FIELDS... | modificar CATALOG CSV KEY FIELDS... | eliminar CATALOG CSV KEY | configurar SETTINGS.csv IGV_ACCOUNT ISC_ACCOUNT OTHER_NON_BASE_ACCOUNT DISCOUNT_ACCOUNT VOIDED_CLIENT GENERIC_CLIENT | validar RECEIVABLE_ACCOUNTS DOCUMENTS SUBJOURNALS SETTINGS SALES_ACCOUNTS UNAFFECTED_ACCOUNTS IGV_RATES ISC_RATES ACCOUNTS ANNEXES DOCUMENT_TYPES SUBJOURNAL_TABLE";
 
@@ -10205,6 +10227,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         ejecutar_parametros_generales(&args)
     } else if args.get(1).is_some_and(|value| value == "ctpara01") {
         ejecutar_ctpara01(&args)
+    } else if args.get(1).is_some_and(|value| value == "ctmovi621") {
+        ejecutar_ctmovi621(&args)
     } else if args.get(1).is_some_and(|value| value == "tipos-documento") {
         ejecutar_tipos_documento(&args)
     } else if args.get(1).is_some_and(|value| value == "ctdocf01") {
@@ -11268,6 +11292,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {TABLAS_GENERALES_USAGE}");
         eprintln!("       {PARAMETROS_GENERALES_USAGE}");
         eprintln!("       {CTPARA01_USAGE}");
+        eprintln!("       {CTMOVI621_USAGE}");
         eprintln!("       {DOCUMENTOS_ANTIGUEDAD_USAGE}");
         eprintln!("       {DOCUMENTOS_VENCIMIENTO_USAGE}");
         eprintln!("       {CTVENC02_USAGE}");
