@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 194 unique module IDs. Of the
-403 unique IDs in the recovered SQL menu, 174 are indexed and 229 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 195 unique module IDs. Of the
+403 unique IDs in the recovered SQL menu, 175 are indexed and 228 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 The SQL menu maps CTRGND01 to non-domiciled service purchase entry. The public
@@ -391,6 +391,17 @@ unchanged source files. The Typst report renders one/two-line spacing, selected
 values in order, and a partial-parity notice. SQL selection, midpoint rounding,
 screen, text, spreadsheet behavior, and populated legacy layout comparison
 remain unverified.
+
+The recovered SQL menu maps “Movimiento de Cuentas Anual” to CTBALA10. Its
+`ctbala10` route emits month-end net account balances from journal CSV. The
+direct regression checks fixture-derived MN and US balances, prefix grouping,
+account-level output, percentage choices, decimal display, source preservation,
+both Typst spacing values, and invalid journal data outside the selected
+range. The recovered form initializes no break, hidden decimals, and spacing
+1; the route currently requires explicit selector values, and the default
+percentage choice is unresolved. Opening-balance treatment, status filters,
+legacy query selection, grouping, percentage formulas, and populated printed
+output remain unverified.
 
 The SQL menu maps CTBALA08 to “Comprobación.” Its exact `ctbala08` route accepts
 an inclusive account range, month, currency, subtotal choice, spacing, and an
