@@ -421,11 +421,17 @@ the partial-parity notice, rejects a voucher with inconsistent dates outside
 the selected month, and verifies that report inputs stay unchanged.
 
 The recovered SQL menu maps CTBALA34 to “General Analítico.” Its form selects
-currency and year/month, and offers an extended-company name option. The
-`ctbala34` route uses the shared analytical balance workpaper, which requires an
-explicit Table 10 or 20 choice because the recovered form does not expose that
-setting. SQL filters, the default account format, persistence, and printed
-layout remain unverified.
+currency and year/month, offers Table 10 and Table 20 (Table 10 is the default),
+and offers an extended-company name option. The `ctbala34` route uses the
+shared analytical balance workpaper. Its optional table argument defaults to
+Table 10, matching the recovered form. Its exact-route regression checks
+MN/Table 10 and US/Table 20 CSV values, excludes an account without a
+selected-format mapping, preserves its source files, and rejects an inconsistent
+voucher outside the selected month.
+Typst output checks both company-name choices, selected values, row order, and
+the partial-parity notice. SQL filters, exact account selection, persistence,
+screen/text/spreadsheet behavior, printed layout, and populated-result
+comparison remain unverified.
 
 The recovered SQL menu maps CTBALA14 to “Análisis del Balance General.” Its
 form selects currency, balance format, year/month, and ACM inclusion. The

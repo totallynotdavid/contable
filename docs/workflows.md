@@ -10004,12 +10004,12 @@ contable ctbala34 periods.csv states.csv journal.csv accounts.csv rates.csv \
   formats.csv 2024-03 MN 10 > balance-general.csv
 ```
 
-The recovered form exposes currency, year and month, and an extended-company
-name option. It does not expose a Table 10 or 20 choice. The portable command
-requires that choice because the recovered form does not establish which
-account format it uses. CSV and Typst output replace the legacy printer, screen,
-and spreadsheet actions. SQL filters, the default account format, persistence,
-and printed layout remain unverified.
+The recovered form exposes currency and year/month, a Table 10/20 selector
+that defaults to Table 10, and an extended-company-name option. The CLI also
+defaults to Table 10 when the table argument is omitted. Specify Table 10 or
+20 before any cost-center or `--references` arguments. CSV and Typst output
+replace the legacy printer, screen, and spreadsheet actions. SQL filters, exact
+account selection, persistence, and printed layout remain unverified.
 
 Maintain the rubrics for cost-register Format 10.1:
 
