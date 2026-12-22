@@ -2009,8 +2009,9 @@ customs_declaration,liquidation_type,liquidation_destination,purchase_order,ship
 DUA-0001,01,,OC-0001,EMB-0001,Importación de repuestos
 ```
 
-Replace `01` with an active Table 86 key from the general-table export. Pass
-`-` in the optional rates position when the voucher does not use conversion.
+Replace `01` with an active Table 86 key from the general-table export. The
+general-table export is required to resolve the destination. Pass `-` in the
+optional rates position when the voucher does not use conversion.
 
 Prepare the journal with columns for those source references, then generate the
 voucher through the shared purchase accounting rules:

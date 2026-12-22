@@ -119,6 +119,15 @@ checks the generated MN/US journal rows, and confirms that the rate and source
 voucher files remain unchanged. SQL persistence and exact legacy interaction,
 ordering, and output parity remain unverified.
 
+The recovered SQL menu snapshot maps CTMOVI45 to `Comprobante Importación`
+(`verification/sql-menu-modules.tsv:57`). This conflicts with recovered
+`frmCTMOVI45`, whose form caption is `Creación Comprobante de Compras Contado
+- CTMOVI45` (`decompiled-clean/vb6/CTMENUW/decompiled.vb:648601–648607`) and
+whose Rust route generates cash purchases. The separate CTMOVI36 import route
+does not establish CTMOVI45 SQL behavior. These artifacts come from different
+menu/build sources; leave the SQL CTMOVI45 mapping unassessed until its
+build-specific form and handlers are recovered.
+
 The menu maps CTCUAR01 to the §11.1.1 fourth-category honorarios screen. The
 `ctcuar01` route exposes the existing reviewed CSV maintenance and PLAME text
 generator through the legacy module name. Automatic paid-receipt selection,
