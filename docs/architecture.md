@@ -2057,6 +2057,11 @@ index_00 through index_12, and audit fields. [ctfact01.rs](../src/contabilidad/c
 exposes the same behavior under the recovered CTFACT01 menu name for “Tabla
 Índices Inflación”. The manual says this table and inflation adjustment are
 out of use; no adjustment calculation is implemented.
+[ctind01.rs](../src/contabilidad/ctind01.rs) imports and maintains recovered
+CTIND01 adjusted-account/month rows as CSV. It preserves the legacy field
+values, keys rows by account type, account, and month, and allows the approved
+variation and audit fields to be changed. Inflation calculations and posting
+remain outside this route.
 [ctaju01.rs](../src/contabilidad/ctaju01.rs) imports and maintains the recovered
 CAJ01 adjustment-account rows as CSV, keyed by account type and account to
 adjust. It checks both accounts against the active chart and stamps changes
