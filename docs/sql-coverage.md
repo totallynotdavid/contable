@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 221 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 201 (50.0%) are indexed and 201 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 222 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 202 (50.2%) are indexed and 200 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTBALA02 maps to manual §7.1.1.2, which emits trial-balance totals at account
@@ -12,6 +12,17 @@ checks all three levels, both currencies, the form's spacing default, and PDF
 text. The recovered SQL menu has only a generic `frmMENU` entry, so its query
 filters and exact legacy layout remain unverified. The route reads journal CSV;
 no populated legacy comparison is available.
+
+CTBALA03 maps to General in the recovered SQL menu (row 96) and to manual
+§7.1.2.1, which emits the cumulative general balance in official, standard, or
+alternate formats. The recovered form caption and handler confirm the module
+and show Table 10 selected by default (decompiled.vb:58900–58971). The exact
+`ctbala03` route emits rubric-grouped balances from the selected month and
+supports the recovered format, opening-only, ACM, order-account, print-mode,
+and language choices. Its direct CLI regression checks Table 10, Table 20, and
+official Table 31 output, opening-only balances, options, and Typst/PDF
+rendering (tests/ctbala03.rs). SQL filters, legacy calculations and layout, and
+comparison with populated legacy output remain unverified.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
 and the recovered form caption and process handler confirm the module. The

@@ -1,20 +1,22 @@
 use std::{
     fs,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
+static NEXT_FIXTURE_ID: AtomicUsize = AtomicUsize::new(0);
+
 fn temp_dir() -> std::path::PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "contable-ctanex08-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&path).unwrap();
-    path
+    loop {
+        let id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
+        let path =
+            std::env::temp_dir().join(format!("contable-ctanex08-{}-{id}", std::process::id()));
+        match fs::create_dir(&path) {
+            Ok(()) => return path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create CTANEX08 fixture directory: {error}"),
+        }
+    }
 }
 
 fn cli(args: &[&str]) -> Output {
