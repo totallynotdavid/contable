@@ -2,8 +2,25 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
+
+static NEXT_TEMP_DIR: AtomicUsize = AtomicUsize::new(0);
+
+fn temp_dir(prefix: &str) -> PathBuf {
+    loop {
+        let sequence = NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed);
+        let directory = std::env::temp_dir().join(format!(
+            "contable-{prefix}-{}-{sequence}",
+            std::process::id()
+        ));
+        match fs::create_dir(&directory) {
+            Ok(()) => return directory,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create temporary fixture directory: {error}"),
+        }
+    }
+}
 
 struct Fixture {
     dir: PathBuf,
@@ -17,15 +34,7 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!(
-            "contable-ctgyp07-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&dir).unwrap();
+        let dir = temp_dir("ctgyp07");
         let fixture = Self {
             periods: dir.join("periods.csv"),
             states: dir.join("states.csv"),
@@ -266,15 +275,7 @@ fn compares_monthly_function_and_nature_movements_and_renders_both_forms() {
 
 #[test]
 fn splits_the_eighty_column_report_after_six_months() {
-    let dir = std::env::temp_dir().join(format!(
-        "contable-ctgyp07-report-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&dir).unwrap();
+    let dir = temp_dir("ctgyp07-report");
     let mut header = String::from(
         "scope,format_table,format_code,format_name,account,account_name,type,currency",
     );
@@ -283,7 +284,7 @@ fn splits_the_eighty_column_report_after_six_months() {
         header.push_str(&format!(",2024-{month:02}_debit,2024-{month:02}_credit"));
         row.push_str(",1.00,2.00");
     }
-    let csv = dir.join("ctgyp03.csv");
+    let csv = dir.join("ctgyp07.csv");
     fs::write(&csv, format!("{header}\n{row}\n")).unwrap();
     let pdf = dir.join("ctgyp07-80.pdf");
     let rendered = compile_report(&csv, "2024-01", "2024-12", "80", &pdf);
