@@ -1,7 +1,14 @@
 use crate::contabilidad;
 use std::{error::Error, ffi::OsString, io, path::Path};
 
-pub(super) fn route(args: &mut [OsString]) {
+pub(super) fn route(args: &mut Vec<OsString>) {
+    if args.get(1).is_some_and(|command| command == "ctmovi25")
+        && args.get(2).is_some_and(|operation| operation == "generar")
+        && args.len() == 12
+    {
+        args.push(OsString::from("AMBAS"));
+    }
+
     if args.get(1).is_some_and(|command| command == "ctmovi25")
         && args.get(2).is_some_and(|operation| {
             matches!(

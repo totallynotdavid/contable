@@ -268,6 +268,35 @@ fn validates_opening_prerequisites_and_returns_the_reserved_subjournal() {
         )
     );
 
+    let default_opening = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctmovi25", "generar"])
+        .arg(&prior_periods)
+        .arg(&prior_states)
+        .arg(&prior_journal)
+        .arg(&prior_accounts)
+        .arg(&prior_rates)
+        .arg(&current_periods)
+        .arg(&current_accounts)
+        .arg(&closing_rules)
+        .arg("2025-01-15")
+        .output()
+        .unwrap();
+    assert!(
+        default_opening.status.success(),
+        "{}",
+        String::from_utf8_lossy(&default_opening.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(default_opening.stdout).unwrap(),
+        concat!(
+            "date,subjournal,voucher,account,side,mn_amount,us_amount,source_ref\n",
+            "2025-01-15,00,AUTO,101,D,100.00,,\n",
+            "2025-01-15,00,AUTO,101,H,,5.00,\n",
+            "2025-01-15,00,AUTO,201,D,,5.00,\n",
+            "2025-01-15,00,AUTO,201,H,100.00,,\n",
+        )
+    );
+
     let invalid_currency = run_opening_generation(
         &prior_periods,
         &prior_states,
