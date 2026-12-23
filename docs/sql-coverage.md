@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 219 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 199 are indexed and 203 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 220 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 200 are indexed and 202 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
@@ -95,6 +95,17 @@ checks the selected rows, rejects a journal-only voucher, and verifies that
 both source files remain unchanged. The recovered browse interaction, grid
 fields and order, SQL persistence, and populated legacy comparison remain
 unverified.
+
+The SQL menu maps CTRGND03 to non-domiciled service text generation. The
+`ctrgnd03 emitir` route accepts a completed PLE 8.2 CSV and uses the validated
+text writer, with a separate partial-review CSV. Its direct CLI regression
+checks the 36-field text row, selected month, review marker, source
+preservation, and rejection of an invalid month. The extracted form includes a
+two-digit correlativo, a currency control, an extended-company checkbox, and
+spreadsheet and text buttons (`form-frmCTRGND03.json`); its handler was not
+recovered. The manual's PLE 8.2 generation screenshots show the separate
+CTLIBR82 screen (pp.21–22), so correlativo, currency, spreadsheet, and
+extended-company behavior remain unverified.
 
 The SQL menu maps CTPLAN01 to main chart maintenance. A direct CLI regression
 verifies code/name consult and search, add, modify, account configuration, and

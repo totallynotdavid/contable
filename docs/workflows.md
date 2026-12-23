@@ -1493,6 +1493,29 @@ CONCAR results remains unverified.
 The official field structure is in the
 [SUNAT PLE 5.0 annex](https://www.sunat.gob.pe/legislacion/superin/2015/anexo2-361-2015.pdf).
 
+## Generate non-domiciled service text through CTRGND03
+
+The recovered SQL menu names CTRGND03 as the non-domiciled service text
+generator. The current route writes a completed PLE 8.2 CSV to the SUNAT text
+format and a separate review CSV:
+
+```sh
+contable ctrgnd03 emitir non-domiciled-ple.csv 2025-02 20123456789 ./ple
+```
+
+The input uses the PLE 8.2 schema described above. The route selects the
+requested `generation_month` and validates the records before writing either
+output. It uses the current PLE writer's fixed filename sequence `00001`.
+
+The extracted CTRGND03 form has a month field, a currency control, a two-digit
+file correlativo, an extended-company checkbox, and spreadsheet and text
+buttons (`form-frmCTRGND03.json`). Its handler was not recovered. The PLE 5.0
+manual documents the same text-generation task on a separate CTLIBR82 form
+(pp.21–22), so its screen does not establish CTRGND03's selection or file-name
+behavior. Currency selection, correlativo mapping, spreadsheet output, and
+extended-company output remain unimplemented. The review CSV marks parity
+partial.
+
 ## Maintain sales parameters
 
 Maintain the known sales-register catalogs from manual §7.6.1:
