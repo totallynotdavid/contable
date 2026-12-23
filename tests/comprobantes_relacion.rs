@@ -2,8 +2,10 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     directory: PathBuf,
@@ -12,15 +14,18 @@ struct Fixture {
 }
 
 fn fixture() -> Fixture {
-    let directory = std::env::temp_dir().join(format!(
-        "contable-voucher-relation-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&directory).unwrap();
+    let directory = loop {
+        let id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "contable-voucher-relation-{}-{id}",
+            std::process::id()
+        ));
+        match fs::create_dir(&path) {
+            Ok(()) => break path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create fixture directory: {error}"),
+        }
+    };
     let periods = directory.join("periods.csv");
     let states = directory.join("states.csv");
     let journal = directory.join("journal.csv");
@@ -75,6 +80,12 @@ fn fixture() -> Fixture {
     }
 }
 
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
 fn relation_month(fixture: &Fixture, selection: &str, start: &str, end: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["comprobantes", "relacion"])
@@ -88,6 +99,26 @@ fn relation_month(fixture: &Fixture, selection: &str, start: &str, end: &str) ->
 fn relation_subjournal(fixture: &Fixture, start: &str, end: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["comprobantes", "relacion"])
+        .arg(&fixture.states)
+        .arg(&fixture.journal)
+        .args(["subdiario", "01", start, end])
+        .output()
+        .unwrap()
+}
+
+fn ctmovi04_month(fixture: &Fixture, selection: &str, start: &str, end: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctmovi04"])
+        .arg(&fixture.states)
+        .arg(&fixture.journal)
+        .args(["mes", "2025-01", selection, start, end])
+        .output()
+        .unwrap()
+}
+
+fn ctmovi04_subjournal(fixture: &Fixture, start: &str, end: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctmovi04"])
         .arg(&fixture.states)
         .arg(&fixture.journal)
         .args(["subdiario", "01", start, end])
@@ -135,15 +166,18 @@ fn filters_month_and_subjournal_ranges_and_checks_unbalanced_details() {
             "2025-01-20,01,000004,,,,P,no_details\n",
         )
     );
+    let legacy_month = ctmovi04_month(&fixture, "todos", "000001", "000004");
+    assert!(legacy_month.status.success());
+    assert_eq!(legacy_month.stdout, all.stdout);
 
-    let pending = relation_month(&fixture, "pendientes", "000001", "000004");
+    let pending = ctmovi04_month(&fixture, "pendientes", "000001", "000004");
     assert!(pending.status.success());
     let pending_text = String::from_utf8(pending.stdout).unwrap();
     assert!(!pending_text.contains(",000001,"));
     assert!(pending_text.contains(",000002,"));
     assert!(pending_text.contains(",000004,"));
 
-    let unbalanced = relation_month(&fixture, "descuadrados", "000001", "000004");
+    let unbalanced = ctmovi04_month(&fixture, "descuadrados", "000001", "000004");
     assert!(unbalanced.status.success());
     let unbalanced_text = String::from_utf8(unbalanced.stdout).unwrap();
     assert!(unbalanced_text.contains(",000002,MN,15.00,10.00,P,unbalanced"));
@@ -152,12 +186,15 @@ fn filters_month_and_subjournal_ranges_and_checks_unbalanced_details() {
 
     let subjournal = relation_subjournal(&fixture, "000002", "000004");
     assert!(subjournal.status.success());
-    let subjournal_text = String::from_utf8(subjournal.stdout).unwrap();
+    let subjournal_text = String::from_utf8(subjournal.stdout.clone()).unwrap();
     assert!(subjournal_text.contains(",000002,"));
     assert!(subjournal_text.contains(",000004,"));
     assert!(!subjournal_text.contains(",000003,"));
+    let legacy_subjournal = ctmovi04_subjournal(&fixture, "000002", "000004");
+    assert!(legacy_subjournal.status.success());
+    assert_eq!(legacy_subjournal.stdout, subjournal.stdout);
 
-    let reversed = relation_month(&fixture, "todos", "000004", "000001");
+    let reversed = ctmovi04_month(&fixture, "todos", "000004", "000001");
     assert!(!reversed.status.success());
     assert!(String::from_utf8_lossy(&reversed.stderr).contains("invalid voucher range"));
     assert!(reversed.stdout.is_empty());
@@ -165,11 +202,9 @@ fn filters_month_and_subjournal_ranges_and_checks_unbalanced_details() {
     let mut journal = fs::read_to_string(&fixture.journal).unwrap();
     journal = journal.replace("000001,MN,101,D,10.00", "000001,MN,101,D,9.00");
     fs::write(&fixture.journal, journal).unwrap();
-    let changed = relation_month(&fixture, "todos", "000001", "000004");
+    let changed = ctmovi04_month(&fixture, "todos", "000001", "000004");
     assert!(!changed.status.success());
     assert!(String::from_utf8_lossy(&changed.stderr).contains("changed since finalization"));
-
-    fs::remove_dir_all(fixture.directory).unwrap();
 }
 
 #[test]
@@ -183,7 +218,7 @@ fn renders_the_relation_csv_with_typst() {
         return;
     }
     let fixture = fixture();
-    let relation = relation_month(&fixture, "descuadrados", "000001", "000004");
+    let relation = ctmovi04_month(&fixture, "descuadrados", "000001", "000004");
     assert!(
         relation.status.success(),
         "{}",
@@ -244,5 +279,4 @@ fn renders_the_relation_csv_with_typst() {
         assert!(text.status.success());
         assert!(String::from_utf8_lossy(&text.stdout).contains("No hay comprobantes"));
     }
-    fs::remove_dir_all(fixture.directory).unwrap();
 }
