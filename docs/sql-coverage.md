@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 215 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 195 are indexed and 207 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 216 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 196 are indexed and 206 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
@@ -1256,6 +1256,16 @@ The SQL menu maps `CTFASB01` to FASB 52 adjustment calculation and `CTFASB04`
 to automatic voucher generation. Their routes use the existing CSV candidate,
 draft, and registration workflows. SQL persistence and legacy calculation and
 posting parity remain unverified.
+
+The SQL menu maps `CTFASB02` to `Consulta Ajuste`; its form caption is
+`Consulta/Elimina Ajuste FASB52 - CTFASB02`. The exact `ctfasb02` CLI projects
+the compact grid with currency-selected balances, exports one full candidate
+row, and emits a CSV without a selected row for deletion. Public route tests
+check MN and US balance projections, selected values, source preservation, and
+invalid currency rejection. The native path consumes generated candidate CSV
+data, not the full three-table DBF screen. SQL persistence, exact DBF key and
+selection behavior, extra detail fields, and populated legacy comparison
+remain unverified.
 
 The SQL menu's `CTCOST28` form exposes a monthly annex-rubric-account report
 with currency, cost-center range, optional annex type/code range, and detailed
