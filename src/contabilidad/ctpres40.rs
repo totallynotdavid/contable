@@ -111,10 +111,11 @@ struct AccountMonths {
 
 #[derive(Clone)]
 struct VoucherState {
-    date: String,
     status: EstadoComprobanteTipo,
     hash: String,
 }
+
+type VoucherKey = (String, String, String);
 
 pub fn emitir(
     budget_path: &Path,
@@ -419,7 +420,7 @@ fn load_rubric_names(
     Ok(names)
 }
 
-fn load_states(path: &Path) -> Result<HashMap<(String, String), VoucherState>, Box<dyn Error>> {
+fn load_states(path: &Path) -> Result<HashMap<VoucherKey, VoucherState>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
@@ -441,9 +442,12 @@ fn load_states(path: &Path) -> Result<HashMap<(String, String), VoucherState>, B
             return Err(format!("invalid voucher state row {}", index + 2).into());
         }
         let status = EstadoComprobanteTipo::parse(&row[status], &row[hash])?;
-        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
+        let key = (
+            row[date].to_owned(),
+            row[subjournal].to_owned(),
+            row[voucher].to_owned(),
+        );
         let state = VoucherState {
-            date: row[date].to_owned(),
             status,
             hash: row[hash].to_owned(),
         };
@@ -474,7 +478,7 @@ fn accumulate_execution(
     let side = column(&headers, "side")?;
     let center = column(&headers, "cost_center")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
-    let mut rows_by_voucher = HashMap::<(String, String), Vec<csv::StringRecord>>::new();
+    let mut rows_by_voucher = HashMap::<VoucherKey, Vec<csv::StringRecord>>::new();
 
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -486,27 +490,28 @@ fn accumulate_execution(
         if !valid_date(&row[date]) || row[subjournal].is_empty() || row[voucher].is_empty() {
             return Err(format!("invalid journal row {}", index + 2).into());
         }
-        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
+        let key = (
+            row[date].to_owned(),
+            row[subjournal].to_owned(),
+            row[voucher].to_owned(),
+        );
         let is_deleted = journal_row_is_deleted(&row, deleted_column, index + 2)?;
-        let Some(state) = states.get(&key) else {
+        if !states.contains_key(&key) {
             if !is_deleted && in_period(&row[date], selection.month_limit) {
-                return Err(format!("missing status for voucher {}/{}", key.0, key.1).into());
+                return Err(format!("missing status for voucher {}/{}", key.1, key.2).into());
             }
             continue;
-        };
-        if state.date != row[date] {
-            return Err(format!("date mismatch for voucher {}/{}", key.0, key.1).into());
         }
         rows_by_voucher.entry(key).or_default().push(row);
     }
 
-    for (key, state) in states.iter().filter(|(_, state)| {
+    for (key, state) in states.iter().filter(|(key, state)| {
         state.status == EstadoComprobanteTipo::Finalizado
-            && in_period(&state.date, selection.month_limit)
+            && in_period(&key.0, selection.month_limit)
     }) {
         let rows = rows_by_voucher
             .get(key)
-            .ok_or_else(|| format!("finalized voucher {}/{} has no details", key.0, key.1))?;
+            .ok_or_else(|| format!("finalized voucher {}/{} has no details", key.1, key.2))?;
         validar_comprobante_finalizado(&headers, rows, &state.hash)?;
     }
 
@@ -514,7 +519,11 @@ fn accumulate_execution(
     reader.headers()?;
     for (index, row) in reader.records().enumerate() {
         let row = row?;
-        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
+        let key = (
+            row[date].to_owned(),
+            row[subjournal].to_owned(),
+            row[voucher].to_owned(),
+        );
         let Some(state) = states.get(&key) else {
             continue;
         };
