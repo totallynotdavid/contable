@@ -3076,6 +3076,24 @@ fn ejecutar_ctrgnd02(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::err
     }
 }
 
+fn ejecutar_ctrgnd03(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    match (
+        args.get(2)
+            .map(|value| value.to_string_lossy().into_owned())
+            .as_deref(),
+        args.len(),
+    ) {
+        (Some("emitir"), 7) => contabilidad::ctrgnd03::emitir(
+            Path::new(&args[3]),
+            &args[4].to_string_lossy(),
+            &args[5].to_string_lossy(),
+            Path::new(&args[6]),
+            io::stdout().lock(),
+        ),
+        _ => Err("usage: contable ctrgnd03 emitir PLE82.csv YYYY-MM RUC OUTPUT_DIR".into()),
+    }
+}
+
 fn emitir_ctcpl534(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     if args.len() != 12 {
         return Err("usage: contable ctcpl534 PURCHASE_REGISTER.csv PURCHASE_ADDITIONS.csv VOUCHER_MAP.csv PLE_METADATA.csv YYYY-MM MN|US 8.1|8.3 GENERAL|RER RUC OUTPUT_DIR".into());
@@ -9691,6 +9709,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         ejecutar_ctrgnd01(&args)
     } else if args.len() >= 3 && args[1] == "ctrgnd02" {
         ejecutar_ctrgnd02(&args)
+    } else if args.len() >= 3 && args[1] == "ctrgnd03" {
+        ejecutar_ctrgnd03(&args)
     } else if args.len() >= 3 && args[1] == "ctcpl534" {
         emitir_ctcpl534(&args)
     } else if args.len() >= 3 && args[1] == "ctlib582" {
@@ -11224,6 +11244,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ctlibr82 inicializar | preparar-ctgnd CTGND.csv YYYY-MM [CTLIBC82.csv]"
         );
         eprintln!("       contable ctlibr82 emitir PLE82.csv YYYY-MM RUC OUTPUT_DIR");
+        eprintln!("       contable ctrgnd03 emitir PLE82.csv YYYY-MM RUC OUTPUT_DIR");
         eprintln!("       contable ctlibc82 inicializar | plantilla");
         eprintln!("       contable ctlibc82 listar CTLIBC82.csv YYYY-MM");
         eprintln!("       contable ctlibc82 consultar CTLIBC82.csv YYYY-MM ORIGINAL_PERIOD");
