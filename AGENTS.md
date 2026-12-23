@@ -14,6 +14,13 @@
 - Trace every legacy table opened, key selected, and field written before
   mapping a screen to an existing workflow. A matching title can hide a
   separate catalog, join key, or deletion rule.
+- Scope voucher identity to the accounting-year boundary. Within one year, a
+  subjournal/voucher pair must have one date. A report that combines years
+  matches by date, subjournal, and voucher so the number can restart in another
+  year. Keep annual journal import and translation contracts at their existing
+  scope; do not broaden them to match a report's multi-year input. Test reuse
+  across years and conflicting dates within one year through each affected
+  public route.
 - Check legacy table field widths and populated values before applying narrower
   CSV key limits. If a manual and a later table or form disagree, record the
   build-specific evidence and keep the affected parity claim partial.

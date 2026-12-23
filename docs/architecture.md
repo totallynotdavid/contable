@@ -140,6 +140,10 @@ annulled accounts for manual entry and finalization, and automatic accounts for
 manual entry. The
 [metadata.rs](../src/contabilidad/comprobantes/metadata.rs) module owns voucher
 header and per-line conversion metadata, validation, and CSV schema expansion.
+`VoucherDateIndex` in `comprobantes.rs` keeps each subjournal/voucher pair on
+one date within an accounting year. Reports that combine years match details
+and status rows by date, subjournal, and voucher so a number reused in another
+year stays separate.
 Shared fixed-decimal amount parsing and formatting lives in
 [importes.rs](../src/contabilidad/importes.rs). Voucher validation, posting,
 accounting reports, and bank reconciliation use it.
@@ -3147,7 +3151,8 @@ accounting logic.
 one annex, a Table 04 cost title, cost-center and account ranges, and voucher
 dates. It reads finalized journal rows, omits `_deleted=true` rows, selects
 principal or movement glosa, prints signed MN and US amounts separately, and
-totals by account and center.
+totals by account and center. Matching uses date, subjournal, and voucher, but
+one subjournal/voucher pair can have only one date within an accounting year.
 The title-to-center-code rule, native amount mapping, subtotal behavior, and
 printed layout remain unverified against a populated legacy result.
 [ctanac02.typ](../reports/ctanac02.typ) renders the statement with its filters,

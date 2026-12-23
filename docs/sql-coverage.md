@@ -312,8 +312,10 @@ cost-center budgets through a selected month, validates finalized voucher
 hashes, and emits CSV and Typst output. It accepts checked cost-center lists,
 the unclassified-account prefix rule, and Table 12/72 rubric grouping. Its SQL
 route accepts either `currency,amount` or `mn_amount,us_amount` journal rows and
-selects the requested currency's stored amount. SQL-specific currency pairing,
-rate-day map, annual scope, and exact layout remain unverified; see the
+selects the requested currency's stored amount. It matches rows by date,
+subjournal, and voucher, keeps reuse across years separate, and rejects a pair
+with multiple dates within one year. SQL-specific currency pairing, rate-day
+map, annual scope, and exact layout remain unverified; see the
 [CTPRES40 workflow](workflows.md#report-monthly-budget-execution-with-ctpres40).
 
 The SQL menu maps CTPRES16 to the analytical budget report implemented as
