@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 213 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 193 are indexed and 209 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 214 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 194 are indexed and 208 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
@@ -878,6 +878,17 @@ terminal currency when the CTCOST export includes `CT_TEDEBE` and
 `CT_TEHABER`. Those fields are absent from the supplied DBF schema. Exact
 currency labeling, comparison with populated SQL results, and Excel output
 parity remain open.
+
+The recovered `CTGYP09` form title describes monthly and accumulated results by
+line, while the SQL menu labels the module as annual analysis. Its form loads
+line choices from type-`L` annexes and offers Table 62/64, detail/summary, and
+consolidated options. The `ctgyp09 lineas` route lists type-`L` choices from
+`ANEXOS.csv`. The `ctgyp09 movimientos` route filters CTCOST by exact
+`CT_CENCOS`, selected `CT_FECPRO2`, and MN or US, then emits account debit and
+credit values for the selected month, January through the selected month, or
+both. Table mapping, summary and consolidated formulas, zero-rubro behavior,
+SQL persistence, exact output layout, and populated legacy comparison remain
+unverified.
 
 The recovered `CTGYP10` form selects an `L` annex line and a Table 62 or 64
 format. The `ctgyp10` command requires the selected line to exist in the
