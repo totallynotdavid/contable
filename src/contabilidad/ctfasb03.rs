@@ -28,7 +28,7 @@ const REPORT_HEADERS: [&str; 20] = [
     "mn_adjustment",
 ];
 
-pub const USAGE: &str = "usage: contable ctfasb03 preparar CANDIDATES.csv YYYY-MM ACCOUNT_START ACCOUNT_END SPACING_1_OR_2";
+pub const USAGE: &str = "usage: contable ctfasb03 preparar CANDIDATES.csv YYYY-MM ACCOUNT_START ACCOUNT_END [SPACING_1_OR_2]";
 
 #[derive(Clone, Copy, Default)]
 struct Amounts {
@@ -67,15 +67,21 @@ struct Group {
 }
 
 pub fn run(args: &[OsString]) -> Result<(), Box<dyn Error>> {
-    if args.len() != 8 || args.get(2).and_then(|value| value.to_str()) != Some("preparar") {
+    if !matches!(args.len(), 7 | 8)
+        || args.get(2).and_then(|value| value.to_str()) != Some("preparar")
+    {
         return Err(USAGE.into());
     }
+    let spacing = args.get(7).map_or_else(
+        || "1".to_owned(),
+        |value| value.to_string_lossy().into_owned(),
+    );
     preparar(
         Path::new(&args[3]),
         &args[4].to_string_lossy(),
         &args[5].to_string_lossy(),
         &args[6].to_string_lossy(),
-        &args[7].to_string_lossy(),
+        &spacing,
         std::io::stdout().lock(),
     )
 }
@@ -109,7 +115,6 @@ fn preparar(
     let current_balance = index("current_balance")?;
     let target_balance = index("target_balance")?;
     let adjustment = index("adjustment")?;
-    let mut accounts = std::collections::BTreeSet::new();
     let mut groups = BTreeMap::<(String, String, String), Group>::new();
 
     for (position, record) in reader.records().enumerate() {
@@ -120,7 +125,6 @@ fn preparar(
         }
         let account_code = row[account].as_ref();
         validate_account(account_code)?;
-        accounts.insert(account_code.to_owned());
         let amounts = row_amounts(
             &row,
             currency,
@@ -150,13 +154,6 @@ fn preparar(
         }
         group.amounts.add(amounts)?;
         group.rows.push(row);
-    }
-
-    if !accounts.contains(account_start) {
-        return Err(format!("account start {account_start} not found in candidates").into());
-    }
-    if !accounts.contains(account_end) {
-        return Err(format!("account end {account_end} not found in candidates").into());
     }
 
     let mut output = csv::Writer::from_writer(Vec::new());

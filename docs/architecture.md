@@ -2047,8 +2047,10 @@ The recovered detail screen uses fields beyond the candidate CSV, so exact
 detail-screen parity remains unimplemented. [ctfasb03.rs](../src/contabilidad/ctfasb03.rs)
 filters candidates by account range and prepares the account-and-annex report
 for [ctfasb03.typ](../reports/ctfasb03.typ), including subtotals and spacing
-selection. The legacy output layout and totals have not been compared with a
-populated Concar result. [ctfasb05.rs](../src/contabilidad/ctfasb05.rs)
+selection. Spacing defaults to 1, matching the recovered form. The legacy
+form's dynamic account-range defaults are not reproduced. The legacy output
+layout and totals have not been compared with a populated Concar result.
+[ctfasb05.rs](../src/contabilidad/ctfasb05.rs)
 emits the selected candidate's detailed CSV fields and derives its monthly
 voucher number from the manual's currency mapping. The source candidate does
 not retain the legacy glosa, so that field remains blank.
