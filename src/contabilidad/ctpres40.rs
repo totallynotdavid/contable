@@ -2,7 +2,7 @@ use crate::{
     contabilidad::{
         centros_costo,
         comprobantes::{
-            EstadoComprobanteTipo, JournalAmounts, conversion, valid_date,
+            self, EstadoComprobanteTipo, JournalAmounts, conversion, valid_date,
             validar_comprobante_finalizado,
         },
         ctpres30,
@@ -429,6 +429,7 @@ fn load_states(path: &Path) -> Result<HashMap<VoucherKey, VoucherState>, Box<dyn
     let status = column(&headers, "status")?;
     let hash = column(&headers, "finalized_hash")?;
     let mut states = HashMap::new();
+    let mut voucher_dates = comprobantes::VoucherDateIndex::default();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         if row.len() != headers.len() {
@@ -447,6 +448,7 @@ fn load_states(path: &Path) -> Result<HashMap<VoucherKey, VoucherState>, Box<dyn
             row[subjournal].to_owned(),
             row[voucher].to_owned(),
         );
+        voucher_dates.record(&key.0, &key.1, &key.2)?;
         let state = VoucherState {
             status,
             hash: row[hash].to_owned(),
@@ -479,6 +481,7 @@ fn accumulate_execution(
     let center = column(&headers, "cost_center")?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut rows_by_voucher = HashMap::<VoucherKey, Vec<csv::StringRecord>>::new();
+    let mut voucher_dates = comprobantes::VoucherDateIndex::default();
 
     for (index, row) in reader.records().enumerate() {
         let row = row?;
@@ -495,6 +498,7 @@ fn accumulate_execution(
             row[subjournal].to_owned(),
             row[voucher].to_owned(),
         );
+        voucher_dates.record(&key.0, &key.1, &key.2)?;
         let is_deleted = journal_row_is_deleted(&row, deleted_column, index + 2)?;
         if !states.contains_key(&key) {
             if !is_deleted && in_period(&row[date], selection.month_limit) {

@@ -74,6 +74,8 @@ struct VoucherState {
     description: String,
 }
 
+type VoucherKey = (String, String, String);
+
 struct Movement {
     source_row: usize,
     annex_type: String,
@@ -303,7 +305,7 @@ fn load_cost_title(path: &Path, selected: &str) -> Result<String, Box<dyn Error>
 fn load_states(
     path: &Path,
     require_description: bool,
-) -> Result<HashMap<(String, String), VoucherState>, Box<dyn Error>> {
+) -> Result<HashMap<VoucherKey, VoucherState>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
@@ -316,21 +318,27 @@ fn load_states(
         return Err("state CSV needs description for principal glosa".into());
     }
     let mut states = HashMap::new();
+    let mut voucher_dates = comprobantes::VoucherDateIndex::default();
     for (index, row) in reader.records().enumerate() {
         let row = row?;
         let row_number = index + 2;
-        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
+        let key = (
+            row[date].to_owned(),
+            row[subjournal].to_owned(),
+            row[voucher].to_owned(),
+        );
         let state = row[status].to_owned();
         let hash = row[hash].to_owned();
-        if key.0.is_empty()
-            || key.1.is_empty()
-            || !comprobantes::valid_date(&row[date])
+        if key.1.is_empty()
+            || key.2.is_empty()
+            || !comprobantes::valid_date(&key.0)
             || !matches!(state.as_str(), "P" | "F")
             || (state == "P" && !hash.is_empty())
             || (state == "F" && hash.is_empty())
         {
             return Err(format!("row {row_number}: invalid voucher status row").into());
         }
+        voucher_dates.record(&key.0, &key.1, &key.2)?;
         let metadata = VoucherState {
             date: row[date].to_owned(),
             status: state,
@@ -339,7 +347,9 @@ fn load_states(
                 .unwrap_or_default(),
         };
         if states.insert(key.clone(), metadata).is_some() {
-            return Err(format!("duplicate voucher status {}/{}", key.0, key.1).into());
+            return Err(
+                format!("duplicate voucher status {}/{} on {}", key.1, key.2, key.0).into(),
+            );
         }
     }
     Ok(states)
@@ -348,16 +358,16 @@ fn load_states(
 fn validate_source_vouchers(
     states_path: &Path,
     journal: &Path,
-    states: &HashMap<(String, String), VoucherState>,
+    states: &HashMap<VoucherKey, VoucherState>,
     date_start: &str,
     date_end: &str,
 ) -> Result<(), Box<dyn Error>> {
     let first_month = &date_start[..7];
     let last_month = &date_end[..7];
     let mut ranges: BTreeMap<String, (String, String)> = BTreeMap::new();
-    for ((_, voucher), state) in states {
+    for (key, state) in states {
         if &state.date[..7] >= first_month && &state.date[..7] <= last_month {
-            extend_voucher_range(&mut ranges, &state.date[..7], voucher);
+            extend_voucher_range(&mut ranges, &state.date[..7], &key.2);
         }
     }
     let mut reader = csv::Reader::from_path(journal)?;
@@ -415,7 +425,7 @@ fn load_movements(
     path: &Path,
     accounts: &BTreeMap<String, Account>,
     centers: &BTreeMap<String, String>,
-    states: &HashMap<(String, String), VoucherState>,
+    states: &HashMap<VoucherKey, VoucherState>,
     selection: &Selection<'_>,
     annex_name: &str,
     cost_title_name: &str,
@@ -480,6 +490,7 @@ fn load_movements(
             .get(cost_code)
             .ok_or_else(|| format!("row {row_number}: unknown cost center {cost_code}"))?;
         let state_key = (
+            voucher_date.to_owned(),
             row.get(subjournal).ok_or("missing subjournal")?.to_owned(),
             row.get(voucher).ok_or("missing voucher number")?.to_owned(),
         );
@@ -536,8 +547,8 @@ fn load_movements(
             document_type: value_at(&row, document_type).to_owned(),
             document_number: value_at(&row, document_number).to_owned(),
             voucher_date: voucher_date.to_owned(),
-            subjournal: state_key.0,
-            voucher: state_key.1,
+            subjournal: state_key.1,
+            voucher: state_key.2,
             sequence: value_at(&row, sequence).to_owned(),
             glosa: if selection.glosa_mode == "principal" {
                 state.description.clone()
