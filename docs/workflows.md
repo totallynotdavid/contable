@@ -10679,6 +10679,14 @@ Pass `company` to Typst to print the company name in the report heading.
 
 ## Emit CTGYP09 line movements
 
+List the line selector values from annexes of type `L`:
+
+```sh
+contable ctgyp09 lineas ANEXOS.csv > ctgyp09-lineas.csv
+```
+
+Emit one selected line's monthly or accumulated account movements:
+
 ```sh
 contable ctgyp09 movimientos CTCOST.csv 2024-03 MN L001 ambos \
   > ctgyp09.csv
@@ -10689,9 +10697,9 @@ typst compile --root / \
 
 The command filters CTCOST rows by `CT_CENCOS`, `CT_FECPRO2`, and currency.
 `mes` emits the selected month; `acumulado` sums January through that month;
-`ambos` emits both scopes. Each scope keeps debit and credit separate. The
-selected line is the exact `CT_CENCOS` value. The form also offers Table 62 or
-64, detail or summary output, consolidated summaries, and optional zero
+`ambos` emits both scopes. Each scope keeps debit and credit separate. Choose
+the exact `CT_CENCOS` value from the type-L choices. The form also offers Table
+62 or 64, detail or summary output, consolidated summaries, and optional zero
 rubrics. Those rubric mappings and formulas are not represented in this
 movement workpaper. CSV and Typst output are marked partial, and account names
 and legacy layout are not reconstructed.
