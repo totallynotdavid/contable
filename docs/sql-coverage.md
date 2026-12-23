@@ -1254,8 +1254,9 @@ persistence, and populated comparison remain unverified.
 
 The SQL menu maps `CTFASB01` to FASB 52 adjustment calculation and `CTFASB04`
 to automatic voucher generation. Their routes use the existing CSV candidate,
-draft, and registration workflows. SQL persistence and legacy calculation and
-posting parity remain unverified.
+draft, and registration workflows. Public-route tests exercise both exact
+`ctfasb04` generation commands and verify their generated and registered output.
+SQL persistence and legacy calculation and posting parity remain unverified.
 
 The SQL menu maps `CTFASB02` to `Consulta Ajuste`; its form caption is
 `Consulta/Elimina Ajuste FASB52 - CTFASB02`. The exact `ctfasb02` CLI projects
