@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 210 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 190 are indexed and 212 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 211 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 191 are indexed and 211 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
@@ -374,6 +374,14 @@ route imports CAJ01 rows, keeps the B/N/F account pairs in CSV, and supports
 lookup and maintenance against the active chart. Category-specific account
 validation, user authentication, the CAJ02 relationship, and adjustment
 calculation remain unverified.
+
+The SQL menu maps CTIND01 to Mantenimiento Archivo Ajuste Inflación. The
+recovered CTMENUW form caption is Mantenimiento Cuentas Ajustadas. The native
+CSV route imports its 14 fields, keys rows by account type, account, and month,
+and updates the approved variation with user/date audit fields. The recovered
+handler does not establish adjustment calculations or posting. Exact account
+selection rules, SQL persistence, and populated-result comparison remain
+unverified.
 
 The SQL menu lists CTMOVI47 as voucher loading from Excel. The `ctmovi47`
 route exposes the shared CSV batch template, validation, and import workflow,

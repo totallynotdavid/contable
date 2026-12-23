@@ -12323,6 +12323,42 @@ contable ctfact listar inflation-indexes.csv
 maintenance port does not implement inflation-adjustment calculations, which
 the manual marks out of use.
 
+## Maintain adjusted-account results
+
+Import an exported CTIND01 table to CSV and review its rows:
+
+```sh
+contable ctind01 importar LEGACY.csv > adjusted-accounts.csv
+contable ctind01 listar adjusted-accounts.csv
+```
+
+The native CSV maps the 14 recovered fields to these columns:
+
+```csv
+account_type,account,month,prior_balance,debit,credit,current_balance,net,adjustment_factor,adjusted_value,calculated_variation,approved_variation,last_user,last_date
+```
+
+The key is `(account_type, account, month)`. Use `YYYYMM` for `month` and
+`YYYY-MM-DD` for `last_date`. The import skips rows marked `_deleted=true`.
+It rejects duplicate keys and preserves the balance, factor, calculated
+variation, and approved variation values from the exported table.
+
+The recovered form edits `IMNAJCONTJ`, `IUSER`, and `IFECREG`. Update the
+approved variation with an audit user code. Commands write a new CSV to
+standard output, so keep the source file until the command succeeds:
+
+```sh
+contable ctind01 consultar adjusted-accounts.csv B 101 202401
+contable ctind01 modificar adjusted-accounts.csv B 101 202401 -9.00 SIST \
+  > adjusted-accounts.next.csv && mv adjusted-accounts.next.csv adjusted-accounts.csv
+contable ctind01 eliminar adjusted-accounts.csv B 101 202401 \
+  > adjusted-accounts.next.csv && mv adjusted-accounts.next.csv adjusted-accounts.csv
+```
+
+The route does not calculate inflation adjustments or generate posting
+vouchers. SQL storage, exact account selection rules, and populated legacy
+comparison remain unverified.
+
 Import Table 58 settings from an exported general-table CSV:
 
 ```sh
