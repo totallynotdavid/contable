@@ -12744,6 +12744,10 @@ one entry in both currencies. Specify a mode before optional catalog paths.
 The generic `asientos-apertura generar` command always requires an explicit
 mode.
 
+The recovered CTMOVI25 form describes both opening modes as without currency
+conversion. The generator carries the prior journal's MN and US balances into
+the opening voucher without converting either amount.
+
 To create the legacy “un asiento por moneda” mode, generate separate MN and US
 templates. Use `-` for an unavailable prior catalog:
 
