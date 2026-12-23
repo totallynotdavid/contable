@@ -2,18 +2,24 @@ use std::{
     fs,
     path::Path,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
+static NEXT_TEMP_DIR: AtomicUsize = AtomicUsize::new(0);
+
 fn temp_dir() -> std::path::PathBuf {
-    std::env::temp_dir().join(format!(
-        "contable-ganancias-perdidas-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ))
+    loop {
+        let path = std::env::temp_dir().join(format!(
+            "contable-ganancias-perdidas-{}-{}",
+            std::process::id(),
+            NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::create_dir(&path) {
+            Ok(()) => return path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create fixture directory: {error}"),
+        }
+    }
 }
 
 fn emit(
@@ -36,6 +42,31 @@ fn emit(
         .arg(rates)
         .arg(formats)
         .args([month, "MN", table, columns])
+        .output()
+        .unwrap()
+}
+
+fn emit_ctgyp01(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    formats: &Path,
+    month: &str,
+    currency: &str,
+    table: &str,
+    columns: &str,
+) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctgyp01", "emitir"])
+        .arg(periods)
+        .arg(states)
+        .arg(journal)
+        .arg(accounts)
+        .arg(rates)
+        .arg(formats)
+        .args([month, currency, table, columns])
         .output()
         .unwrap()
 }
@@ -121,7 +152,6 @@ fn compile_analysis(
 #[test]
 fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
     let dir = temp_dir();
-    fs::create_dir(&dir).unwrap();
     let periods = dir.join("periods.csv");
     let states = dir.join("states.csv");
     let journal = dir.join("journal.csv");
@@ -252,15 +282,23 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
         String::from_utf8_lossy(&both.stderr)
     );
     let both_csv = String::from_utf8(both.stdout).unwrap();
-    assert_eq!(
-        both_csv,
-        concat!(
-            "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit,accumulated_debit,accumulated_credit\n",
-            "11,4000,Ventas netas,4010,Ventas,G,MN,0.00,200.00,0.00,300.00\n",
-            "11,6000,Gastos administrativos,6010,Gastos de oficina,G,MN,60.00,0.00,100.00,0.00\n",
-            "11,8500,Gastos de venta,6500,Gastos de venta,G,MN,20.00,0.00,20.00,0.00\n",
-        )
+    let expected_both = concat!(
+        "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit,accumulated_debit,accumulated_credit\n",
+        "11,4000,Ventas netas,4010,Ventas,G,MN,0.00,200.00,0.00,300.00\n",
+        "11,6000,Gastos administrativos,6010,Gastos de oficina,G,MN,60.00,0.00,100.00,0.00\n",
+        "11,8500,Gastos de venta,6500,Gastos de venta,G,MN,20.00,0.00,20.00,0.00\n",
     );
+    assert_eq!(both_csv, expected_both);
+
+    let ctgyp01 = emit_ctgyp01(
+        &periods, &states, &journal, &accounts, &rates, &formats, "2024-02", "MN", "11", "ambos",
+    );
+    assert!(
+        ctgyp01.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctgyp01.stderr)
+    );
+    assert_eq!(String::from_utf8(ctgyp01.stdout).unwrap(), expected_both);
 
     let alternate_function = emit(
         &periods, &states, &journal, &accounts, &rates, &formats, "2024-02", "21", "mes",
