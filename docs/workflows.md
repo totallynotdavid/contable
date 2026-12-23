@@ -12738,6 +12738,12 @@ contable comprobantes registrar-auto \
   subjournals.csv
 ```
 
+With no optional catalog paths, the legacy `ctmovi25 generar` route defaults to
+`AMBAS` when the mode is omitted. This matches the recovered form's default to
+one entry in both currencies. Specify a mode before optional catalog paths.
+The generic `asientos-apertura generar` command always requires an explicit
+mode.
+
 To create the legacy “un asiento por moneda” mode, generate separate MN and US
 templates. Use `-` for an unavailable prior catalog:
 
