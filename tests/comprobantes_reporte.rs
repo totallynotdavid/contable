@@ -2,8 +2,10 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     directory: PathBuf,
@@ -13,15 +15,18 @@ struct Fixture {
 }
 
 fn fixture() -> Fixture {
-    let directory = std::env::temp_dir().join(format!(
-        "contable-voucher-report-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&directory).unwrap();
+    let directory = loop {
+        let id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
+        let path = std::env::temp_dir().join(format!(
+            "contable-voucher-report-{}-{id}",
+            std::process::id()
+        ));
+        match fs::create_dir(&path) {
+            Ok(()) => break path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create fixture directory: {error}"),
+        }
+    };
     let periods = directory.join("periods.csv");
     let states = directory.join("states.csv");
     let journal = directory.join("journal.csv");
@@ -74,6 +79,12 @@ fn fixture() -> Fixture {
     }
 }
 
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
 fn reporte(fixture: &Fixture, start: &str, end: &str, spacing: &str, catalog: bool) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
     command
@@ -100,6 +111,19 @@ fn compile(data: &Path, pdf: &Path) -> Output {
         .unwrap()
 }
 
+fn ctmovi06(fixture: &Fixture, start: &str, end: &str, spacing: &str, catalog: bool) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+    command
+        .args(["ctmovi06"])
+        .arg(&fixture.states)
+        .arg(&fixture.journal)
+        .args(["01", start, end, spacing]);
+    if catalog {
+        command.arg(&fixture.subjournals);
+    }
+    command.output().unwrap()
+}
+
 #[test]
 fn selects_vouchers_with_metadata_details_currency_totals_and_typst_output() {
     let fixture = fixture();
@@ -110,6 +134,13 @@ fn selects_vouchers_with_metadata_details_currency_totals_and_typst_output() {
             "{}",
             String::from_utf8_lossy(&output.stderr)
         );
+        let legacy_route = ctmovi06(&fixture, "000001", "000001", spacing, true);
+        assert!(
+            legacy_route.status.success(),
+            "{}",
+            String::from_utf8_lossy(&legacy_route.stderr)
+        );
+        assert_eq!(legacy_route.stdout, output.stdout);
         let text = String::from_utf8(output.stdout.clone()).unwrap();
         assert!(text.contains("criteria,partial,01,General Journal,000001,000001"));
         assert!(text.contains("voucher,partial,01,General Journal,000001,000001"));
@@ -147,7 +178,7 @@ fn selects_vouchers_with_metadata_details_currency_totals_and_typst_output() {
         let csv = fixture
             .directory
             .join(format!("reporte-comprobantes-{spacing}.csv"));
-        fs::write(&csv, output.stdout).unwrap();
+        fs::write(&csv, legacy_route.stdout).unwrap();
         let pdf = fixture
             .directory
             .join(format!("reporte-comprobantes-{spacing}.pdf"));
@@ -164,11 +195,11 @@ fn selects_vouchers_with_metadata_details_currency_totals_and_typst_output() {
 #[test]
 fn handles_empty_ranges_and_rejects_invalid_spacing_or_changed_finalized_rows() {
     let fixture = fixture();
-    let empty = reporte(&fixture, "000003", "000004", "1", false);
+    let empty = ctmovi06(&fixture, "000003", "000004", "1", false);
     assert!(empty.status.success());
     assert!(String::from_utf8_lossy(&empty.stdout).contains("criteria,partial"));
 
-    let invalid = reporte(&fixture, "000001", "000001", "3", true);
+    let invalid = ctmovi06(&fixture, "000001", "000001", "3", true);
     assert!(!invalid.status.success());
     assert!(invalid.stdout.is_empty());
 
@@ -178,7 +209,7 @@ fn handles_empty_ranges_and_rejects_invalid_spacing_or_changed_finalized_rows() 
         journal.replace("MN,101,D,100.00", "MN,101,D,99.00"),
     )
     .unwrap();
-    let changed = reporte(&fixture, "000001", "000001", "1", true);
+    let changed = ctmovi06(&fixture, "000001", "000001", "1", true);
     assert!(!changed.status.success());
     assert!(String::from_utf8_lossy(&changed.stderr).contains("changed since finalization"));
     assert!(changed.stdout.is_empty());
