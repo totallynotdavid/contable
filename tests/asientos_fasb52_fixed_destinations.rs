@@ -26,7 +26,7 @@ fn cli(args: &[&str]) -> Output {
 }
 
 #[test]
-fn fasb52_fixed_destinations_flow_through_registration_and_consolidation() {
+fn ctfasb04_generates_and_registers_fasb52_fixed_destinations() {
     let dir = temp_dir();
     let periods = dir.join("periods.csv");
     let states = dir.join("states.csv");
@@ -145,6 +145,78 @@ fn fasb52_fixed_destinations_flow_through_registration_and_consolidation() {
         String::from_utf8_lossy(&generated.stderr)
     );
     assert!(String::from_utf8_lossy(&generated.stdout).contains("US,030001"));
+
+    let sql_output_dir = dir.join("ctfasb04-vouchers");
+    let sql_generated = cli(&[
+        "ctfasb04",
+        "generar-asiento",
+        periods.to_str().unwrap(),
+        states.to_str().unwrap(),
+        journal.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        rates.to_str().unwrap(),
+        parameters.to_str().unwrap(),
+        subjournals.to_str().unwrap(),
+        "2024-03",
+        sql_output_dir.to_str().unwrap(),
+    ]);
+    assert!(
+        sql_generated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&sql_generated.stderr)
+    );
+    assert!(String::from_utf8_lossy(&sql_generated.stdout).contains("US,030001"));
+    assert_eq!(
+        fs::read(output_dir.join("fasb52-2024-03-US.csv")).unwrap(),
+        fs::read(sql_output_dir.join("fasb52-2024-03-US.csv")).unwrap()
+    );
+
+    let combined_journal = dir.join("ctfasb04-journal.csv");
+    let combined_states = dir.join("ctfasb04-states.csv");
+    let source_journal = fs::read(&journal).unwrap();
+    let source_states = fs::read(&states).unwrap();
+    let combined = cli(&[
+        "ctfasb04",
+        "generar-registrar",
+        periods.to_str().unwrap(),
+        states.to_str().unwrap(),
+        journal.to_str().unwrap(),
+        accounts.to_str().unwrap(),
+        rates.to_str().unwrap(),
+        parameters.to_str().unwrap(),
+        subjournals.to_str().unwrap(),
+        "2024-03",
+        combined_journal.to_str().unwrap(),
+        combined_states.to_str().unwrap(),
+    ]);
+    assert!(
+        combined.status.success(),
+        "{}",
+        String::from_utf8_lossy(&combined.stderr)
+    );
+    assert_eq!(fs::read(&journal).unwrap(), source_journal);
+    assert_eq!(fs::read(&states).unwrap(), source_states);
+    let mut combined_rows = csv::Reader::from_path(&combined_journal).unwrap();
+    let combined_headers = combined_rows.headers().unwrap().clone();
+    let subjournal = combined_headers
+        .iter()
+        .position(|header| header == "subjournal")
+        .unwrap();
+    let voucher = combined_headers
+        .iter()
+        .position(|header| header == "voucher")
+        .unwrap();
+    let currency = combined_headers
+        .iter()
+        .position(|header| header == "currency")
+        .unwrap();
+    let combined_rows = combined_rows
+        .records()
+        .map(Result::unwrap)
+        .collect::<Vec<_>>();
+    assert!(combined_rows.iter().any(|row| {
+        &row[subjournal] == "56" && &row[voucher] == "030001" && &row[currency] == "US"
+    }));
 
     let registered_journal = dir.join("registered-journal.csv");
     let registered_states = dir.join("registered-states.csv");
