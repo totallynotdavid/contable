@@ -3271,6 +3271,11 @@ input and review CSV, maps CTGND `ND_APLIMP` to the PLE income-tax rule
 indicator as the recovered handler does, validates the 36 PLE fields, and emits
 SUNAT TXT. CUO, entry number, amount formulas, and the remaining legacy field
 mapping are not recovered.
+[ctrgnd03.rs](../src/contabilidad/ctrgnd03.rs) exposes the validated PLE 8.2
+text writer under the recovered CTRGND03 menu name. It accepts a completed PLE
+CSV and writes the text and partial-review outputs. The extracted CTRGND03
+form's correlativo, currency control, spreadsheet output, and extended-company
+option are not implemented because the handler was not recovered.
 [ctlibc82.rs](../src/contabilidad/ctlibc82.rs) maintains PLE 8.2 additional
 correction records in the recovered 73-field CTGND schema. It selects records
 by reporting month and keys each original operation by period, voucher,
