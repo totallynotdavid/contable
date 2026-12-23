@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 218 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 198 are indexed and 204 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 219 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 199 are indexed and 203 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
@@ -551,6 +551,19 @@ title-account subtotals as CSV for Typst. A direct CLI regression checks every
 emitted CSV row, rendered values and order, source preservation, and the
 partial-parity notice. SQL selection and subtotal aggregation, screen, text,
 spreadsheet, and populated legacy output remain unverified.
+
+The recovered SQL menu maps CTBAEX08 to “Comprobación Exterior.” The form
+exposes currency, year/month, one- or two-line spacing, and “Considerar Neto del
+Mes” (decompiled.vb:224632–224775; `form-frmCTBAEX08.json`). The exact `ctbaex08`
+route groups consolidated balances by imported `legacy_PCTAEXT` and external
+account description, supports MN/US and net or gross monthly movement, and
+emits CSV/Typst. Its direct CLI regression checks consolidated fixture data,
+external grouping, per-account net movement, both currencies and net modes,
+source preservation, invalid-month rejection, and rendered partial output.
+The native workpaper derives movement from journal CSV and opening balance from
+closing balance minus current-month net. Exact SQL accumulators and formulas,
+SQL persistence, print layout, and populated legacy comparison remain
+unverified.
 
 The recovered SQL menu lists CTBALA18 as “Comprobación a 8 dígitos.” The
 `ctbala18` command routes to the shared eight-digit balance report, which uses
