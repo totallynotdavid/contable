@@ -104,6 +104,7 @@ fn consolidar_loaded(
     applied_map_output: &Path,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
+    let month_prefix = format!("{month}-");
     let mut source_keys = HashSet::new();
     let mut target_keys = HashSet::new();
     let mut journal_headers = None;
@@ -166,6 +167,9 @@ fn consolidar_loaded(
                 )
                 .into());
             }
+            if !date.starts_with(&month_prefix) {
+                continue;
+            }
             let key = (subjournal.to_owned(), voucher.to_owned());
             if let Some(position) = positions.get(&key).copied() {
                 let group = &mut groups[position];
@@ -220,6 +224,9 @@ fn consolidar_loaded(
                 )
                 .into());
             }
+            if !row[state_date].starts_with(&month_prefix) {
+                continue;
+            }
             let key = (
                 row[state_subjournal].to_owned(),
                 row[state_voucher].to_owned(),
@@ -243,9 +250,6 @@ fn consolidar_loaded(
                 group.key.1.clone(),
             );
             source_keys.insert(source_key.clone());
-            if !group.date.starts_with(&format!("{month}-")) {
-                continue;
-            }
 
             let mapping = mappings.get(&source_key).ok_or_else(|| {
                 format!(

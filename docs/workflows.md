@@ -8610,7 +8610,10 @@ checked and recalculated after the key changes. The applied map lists the
 source and target keys that were emitted. All output files must be new and
 distinct from every input. The workflow assumes the companies share account
 and reference catalogs; it does not validate catalog equivalence or generate
-target voucher numbers. The recovered `frmCTINTE03` exposes only the month
+target voucher numbers. Journal and state rows are scoped to the selected
+`YYYY-MM` before vouchers are grouped. The voucher map must contain mappings
+for that month only; a source journal can reuse the same subjournal and voucher
+number in later fiscal years. The recovered `frmCTINTE03` exposes only the month
 selector and consolidate button; no processing handler or manual numbering
 rule was recovered. This workflow is partial, and legacy selection, collision
 resolution, and resulting metadata parity remain unverified.
@@ -8641,7 +8644,9 @@ be at least the source level. Every account in a selected voucher must have a
 mapping. The command remaps account and voucher keys, checks finalized source
 hashes, recalculates finalized hashes, and writes new files. It retains other
 reference fields, so annex, document, cost-center, and area codes must already
-match the target dataset.
+match the target dataset. The selected month is scoped before voucher grouping,
+so the voucher map contains only source vouchers from that month even when the
+company journals include later fiscal years with reused voucher numbers.
 
 The recovered `frmCTINTE04` exposes only a month selector and consolidate
 button; no processing handler or manual mapping rules were recovered. This
