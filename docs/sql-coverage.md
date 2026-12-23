@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 209 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 189 are indexed and 213 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 210 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 190 are indexed and 212 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
@@ -1245,6 +1245,15 @@ catalog meanings, mixed-account resolution, exact screen behavior, and
 populated comparison remain open.
 
 The SQL menu maps CTPLEX01 to the external chart catalog workflow. The public command imports active EX_CUENTA, EX_DESCRI, and EX_VTIPCTA rows, normalizes them to code, description, and account_type, and supports list, lookup, add, modify, and delete. It feeds CTPLEX03 and the company's legacy_PCTAEXT chart references. A direct CLI regression covers the legacy route and source preservation. Exact screen validation, SQL persistence, and populated comparison remain open.
+
+The recovered SQL menu lists CTUTIL07 as Migración Vouchers con Cuenta
+Exterior, while the recovered menu form caption calls it Migración de Cuentas a
+otra Compañía. The exact `ctutil07 preparar` route reads `legacy_PCTAEXT`, maps
+selected-month voucher details to active target accounts, and merges missing
+annex keys. Its direct CLI regression verifies account remapping, selected
+month output despite later-year voucher-number reuse, annex results, and input
+preservation. The menu/form title mapping remains unresolved. SQL persistence,
+exact form behavior, and populated legacy comparison remain unverified.
 
 The recovered SQL menu lists CTINTE03 as Consolidación Empresas Comunes. Its
 exact `ctinte03 consolidar` route copies selected-month voucher details and

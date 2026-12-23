@@ -31,6 +31,7 @@ pub fn preparar(
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     validar_mes(month)?;
+    let month_prefix = format!("{month}-");
 
     let states_data = fs::read(states)?;
     let journal_data = fs::read(journal)?;
@@ -75,6 +76,9 @@ pub fn preparar(
         if !comprobantes::valid_date(date) || subjournal.is_empty() || voucher.is_empty() {
             return Err(format!("journal row {}: invalid voucher key or date", index + 2).into());
         }
+        if !date.starts_with(&month_prefix) {
+            continue;
+        }
         let key = (subjournal.to_owned(), voucher.to_owned());
         if let Some(position) = positions.get(&key).copied() {
             let group = &mut groups[position];
@@ -94,10 +98,7 @@ pub fn preparar(
         }
     }
 
-    let selected = groups
-        .iter()
-        .filter(|group| group.date.starts_with(&format!("{month}-")))
-        .collect::<Vec<_>>();
+    let selected = groups.iter().collect::<Vec<_>>();
     if selected.is_empty() {
         return Err("no vouchers matched the selected month".into());
     }
@@ -120,6 +121,9 @@ pub fn preparar(
     for (index, row) in state_rows.iter().enumerate() {
         if row.len() != states_headers.len() {
             return Err(format!("state row {}: wrong number of columns", index + 2).into());
+        }
+        if !row[state_date].starts_with(&month_prefix) {
+            continue;
         }
         let key = (
             row[state_subjournal].to_owned(),
@@ -221,6 +225,9 @@ pub fn preparar(
     let mut converted_state_csv = csv::Writer::from_writer(Vec::new());
     converted_state_csv.write_record(&states_headers)?;
     for row in &state_rows {
+        if !row[state_date].starts_with(&month_prefix) {
+            continue;
+        }
         let key = (
             row[state_subjournal].to_owned(),
             row[state_voucher].to_owned(),
