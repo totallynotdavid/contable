@@ -367,7 +367,9 @@ normal registration path. The command syntax is in
 [Copy vouchers with CTCOPI07](workflows.md#copy-vouchers-with-ctcopi07).
 
 [ctutil07.rs](../src/contabilidad/ctutil07.rs) prepares a selected month's
-voucher transfer for account conversion. It reads the recovered `PCTAEXT`
+voucher transfer for account conversion. It scopes journal and state rows to
+the selected month before grouping, because subjournal and voucher numbers can
+repeat in later years. It reads the recovered `PCTAEXT`
 mapping from `legacy_PCTAEXT`, validates target codes against the destination
 chart, checks finalized source hashes, maps active detail accounts, and
 recomputes finalized hashes for the converted rows. It uses

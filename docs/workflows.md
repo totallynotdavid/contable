@@ -8309,7 +8309,11 @@ detail accounts, and recalculates hashes for converted finalized vouchers. It
 writes a transfer-ready journal/state pair and merges missing `(type, code)`
 annexes into `annexes-merged.csv`, retaining current target rows. The source
 and target annex files must have the same columns. The CSV summary includes a
-final `record_type=annexes` row with added and already-present counts.
+final `record_type=annexes` row with added and already-present counts. Journal
+and state rows are selected for the requested `YYYY-MM` before grouping, so a
+company journal can contain later years that reuse the same subjournal and
+voucher number. The output journal and state files contain only the selected
+month.
 
 Load the converted pair into the destination dataset:
 
