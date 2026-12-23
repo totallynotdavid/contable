@@ -1,9 +1,17 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 220 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 200 are indexed and 202 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 221 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 201 (50.0%) are indexed and 201 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
+
+CTBALA02 maps to manual §7.1.1.2, which emits trial-balance totals at account
+title levels 2, 3, and 4. The exact `ctbala02` route supports those levels and
+MN or US output through the shared balance calculation. Its direct CLI test
+checks all three levels, both currencies, the form's spacing default, and PDF
+text. The recovered SQL menu has only a generic `frmMENU` entry, so its query
+filters and exact legacy layout remain unverified. The route reads journal CSV;
+no populated legacy comparison is available.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
 and the recovered form caption and process handler confirm the module. The
