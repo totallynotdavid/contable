@@ -1,5 +1,6 @@
 use std::{
     fs,
+    io::Write,
     path::{Path, PathBuf},
     process::{Command, Output},
     sync::atomic::{AtomicUsize, Ordering},
@@ -78,6 +79,32 @@ impl Fixture {
         fs::write(&self.states, finalized.stdout).unwrap();
     }
 
+    fn add_reused_voucher_number_across_years(&self) {
+        let mut states = fs::OpenOptions::new()
+            .append(true)
+            .open(&self.states)
+            .unwrap();
+        states
+            .write_all(b"2024-05-22,01,050001,P,\n2025-05-22,01,050001,P,\n")
+            .unwrap();
+
+        let mut journal = fs::OpenOptions::new()
+            .append(true)
+            .open(&self.journal)
+            .unwrap();
+        journal
+            .write_all(
+                concat!(
+                    "2024-05-22,01,050001,MN,101,D,19.00\n",
+                    "2024-05-22,01,050001,MN,201,H,19.00\n",
+                    "2025-05-22,01,050001,MN,101,D,20.00\n",
+                    "2025-05-22,01,050001,MN,201,H,20.00\n",
+                )
+                .as_bytes(),
+            )
+            .unwrap();
+    }
+
     fn source_bytes(&self) -> (Vec<u8>, Vec<u8>) {
         (
             fs::read(&self.states).unwrap(),
@@ -135,6 +162,7 @@ fn keys(rows: &[csv::StringRecord]) -> Vec<String> {
 fn ctmovi37_transfers_months_and_inclusive_voucher_ranges_through_its_cli() {
     let fixture = Fixture::new();
     fixture.finalize_first_voucher();
+    fixture.add_reused_voucher_number_across_years();
     let source_bytes = fixture.source_bytes();
 
     let month_journal = fixture.directory.join("month-journal.csv");
@@ -156,9 +184,24 @@ fn ctmovi37_transfers_months_and_inclusive_voucher_ranges_through_its_cli() {
     );
     assert_eq!(
         keys(&records(&month_journal)),
-        ["01/000001", "01/000001", "01/000002", "01/000002"]
+        [
+            "01/000001",
+            "01/000001",
+            "01/000002",
+            "01/000002",
+            "01/050001",
+            "01/050001"
+        ]
     );
-    assert_eq!(keys(&records(&month_states)), ["01/000001", "01/000002"]);
+    assert_eq!(
+        keys(&records(&month_states)),
+        ["01/000001", "01/000002", "01/050001"]
+    );
+    assert!(
+        !fs::read_to_string(&month_journal)
+            .unwrap()
+            .contains("2024-05-22")
+    );
     assert!(fs::read_to_string(&month_states).unwrap().contains(",F,"));
 
     let range_journal = fixture.directory.join("range-journal.csv");
@@ -221,6 +264,7 @@ fn ctmovi37_transfers_months_and_inclusive_voucher_ranges_through_its_cli() {
 fn ctmovi37_transferir_a_loads_vouchers_and_rejects_an_invalid_destination() {
     let fixture = Fixture::new();
     fixture.finalize_first_voucher();
+    fixture.add_reused_voucher_number_across_years();
     let source_bytes = fixture.source_bytes();
     let target_periods = fixture.directory.join("target-periods.csv");
     let target_states = fixture.directory.join("target-states.csv");
@@ -242,13 +286,10 @@ fn ctmovi37_transferir_a_loads_vouchers_and_rejects_an_invalid_destination() {
     let loaded = run([
         "ctmovi37",
         "transferir-a",
-        "subdiario",
+        "mes",
         fixture.states.to_str().unwrap(),
         fixture.journal.to_str().unwrap(),
-        "2025",
-        "01",
-        "000001",
-        "000002",
+        "2025-05",
         target_periods.to_str().unwrap(),
         target_states.to_str().unwrap(),
         target_journal.to_str().unwrap(),
@@ -268,9 +309,19 @@ fn ctmovi37_transferir_a_loads_vouchers_and_rejects_an_invalid_destination() {
     );
     assert_eq!(
         keys(&records(&output_journal)),
-        ["01/000001", "01/000001", "01/000002", "01/000002"]
+        [
+            "01/000001",
+            "01/000001",
+            "01/000002",
+            "01/000002",
+            "01/050001",
+            "01/050001"
+        ]
     );
-    assert_eq!(keys(&records(&output_states)), ["01/000001", "01/000002"]);
+    assert_eq!(
+        keys(&records(&output_states)),
+        ["01/000001", "01/000002", "01/050001"]
+    );
     assert!(String::from_utf8_lossy(&loaded.stdout).contains("000001,2025-05-20,F,2"));
     assert_eq!(fixture.source_bytes(), source_bytes);
 

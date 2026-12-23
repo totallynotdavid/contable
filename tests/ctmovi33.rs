@@ -8,11 +8,16 @@ use std::{
 static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
 
 fn fixture_dir() -> std::path::PathBuf {
-    let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
-    let directory =
-        std::env::temp_dir().join(format!("contable-ctmovi33-{}-{id}", std::process::id()));
-    fs::create_dir(&directory).unwrap();
-    directory
+    loop {
+        let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
+        let directory =
+            std::env::temp_dir().join(format!("contable-ctmovi33-{}-{id}", std::process::id()));
+        match fs::create_dir(&directory) {
+            Ok(()) => return directory,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("could not create {}: {error}", directory.display()),
+        }
+    }
 }
 
 fn write(path: &Path, contents: &str) {
@@ -34,6 +39,7 @@ fn transfers_by_month_and_inclusive_subjournal_range_through_legacy_cli() {
             "2024-05-20,01,050001,P,\n",
             "2024-05-21,01,050002,P,\n",
             "2024-06-03,01,060001,P,\n",
+            "2025-05-20,01,050001,P,\n",
         ),
     );
     write(
@@ -46,8 +52,12 @@ fn transfers_by_month_and_inclusive_subjournal_range_through_legacy_cli() {
             "2024-05-21,01,050002,MN,201,H,11.00\n",
             "2024-06-03,01,060001,MN,101,D,12.00\n",
             "2024-06-03,01,060001,MN,201,H,12.00\n",
+            "2025-05-20,01,050001,MN,101,D,20.00\n",
+            "2025-05-20,01,050001,MN,201,H,20.00\n",
         ),
     );
+    let states_before = fs::read(&states).unwrap();
+    let journal_before = fs::read(&journal).unwrap();
 
     let result = Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["ctmovi33", "transferir", "mes"])
@@ -64,14 +74,35 @@ fn transfers_by_month_and_inclusive_subjournal_range_through_legacy_cli() {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    let transferred_journal = fs::read_to_string(&journal_output).unwrap();
-    assert!(transferred_journal.contains("050001"));
-    assert!(transferred_journal.contains("050002"));
-    assert!(!transferred_journal.contains("060001"));
-    let transferred_states = fs::read_to_string(&states_output).unwrap();
-    assert!(transferred_states.contains("050001"));
-    assert!(transferred_states.contains("050002"));
-    assert!(!transferred_states.contains("060001"));
+    let transferred_journal = csv::Reader::from_path(&journal_output)
+        .unwrap()
+        .records()
+        .map(Result::unwrap)
+        .collect::<Vec<_>>();
+    assert_eq!(transferred_journal.len(), 4);
+    assert!(
+        transferred_journal
+            .iter()
+            .all(|row| row[0].starts_with("2024-05"))
+    );
+    assert_eq!(
+        transferred_journal
+            .iter()
+            .map(|row| row.get(2).unwrap())
+            .collect::<Vec<_>>(),
+        ["050001", "050001", "050002", "050002"]
+    );
+    let transferred_states = csv::Reader::from_path(&states_output)
+        .unwrap()
+        .records()
+        .map(Result::unwrap)
+        .collect::<Vec<_>>();
+    assert_eq!(transferred_states.len(), 2);
+    assert!(
+        transferred_states
+            .iter()
+            .all(|row| row[0].starts_with("2024-05"))
+    );
 
     let range_journal = directory.join("range-journal.csv");
     let range_states = directory.join("range-states.csv");
@@ -90,10 +121,26 @@ fn transfers_by_month_and_inclusive_subjournal_range_through_legacy_cli() {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    let transferred_range = fs::read_to_string(&range_journal).unwrap();
-    assert!(transferred_range.contains("050001"));
-    assert!(transferred_range.contains("050002"));
-    assert!(!transferred_range.contains("060001"));
+    let transferred_range = csv::Reader::from_path(&range_journal)
+        .unwrap()
+        .records()
+        .map(Result::unwrap)
+        .collect::<Vec<_>>();
+    assert_eq!(transferred_range.len(), 4);
+    assert!(
+        transferred_range
+            .iter()
+            .all(|row| row[0].starts_with("2024-05"))
+    );
+    assert_eq!(
+        transferred_range
+            .iter()
+            .map(|row| row.get(2).unwrap())
+            .collect::<Vec<_>>(),
+        ["050001", "050001", "050002", "050002"]
+    );
+    assert_eq!(fs::read(&states).unwrap(), states_before);
+    assert_eq!(fs::read(&journal).unwrap(), journal_before);
 
     fs::remove_dir_all(directory).unwrap();
 }
