@@ -2,8 +2,10 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     directory: PathBuf,
@@ -13,15 +15,16 @@ struct Fixture {
 }
 
 fn fixture() -> Fixture {
-    let directory = std::env::temp_dir().join(format!(
-        "contable-ctvari04-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&directory).unwrap();
+    let directory = loop {
+        let id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
+        let path =
+            std::env::temp_dir().join(format!("contable-ctvari04-{}-{id}", std::process::id()));
+        match fs::create_dir(&path) {
+            Ok(()) => break path,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create fixture directory: {error}"),
+        }
+    };
     let states = directory.join("states.csv");
     let journal = directory.join("journal.csv");
     let subjournals = directory.join("subjournals.csv");
@@ -56,12 +59,18 @@ fn fixture() -> Fixture {
     }
 }
 
-fn run(fixture: &Fixture, start: &str, end: &str) -> Output {
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.directory);
+    }
+}
+
+fn run(fixture: &Fixture, start: &str, end: &str, spacing: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["ctvari04"])
         .arg(&fixture.states)
         .arg(&fixture.journal)
-        .args([start, end, "01", "000001", "000002", "1"])
+        .args([start, end, "01", "000001", "000002", spacing])
         .arg(&fixture.subjournals)
         .output()
         .unwrap()
@@ -88,7 +97,7 @@ fn pdf_text(pdf: &Path) -> String {
 #[test]
 fn selects_the_month_range_and_subjournal_and_renders_typst() {
     let fixture = fixture();
-    let january = run(&fixture, "2025-01", "2025-01");
+    let january = run(&fixture, "2025-01", "2025-01", "1");
     assert!(
         january.status.success(),
         "{}",
@@ -98,7 +107,7 @@ fn selects_the_month_range_and_subjournal_and_renders_typst() {
     assert!(january_text.contains("voucher,partial,01,General,000001,000002,1,2025-01-02"));
     assert!(!january_text.contains("2025-02-03"));
 
-    let output = run(&fixture, "2025-01", "2025-02");
+    let output = run(&fixture, "2025-01", "2025-02", "1");
     assert!(
         output.status.success(),
         "{}",
@@ -111,6 +120,7 @@ fn selects_the_month_range_and_subjournal_and_renders_typst() {
     let record_type = index("record_type");
     let month_start = index("month_start");
     let month_end = index("month_end");
+    let spacing = index("spacing");
     let voucher = index("voucher");
     let subjournal = index("subjournal");
     let records = reader.records().map(Result::unwrap).collect::<Vec<_>>();
@@ -120,6 +130,7 @@ fn selects_the_month_range_and_subjournal_and_renders_typst() {
         .unwrap();
     assert_eq!(&criteria[month_start], "2025-01");
     assert_eq!(&criteria[month_end], "2025-02");
+    assert_eq!(&criteria[spacing], "1");
     let vouchers = records
         .iter()
         .filter(|row| &row[record_type] == "voucher")
@@ -129,9 +140,20 @@ fn selects_the_month_range_and_subjournal_and_renders_typst() {
     assert_eq!(&vouchers[1][voucher], "000002");
     assert!(vouchers.iter().all(|row| &row[subjournal] == "01"));
 
+    let two_line = run(&fixture, "2025-01", "2025-02", "2");
+    assert!(
+        two_line.status.success(),
+        "{}",
+        String::from_utf8_lossy(&two_line.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(two_line.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let spacing = headers.iter().position(|name| name == "spacing").unwrap();
+    let criteria = reader.records().next().unwrap().unwrap();
+    assert_eq!(&criteria[spacing], "2");
+
     if !available("typst", &["--version"]) || !available("pdftotext", &["-v"]) {
         eprintln!("skipping PDF text check: typst and pdftotext are required");
-        fs::remove_dir_all(fixture.directory).unwrap();
         return;
     }
     let csv_path = fixture.directory.join("ctvari04.csv");
@@ -163,13 +185,12 @@ fn selects_the_month_range_and_subjournal_and_renders_typst() {
     ] {
         assert!(text.contains(expected), "missing {expected:?}: {text}");
     }
-    fs::remove_dir_all(fixture.directory).unwrap();
 }
 
 #[test]
 fn rejects_reversed_month_ranges_and_invalid_argument_counts() {
     let fixture = fixture();
-    let reversed = run(&fixture, "2025-02", "2025-01");
+    let reversed = run(&fixture, "2025-02", "2025-01", "1");
     assert!(!reversed.status.success());
     assert!(
         String::from_utf8_lossy(&reversed.stderr)
@@ -182,5 +203,4 @@ fn rejects_reversed_month_ranges_and_invalid_argument_counts() {
         .unwrap();
     assert!(!malformed.status.success());
     assert!(String::from_utf8_lossy(&malformed.stderr).contains("YYYY-MM_START"));
-    fs::remove_dir_all(fixture.directory).unwrap();
 }
