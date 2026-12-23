@@ -62,9 +62,9 @@ impl Fixture {
         )
         .unwrap();
         let states = dir.join("states.csv");
-        let hash_jan = voucher_hash(&journal, "000001");
-        let hash_feb = voucher_hash(&journal, "000002");
-        let hash_selected_center = voucher_hash(&journal, "000004");
+        let hash_jan = voucher_hash(&journal, "2025-01-15", "01", "000001");
+        let hash_feb = voucher_hash(&journal, "2025-02-15", "01", "000002");
+        let hash_selected_center = voucher_hash(&journal, "2025-01-20", "01", "000004");
         fs::write(
             &states,
             format!(
@@ -133,9 +133,14 @@ impl Drop for Fixture {
     }
 }
 
-fn voucher_hash(path: &Path, voucher: &str) -> String {
+fn voucher_hash(path: &Path, date: &str, subjournal: &str, voucher: &str) -> String {
     let mut reader = csv::Reader::from_path(path).unwrap();
     let headers = reader.headers().unwrap().clone();
+    let date_column = headers.iter().position(|header| header == "date").unwrap();
+    let subjournal_column = headers
+        .iter()
+        .position(|header| header == "subjournal")
+        .unwrap();
     let number = headers
         .iter()
         .position(|header| header == "voucher")
@@ -144,7 +149,10 @@ fn voucher_hash(path: &Path, voucher: &str) -> String {
     writer.write_record(&headers).unwrap();
     for row in reader.records() {
         let row = row.unwrap();
-        if &row[number] == voucher {
+        if &row[date_column] == date
+            && &row[subjournal_column] == subjournal
+            && &row[number] == voucher
+        {
             writer.write_record(&row).unwrap();
         }
     }
@@ -153,6 +161,50 @@ fn voucher_hash(path: &Path, voucher: &str) -> String {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()
+}
+
+#[test]
+fn reused_voucher_number_in_another_year_does_not_change_selected_execution() {
+    let fixture = Fixture::new();
+    let prior_year_rows = concat!(
+        "2024-01-15,01,000001,600,D,MN,15.00,10,false\n",
+        "2024-01-15,01,000001,400,H,MN,20.00,10,false\n",
+        "2024-01-15,01,000001,101,D,MN,5.00,,false\n",
+    );
+    let journal_before = fs::read_to_string(&fixture.journal).unwrap();
+    fs::write(
+        &fixture.journal,
+        format!("{journal_before}{prior_year_rows}"),
+    )
+    .unwrap();
+    let prior_year_hash = voucher_hash(&fixture.journal, "2024-01-15", "01", "000001");
+    let states_before = fs::read_to_string(&fixture.states).unwrap();
+    let expected_states = format!("{states_before}2024-01-15,01,000001,F,{prior_year_hash}\n");
+    fs::write(&fixture.states, &expected_states).unwrap();
+
+    let output = fixture.run();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut reader = csv::Reader::from_reader(output.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let rows = reader.records().collect::<Result<Vec<_>, _>>().unwrap();
+    let column = |name: &str| headers.iter().position(|header| header == name).unwrap();
+    let income_ytd = rows
+        .iter()
+        .find(|row| &row[column("record_type")] == "detail_ytd" && &row[column("account")] == "400")
+        .unwrap();
+    assert_eq!(&income_ytd[column("ytd_execution")], "150.00");
+    assert_eq!(
+        fs::read_to_string(&fixture.journal).unwrap(),
+        format!("{journal_before}{prior_year_rows}")
+    );
+    assert_eq!(
+        fs::read_to_string(&fixture.states).unwrap(),
+        expected_states
+    );
 }
 
 fn compile_report(data: &Path, pdf: &Path) -> Output {
