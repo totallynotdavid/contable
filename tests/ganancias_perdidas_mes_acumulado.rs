@@ -71,6 +71,34 @@ fn emit_ctgyp01(
         .unwrap()
 }
 
+fn emit_ctgyp05(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    formats: &Path,
+    month: &str,
+    currency: &str,
+    table: Option<&str>,
+    include_acm: &str,
+) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+    command
+        .args(["ctgyp05", "emitir"])
+        .arg(periods)
+        .arg(states)
+        .arg(journal)
+        .arg(accounts)
+        .arg(rates)
+        .arg(formats)
+        .args([month, currency]);
+    if let Some(table) = table {
+        command.arg(table);
+    }
+    command.arg(include_acm).output().unwrap()
+}
+
 fn emit_analysis(
     periods: &Path,
     states: &Path,
@@ -299,6 +327,142 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
         String::from_utf8_lossy(&ctgyp01.stderr)
     );
     assert_eq!(String::from_utf8(ctgyp01.stdout).unwrap(), expected_both);
+
+    let ctgyp05_without_acm = emit_ctgyp05(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        &formats,
+        "2024-02",
+        "MN",
+        Some("11"),
+        "N",
+    );
+    assert!(
+        ctgyp05_without_acm.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctgyp05_without_acm.stderr)
+    );
+    let expected_without_acm = concat!(
+        "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit\n",
+        "11,4000,Ventas netas,4010,Ventas,G,MN,0.00,200.00\n",
+    );
+    assert_eq!(
+        String::from_utf8(ctgyp05_without_acm.stdout).unwrap(),
+        expected_without_acm
+    );
+
+    let ctgyp05_with_acm = emit_ctgyp05(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        &formats,
+        "2024-02",
+        "MN",
+        Some("11"),
+        "S",
+    );
+    assert!(
+        ctgyp05_with_acm.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctgyp05_with_acm.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(ctgyp05_with_acm.stdout).unwrap(),
+        concat!(
+            "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit\n",
+            "11,4000,Ventas netas,4010,Ventas,G,MN,0.00,200.00\n",
+            "11,6000,Gastos administrativos,6010,Gastos de oficina,G,MN,60.00,0.00\n",
+            "11,8500,Gastos de venta,6500,Gastos de venta,G,MN,20.00,0.00\n",
+        )
+    );
+
+    let ctgyp05_default_table = emit_ctgyp05(
+        &periods, &states, &journal, &accounts, &rates, &formats, "2024-02", "MN", None, "N",
+    );
+    assert!(
+        ctgyp05_default_table.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctgyp05_default_table.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(ctgyp05_default_table.stdout).unwrap(),
+        expected_without_acm
+    );
+
+    for (table, expected) in [
+        (
+            "13",
+            concat!(
+                "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit\n",
+                "13,7000,Ingresos,7010,Ingresos por naturaleza,V,MN,0.00,50.00\n",
+                "13,8000,Gastos,6010,Gastos de oficina,G,MN,60.00,0.00\n",
+                "13,8100,Gastos por naturaleza,6020,Gastos por naturaleza,V,MN,10.00,0.00\n",
+                "13,9000,Gastos varios,6500,Gastos de venta,G,MN,20.00,0.00\n",
+            ),
+        ),
+        (
+            "21",
+            concat!(
+                "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit\n",
+                "21,10000,Gastos alternos,6010,Gastos de oficina,G,MN,60.00,0.00\n",
+                "21,11000,Gastos de venta alternos,6500,Gastos de venta,G,MN,20.00,0.00\n",
+                "21,9000,Ventas alternas,4010,Ventas,G,MN,0.00,200.00\n",
+            ),
+        ),
+        (
+            "23",
+            concat!(
+                "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit\n",
+                "23,12000,Ingresos alternos,7010,Ingresos por naturaleza,V,MN,0.00,50.00\n",
+                "23,13000,Gastos alternos,6010,Gastos de oficina,G,MN,60.00,0.00\n",
+                "23,13100,Gastos por naturaleza alternos,6020,Gastos por naturaleza,V,MN,10.00,0.00\n",
+                "23,14000,Gastos varios alternos,6500,Gastos de venta,G,MN,20.00,0.00\n",
+            ),
+        ),
+    ] {
+        let output = emit_ctgyp05(
+            &periods,
+            &states,
+            &journal,
+            &accounts,
+            &rates,
+            &formats,
+            "2024-02",
+            "MN",
+            Some(table),
+            "S",
+        );
+        assert!(
+            output.status.success(),
+            "table {table}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(String::from_utf8(output.stdout).unwrap(), expected);
+    }
+
+    let invalid_journal = dir.join("journal-invalid.csv");
+    let mut invalid_journal_data = fs::read_to_string(&journal).unwrap();
+    invalid_journal_data.push_str("2024-01-15,01,000001,MN,101,D,1.00\n");
+    fs::write(&invalid_journal, invalid_journal_data).unwrap();
+    let rejected_out_of_period_change = emit_ctgyp05(
+        &periods,
+        &states,
+        &invalid_journal,
+        &accounts,
+        &rates,
+        &formats,
+        "2024-02",
+        "MN",
+        Some("11"),
+        "N",
+    );
+    assert!(!rejected_out_of_period_change.status.success());
+    assert!(rejected_out_of_period_change.stdout.is_empty());
 
     let alternate_function = emit(
         &periods, &states, &journal, &accounts, &rates, &formats, "2024-02", "21", "mes",

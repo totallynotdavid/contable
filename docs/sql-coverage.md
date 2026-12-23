@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 212 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 192 are indexed and 210 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 213 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 193 are indexed and 209 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,

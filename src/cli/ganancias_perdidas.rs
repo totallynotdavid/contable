@@ -212,12 +212,7 @@ pub(super) fn emitir_ganancias_perdidas_analisis(
     };
     let annexes = references.and_then(|index| optional_path(args, index + 1));
     let document_types = references.and_then(|index| optional_path(args, index + 2));
-    let emitir = if args[1] == "ctgyp05" {
-        contabilidad::ctgyp05::emitir
-    } else {
-        contabilidad::ganancias_perdidas_analisis::emitir
-    };
-    emitir(
+    contabilidad::ganancias_perdidas_analisis::emitir(
         Path::new(&args[3]),
         Path::new(&args[4]),
         Path::new(&args[5]),
@@ -228,6 +223,54 @@ pub(super) fn emitir_ganancias_perdidas_analisis(
         &args[10].to_string_lossy(),
         &args[11].to_string_lossy(),
         &args[12].to_string_lossy(),
+        cost_centers,
+        annexes,
+        document_types,
+        io::stdout().lock(),
+    )
+}
+
+pub(super) fn emitir_ctgyp05(
+    args: &[std::ffi::OsString],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let (format_table, include_acm_index) = match args[11].to_string_lossy().as_ref() {
+        "11" | "13" | "21" | "23" => (args[11].to_string_lossy().into_owned(), 12),
+        "S" | "N" => ("11".to_owned(), 11),
+        _ => return Err("format table must be 11, 13, 21, or 23; omit it to use 11".into()),
+    };
+    let cost_center_index = include_acm_index + 1;
+    let references = args.iter().position(|argument| argument == "--references");
+    if let Some(index) = references {
+        if index != cost_center_index && index != cost_center_index + 1 {
+            return Err("--references must follow the optional cost-center CSV".into());
+        }
+        if args.len() != index + 3 {
+            return Err("--references needs annex and document type CSV paths".into());
+        }
+    } else if args.len() != cost_center_index && args.len() != cost_center_index + 1 {
+        return Err(
+            "ctgyp05 expects an optional format table, ACM choice, and optional cost-center CSV"
+                .into(),
+        );
+    }
+    let cost_centers = if references == Some(cost_center_index) {
+        None
+    } else {
+        optional_path(args, cost_center_index)
+    };
+    let annexes = references.and_then(|index| optional_path(args, index + 1));
+    let document_types = references.and_then(|index| optional_path(args, index + 2));
+    contabilidad::ctgyp05::emitir(
+        Path::new(&args[3]),
+        Path::new(&args[4]),
+        Path::new(&args[5]),
+        Path::new(&args[6]),
+        Path::new(&args[7]),
+        Path::new(&args[8]),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
+        &format_table,
+        &args[include_acm_index].to_string_lossy(),
         cost_centers,
         annexes,
         document_types,
