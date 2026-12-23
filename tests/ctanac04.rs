@@ -2,8 +2,10 @@ use std::{
     fs,
     path::PathBuf,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
+
+static NEXT_TEMP_DIR: AtomicUsize = AtomicUsize::new(0);
 
 struct Fixture {
     directory: PathBuf,
@@ -13,15 +15,18 @@ struct Fixture {
 }
 
 fn fixture() -> Fixture {
-    let directory = std::env::temp_dir().join(format!(
-        "contable-ctanac04-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&directory).unwrap();
+    let directory = loop {
+        let sequence = NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed);
+        let directory = std::env::temp_dir().join(format!(
+            "contable-ctanac04-{}-{sequence}",
+            std::process::id(),
+        ));
+        match fs::create_dir(&directory) {
+            Ok(()) => break directory,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create temporary fixture directory: {error}"),
+        }
+    };
     let balances = directory.join("ctanar.csv");
     let accounts = directory.join("accounts.csv");
     let annexes = directory.join("annexes.csv");
