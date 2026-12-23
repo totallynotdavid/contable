@@ -24,8 +24,10 @@ read account balances from CTANAR and document balances from CTANAC, while Rust
 derives balances from journal rows. The supplied balance DBFs are empty, so
 accumulator selection and amount, detail, currency, numbering, and ordering
 parity cannot be compared with populated legacy output. Automatic conversion
-and rate selection, SQL/DBF persistence, and exact empty-currency behavior
-remain unverified.
+and rate selection are not part of this workflow: the recovered form describes
+both modes as without conversion, and the direct CLI test includes a configured
+US rate while asserting the source MN and US amounts. SQL/DBF persistence and
+exact empty-currency behavior remain unverified.
 
 CTMOVI45 has an unresolved mapping. The SQL menu calls it Comprobante de
 Importación, but the recovered CTMENUW form is titled Creación Comprobante de
