@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 216 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 196 are indexed and 206 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 217 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 197 are indexed and 205 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
@@ -1266,6 +1266,18 @@ invalid currency rejection. The native path consumes generated candidate CSV
 data, not the full three-table DBF screen. SQL persistence, exact DBF key and
 selection behavior, extra detail fields, and populated legacy comparison
 remain unverified.
+
+The SQL menu maps `CTFASB03` to `Impresión Ajuste`; the recovered form caption
+is `Reporte Ajuste FASB52 - CTFASB03`, and its controls expose an account range
+and report spacing. The exact `ctfasb03` route filters generated candidate CSV
+rows by the inclusive account range, groups by account and annex, and emits
+detail, subtotal, and grand-total rows. Public route tests check MN/US amounts,
+bounds without matching candidate rows, range exclusion, invalid ranges and
+spacing, and Typst output for both spacing choices. Spacing defaults to `1`,
+matching the form; the CLI requires explicit account bounds and does not
+reproduce their dynamic form defaults. The input is generated candidate CSV,
+not the full legacy DBF result. SQL selection, legacy calculations, exact
+printed layout, and populated-result parity remain unverified.
 
 The SQL menu's `CTCOST28` form exposes a monthly annex-rubric-account report
 with currency, cost-center range, optional annex type/code range, and detailed

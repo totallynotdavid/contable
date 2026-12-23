@@ -12507,12 +12507,14 @@ The candidate detail export and CTFASB03 report cover the captured CSV data.
 Legacy detail fields that the calculation candidate does not retain remain
 unimplemented.
 
-Prepare and render the account-range report through CTFASB03. The account
-endpoints must exist in the candidate file. Replace the endpoint names below
-with account codes from that file; the spacing argument accepts `1` or `2`:
+Prepare and render the account-range report through CTFASB03. The CLI requires
+account endpoints from the chart; it does not reproduce the legacy form's
+dynamic endpoint defaults. The inclusive bounds do not need matching rows in
+the candidate file. Spacing defaults to `1`; pass `2` for the alternate line
+spacing:
 
 ```sh
-contable ctfasb03 preparar fasb52-candidates.csv 2024-03 ACCOUNT_START ACCOUNT_END 1 \
+contable ctfasb03 preparar fasb52-candidates.csv 2024-03 ACCOUNT_START ACCOUNT_END \
   > fasb52-report.csv
 typst compile --root . --input data=fasb52-report.csv \
   reports/ctfasb03.typ fasb52-report.pdf
@@ -12520,9 +12522,9 @@ typst compile --root . --input data=fasb52-report.csv \
 
 The CSV includes filtered detail rows, subtotals by account and annex, and a
 grand total. The Typst report uses the selected line spacing and labels its
-legacy parity as unverified. The recovered form accepts account endpoints and
-spacing; its exact printed layout and total behavior have not been compared
-with populated legacy output.
+legacy parity as unverified. The recovered form defaults spacing to `1` and
+accepts `1` or `2`. Its exact printed layout and total behavior have not been
+compared with populated legacy output.
 
 The command reports the registered subjournal and voucher for each currency.
 It writes the new journal and state files only after every generated voucher
