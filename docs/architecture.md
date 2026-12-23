@@ -3669,9 +3669,10 @@ month-by-month execution report over finalized vouchers and cost-center
 budgets. It supports imported `PINGEGR` classification, SQL's prefix-7
 fallback for unclassified accounts, an inclusive center range or checked
 center CSV, and grouping by imported Table 12 or 72 account rubric. Its
-long-form CSV feeds [ctpres40.typ](../reports/ctpres40.typ). SQL's simultaneous
-MN/US line amounts, exchange-day mapping, annual scoping, and printed layout
-remain unverified.
+long-form CSV feeds [ctpres40.typ](../reports/ctpres40.typ). It matches journal
+and status rows by date, subjournal, and voucher so reused voucher numbers in
+another year remain separate. SQL's simultaneous MN/US line amounts,
+exchange-day mapping, annual scoping, and printed layout remain unverified.
 [ctpres17.rs](../src/contabilidad/ctpres17.rs) shares that selection and
 aggregation for §9.5, then reports execution minus budget as the signed
 remaining balance. Its [Typst report](../reports/ctpres17.typ) marks parity

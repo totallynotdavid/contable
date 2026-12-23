@@ -14892,6 +14892,9 @@ classified as income (`I`) or expense (`G`). With the flag, all cost-center
 accounts use the recovered prefix rule: account codes beginning with `7` are
 income; all others are expenses. Both modes use finalized voucher rows after
 checking their stored hashes and balance.
+The report matches journal and status rows by date, subjournal, and voucher.
+This keeps reused voucher numbers in another year separate while the report
+accumulates execution from January through the selected month.
 Income credits and expense debits increase their respective totals. Income
 debits and expense credits reduce them. The month percentage is
 `100 - execution × 100 / budget`; the accumulated percentage is
