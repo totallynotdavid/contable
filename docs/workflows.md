@@ -8236,13 +8236,16 @@ contable comprobantes transferir-csv subdiario states.csv journal.csv \
 ```
 
 The month selection uses `YYYY-MM`. The subjournal selection uses the voucher
-date year and an inclusive lexical voucher-number range. The source CSVs keep
-their existing schemas and row order. Every selected voucher must have one
-matching status row. Pending rows are copied as stored; finalized rows must
-pass the journal hash and currency-balance checks. Both output paths must be
-new and distinct from each other and the inputs. This CSV pair replaces the
-legacy header/detail DBF transfer files; exact legacy selection/layout parity
-remains open.
+date year and an inclusive lexical voucher-number range. The selected month or
+year is applied to journal and status rows before grouping vouchers by
+subjournal and voucher number. This keeps a reused number from a different
+selected period out of the transfer. The source CSVs keep their existing
+schemas and row order. Every selected voucher must have one matching status
+row. Pending rows are copied as stored; finalized rows must pass the journal
+hash and currency-balance checks. Both output paths must be new and distinct
+from each other and the inputs. This CSV pair replaces the legacy
+header/detail DBF transfer files; exact legacy selection/layout parity remains
+open.
 
 The SQL menu's recovered form metadata names this workflow CTMOVI37. Its month
 mode uses the same selection as `comprobantes transferir-csv mes`, and its

@@ -509,6 +509,9 @@ fn transferir(
         if !valid_date(date) || subjournal.is_empty() || voucher.is_empty() {
             return Err(format!("journal row {}: invalid voucher key or date", index + 2).into());
         }
+        if !selection.includes(date, subjournal, voucher) {
+            continue;
+        }
         let key = (subjournal.to_owned(), voucher.to_owned());
         if let Some(position) = positions.get(&key).copied() {
             let group = &mut groups[position];
@@ -526,10 +529,7 @@ fn transferir(
         }
     }
 
-    let selected = groups
-        .iter()
-        .filter(|group| selection.includes(group))
-        .collect::<Vec<_>>();
+    let selected = groups.iter().collect::<Vec<_>>();
     if selected.is_empty() {
         return Err("no vouchers matched the transfer selection".into());
     }
@@ -553,6 +553,13 @@ fn transferir(
         let row = row?;
         if row.len() != states_headers.len() {
             return Err(format!("state row {}: wrong number of columns", index + 2).into());
+        }
+        if !selection.includes(
+            &row[state_date],
+            &row[state_subjournal],
+            &row[state_voucher],
+        ) {
+            continue;
         }
         let key = (
             row[state_subjournal].to_owned(),
@@ -586,7 +593,11 @@ fn transferir(
     let journal_output_rows = journal_rows
         .iter()
         .filter(|row| {
-            selected_keys.contains(&(
+            selection.includes(
+                &row[date_column],
+                &row[subjournal_column],
+                &row[voucher_column],
+            ) && selected_keys.contains(&(
                 row[subjournal_column].to_owned(),
                 row[voucher_column].to_owned(),
             ))
@@ -633,19 +644,19 @@ fn transferir(
 }
 
 impl Seleccion<'_> {
-    fn includes(&self, group: &VoucherGroup) -> bool {
+    fn includes(&self, date: &str, subjournal: &str, voucher: &str) -> bool {
         match self {
-            Self::Mes(month) => group.date.starts_with(&format!("{month}-")),
+            Self::Mes(month) => date.starts_with(&format!("{month}-")),
             Self::Subdiario {
                 year,
-                subjournal,
+                subjournal: selected_subjournal,
                 voucher_start,
                 voucher_end,
             } => {
-                group.date.starts_with(&format!("{year}-"))
-                    && group.key.0 == *subjournal
-                    && group.key.1.as_str() >= *voucher_start
-                    && group.key.1.as_str() <= *voucher_end
+                date.starts_with(&format!("{year}-"))
+                    && subjournal == *selected_subjournal
+                    && voucher >= *voucher_start
+                    && voucher <= *voucher_end
             }
         }
     }
