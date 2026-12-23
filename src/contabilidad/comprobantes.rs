@@ -76,6 +76,34 @@ struct VoucherHeaderMetadata {
     source_currency: String,
 }
 
+#[derive(Default)]
+pub(crate) struct VoucherDateIndex {
+    dates: HashMap<(String, String, String), String>,
+}
+
+impl VoucherDateIndex {
+    pub(crate) fn record(
+        &mut self,
+        date: &str,
+        subjournal: &str,
+        voucher: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let year = date.get(..4).ok_or("voucher date must use YYYY-MM-DD")?;
+        let key = (year.to_owned(), subjournal.to_owned(), voucher.to_owned());
+        if let Some(previous) = self.dates.get(&key) {
+            if previous != date {
+                return Err(format!(
+                    "voucher {subjournal}/{voucher} has different dates within accounting year {year}"
+                )
+                .into());
+            }
+        } else {
+            self.dates.insert(key, date.to_owned());
+        }
+        Ok(())
+    }
+}
+
 const LEGACY_ENTRY_OPERATIONS: &[&str] = &[
     "agregar",
     "agregar-auto",

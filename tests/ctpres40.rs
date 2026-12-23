@@ -20,16 +20,22 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let fixture_id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
-            "contable-ctpres40-{}-{}-{fixture_id}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&dir).unwrap();
+        let dir = loop {
+            let fixture_id = NEXT_FIXTURE_ID.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!(
+                "contable-ctpres40-{}-{}-{fixture_id}",
+                std::process::id(),
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            match fs::create_dir(&path) {
+                Ok(()) => break path,
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("create fixture directory: {error}"),
+            }
+        };
         let budget = dir.join("budget.csv");
         fs::write(
             &budget,
@@ -204,6 +210,40 @@ fn reused_voucher_number_in_another_year_does_not_change_selected_execution() {
     assert_eq!(
         fs::read_to_string(&fixture.states).unwrap(),
         expected_states
+    );
+}
+
+#[test]
+fn rejects_one_voucher_number_with_two_dates_in_a_selected_year() {
+    let fixture = Fixture::new();
+    let journal_before = fs::read_to_string(&fixture.journal).unwrap();
+    let states_before = fs::read_to_string(&fixture.states).unwrap();
+    let journal_addition = concat!(
+        "2025-01-20,01,000001,600,D,MN,10.00,10,false\n",
+        "2025-01-20,01,000001,400,H,MN,10.00,10,false\n",
+    );
+    let states_addition = "2025-01-20,01,000001,P,\n";
+    fs::write(
+        &fixture.journal,
+        format!("{journal_before}{journal_addition}"),
+    )
+    .unwrap();
+    fs::write(&fixture.states, format!("{states_before}{states_addition}")).unwrap();
+
+    let output = fixture.run();
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("voucher 01/000001 has different dates within accounting year 2025")
+    );
+    assert_eq!(
+        fs::read_to_string(&fixture.journal).unwrap(),
+        format!("{journal_before}{journal_addition}")
+    );
+    assert_eq!(
+        fs::read_to_string(&fixture.states).unwrap(),
+        format!("{states_before}{states_addition}")
     );
 }
 

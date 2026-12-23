@@ -96,22 +96,22 @@ fn relation_month(fixture: &Fixture, selection: &str, start: &str, end: &str) ->
         .unwrap()
 }
 
-fn relation_subjournal(fixture: &Fixture, start: &str, end: &str) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args(["comprobantes", "relacion"])
-        .arg(&fixture.states)
-        .arg(&fixture.journal)
-        .args(["subdiario", "01", start, end])
-        .output()
-        .unwrap()
-}
-
 fn ctmovi04_month(fixture: &Fixture, selection: &str, start: &str, end: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_contable"))
         .args(["ctmovi04"])
         .arg(&fixture.states)
         .arg(&fixture.journal)
         .args(["mes", "2025-01", selection, start, end])
+        .output()
+        .unwrap()
+}
+
+fn relation_subjournal(fixture: &Fixture, start: &str, end: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["comprobantes", "relacion"])
+        .arg(&fixture.states)
+        .arg(&fixture.journal)
+        .args(["subdiario", "01", start, end])
         .output()
         .unwrap()
 }
@@ -124,6 +124,114 @@ fn ctmovi04_subjournal(fixture: &Fixture, start: &str, end: &str) -> Output {
         .args(["subdiario", "01", start, end])
         .output()
         .unwrap()
+}
+
+#[test]
+fn month_selection_keeps_reused_voucher_numbers_from_other_years_separate() {
+    let fixture = fixture();
+    let expected = relation_month(&fixture, "todos", "000001", "000004");
+    assert!(
+        expected.status.success(),
+        "{}",
+        String::from_utf8_lossy(&expected.stderr)
+    );
+    let journal_before = fs::read_to_string(&fixture.journal).unwrap();
+    let states_before = fs::read_to_string(&fixture.states).unwrap();
+    fs::write(
+        &fixture.journal,
+        format!(
+            "{journal_before}2024-01-02,01,000001,MN,101,D,7.00\n2024-01-02,01,000001,MN,201,H,7.00\n"
+        ),
+    )
+    .unwrap();
+    fs::write(
+        &fixture.states,
+        format!("{states_before}2024-01-02,01,000001,P,\n"),
+    )
+    .unwrap();
+
+    let output = relation_month(&fixture, "todos", "000001", "000004");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(output.stdout, expected.stdout);
+    let legacy_month = ctmovi04_month(&fixture, "todos", "000001", "000004");
+    assert!(legacy_month.status.success());
+    assert_eq!(legacy_month.stdout, expected.stdout);
+
+    assert_eq!(
+        fs::read_to_string(&fixture.journal).unwrap(),
+        format!(
+            "{journal_before}2024-01-02,01,000001,MN,101,D,7.00\n2024-01-02,01,000001,MN,201,H,7.00\n"
+        )
+    );
+    assert_eq!(
+        fs::read_to_string(&fixture.states).unwrap(),
+        format!("{states_before}2024-01-02,01,000001,P,\n")
+    );
+}
+
+#[test]
+fn month_selection_rejects_voucher_number_with_two_dates_in_one_year() {
+    let fixture = fixture();
+    let journal_before = fs::read_to_string(&fixture.journal).unwrap();
+    let states_before = fs::read_to_string(&fixture.states).unwrap();
+    let journal_addition = concat!(
+        "2025-01-03,01,000001,MN,101,D,7.00\n",
+        "2025-01-03,01,000001,MN,201,H,7.00\n",
+    );
+    let states_addition = "2025-01-03,01,000001,P,\n";
+    fs::write(
+        &fixture.journal,
+        format!("{journal_before}{journal_addition}"),
+    )
+    .unwrap();
+    fs::write(&fixture.states, format!("{states_before}{states_addition}")).unwrap();
+
+    let output = relation_month(&fixture, "todos", "000001", "000004");
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("voucher 01/000001 has different dates within accounting year 2025")
+    );
+    assert_eq!(
+        fs::read_to_string(&fixture.journal).unwrap(),
+        format!("{journal_before}{journal_addition}")
+    );
+    assert_eq!(
+        fs::read_to_string(&fixture.states).unwrap(),
+        format!("{states_before}{states_addition}")
+    );
+}
+
+#[test]
+fn month_selection_rejects_journal_rows_with_two_dates_for_one_voucher() {
+    let fixture = fixture();
+    let journal_before = fs::read_to_string(&fixture.journal).unwrap();
+    let journal_addition = concat!(
+        "2025-01-03,01,000001,MN,101,D,7.00\n",
+        "2025-01-03,01,000001,MN,201,H,7.00\n",
+    );
+    fs::write(
+        &fixture.journal,
+        format!("{journal_before}{journal_addition}"),
+    )
+    .unwrap();
+
+    let output = relation_month(&fixture, "todos", "000001", "000004");
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("voucher 01/000001 has different dates within accounting year 2025")
+    );
+    assert_eq!(
+        fs::read_to_string(&fixture.journal).unwrap(),
+        format!("{journal_before}{journal_addition}")
+    );
 }
 
 fn compile_relation(data: &Path, pdf: &Path) -> Output {

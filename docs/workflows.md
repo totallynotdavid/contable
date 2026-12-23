@@ -11496,7 +11496,10 @@ in separate MN and US amount columns. Rows sort by annex, cost center, account,
 document date, voucher, and detail sequence;
 the report shows account, center, and grand totals. Voucher date controls the
 range while document date appears in the detail, following the recovered
-CTANAC02 handler. Recovered code does not show how the Table 04 title selects
+CTANAC02 handler. Journal and status rows match by date, subjournal, and
+voucher. A pair can have only one date within an accounting year; the same
+pair may identify separate vouchers in different years. Recovered code does
+not show how the Table 04 title selects
 center codes, so this command validates and displays the title while filtering
 the entered center range. Amount mapping, subtotal rules, and printed layout
 remain partial pending comparison with populated legacy output (manual
@@ -14894,7 +14897,8 @@ income; all others are expenses. Both modes use finalized voucher rows after
 checking their stored hashes and balance.
 The report matches journal and status rows by date, subjournal, and voucher.
 This keeps reused voucher numbers in another year separate while the report
-accumulates execution from January through the selected month.
+accumulates execution from January through the selected month. It rejects a
+subjournal/voucher pair with more than one date within a year.
 Income credits and expense debits increase their respective totals. Income
 debits and expense credits reduce them. The month percentage is
 `100 - execution × 100 / budget`; the accumulated percentage is

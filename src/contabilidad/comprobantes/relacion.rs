@@ -13,6 +13,8 @@ use std::{
 
 use super::{EstadoComprobante, EstadoComprobanteTipo, valid_date, validar_comprobante_finalizado};
 
+type VoucherKey = (String, String, String);
+
 #[derive(Clone, Copy)]
 enum Seleccion {
     Todos,
@@ -209,18 +211,21 @@ fn emitir(
     let state_voucher = column(&state_headers, "voucher")?;
     let state_status = column(&state_headers, "status")?;
     let state_hash = column(&state_headers, "finalized_hash")?;
-    let mut statuses = HashMap::new();
+    let mut statuses = HashMap::<VoucherKey, EstadoComprobante>::new();
+    let mut status_dates = super::VoucherDateIndex::default();
     for row in state_reader.records() {
         let row = row?;
         let key = (
             row[state_subjournal].to_owned(),
             row[state_voucher].to_owned(),
+            row[state_date].to_owned(),
         );
         let status = EstadoComprobanteTipo::parse(&row[state_status], &row[state_hash])?;
         let hash = row[state_hash].to_owned();
-        if key.0.is_empty() || key.1.is_empty() || !valid_date(&row[state_date]) {
+        if key.0.is_empty() || key.1.is_empty() || !valid_date(&key.2) {
             return Err("invalid voucher status row".into());
         }
+        status_dates.record(&key.2, &key.0, &key.1)?;
         if statuses
             .insert(
                 key,
@@ -238,9 +243,9 @@ fn emitir(
 
     let mut selected: BTreeMap<_, _> = statuses
         .iter()
-        .filter(|((subjournal, voucher), status)| {
+        .filter(|((subjournal, voucher, date), status)| {
             in_scope(
-                &status.date,
+                date,
                 subjournal,
                 month_start,
                 month_end,
@@ -264,32 +269,23 @@ fn emitir(
     let deleted_column = journal_headers
         .iter()
         .position(|header| header == "_deleted");
-    let mut voucher_dates = HashMap::new();
     let mut details: HashMap<_, Vec<csv::StringRecord>> = HashMap::new();
-    let mut totals: BTreeMap<_, (i128, i128)> = BTreeMap::new();
+    let mut totals: BTreeMap<(String, String, String, String), (i128, i128)> = BTreeMap::new();
+    let mut journal_dates = super::VoucherDateIndex::default();
     for (index, row) in journal_reader.records().enumerate() {
         let row = row?;
         if !valid_date(&row[date]) || row[subjournal].is_empty() || row[voucher].is_empty() {
             return Err(format!("row {}: invalid voucher detail", index + 2).into());
         }
-        let key = (row[subjournal].to_owned(), row[voucher].to_owned());
-        if voucher_dates
-            .insert(key.clone(), row[date].to_owned())
-            .is_some_and(|previous| previous != row[date])
-        {
-            return Err(format!("row {}: voucher has different dates", index + 2).into());
-        }
-        if let Some(status) = statuses.get(&key) {
-            if status.date != row[date] {
-                return Err(format!("date mismatch for voucher {}/{}", key.0, key.1).into());
-            }
-        } else if in_scope(
-            &row[date],
-            &key.0,
-            month_start,
-            month_end,
-            selected_subjournal,
-        ) && key.1.as_str() >= voucher_start
+        let key = (
+            row[subjournal].to_owned(),
+            row[voucher].to_owned(),
+            row[date].to_owned(),
+        );
+        journal_dates.record(&key.2, &key.0, &key.1)?;
+        if !statuses.contains_key(&key)
+            && in_scope(&key.2, &key.0, month_start, month_end, selected_subjournal)
+            && key.1.as_str() >= voucher_start
             && key.1.as_str() <= voucher_end
         {
             return Err(format!("missing status for voucher {}/{}", key.0, key.1).into());
@@ -315,7 +311,12 @@ fn emitir(
                 .ok_or_else(|| format!("row {row_number}: invalid currency"))?
                 .code();
             let totals = totals
-                .entry((key.0.clone(), key.1.clone(), currency_code.to_owned()))
+                .entry((
+                    key.0.clone(),
+                    key.1.clone(),
+                    currency_code.to_owned(),
+                    key.2.clone(),
+                ))
                 .or_default();
             let total = side.total_mut(totals);
             *total = total.checked_add(value).ok_or("amount total overflow")?;
@@ -335,8 +336,8 @@ fn emitir(
         selected.retain(|key, _| {
             totals
                 .iter()
-                .any(|((subjournal, voucher, _), (debit, credit))| {
-                    subjournal == &key.0 && voucher == &key.1 && debit != credit
+                .any(|((subjournal, voucher, _, date), (debit, credit))| {
+                    subjournal == &key.0 && voucher == &key.1 && date == &key.2 && debit != credit
                 })
         });
     }
@@ -355,7 +356,9 @@ fn emitir(
     for (key, status) in selected {
         let mut currencies: Vec<_> = totals
             .iter()
-            .filter(|((sub, number, _), _)| sub == &key.0 && number == &key.1)
+            .filter(|((sub, number, _, date), _)| {
+                sub == &key.0 && number == &key.1 && date == &key.2
+            })
             .collect();
         if currencies.is_empty() {
             csv.write_record([
@@ -370,8 +373,8 @@ fn emitir(
             ])?;
             continue;
         }
-        currencies.sort_by(|((_, _, left), _), ((_, _, right), _)| left.cmp(right));
-        for ((_, _, currency), (debit, credit)) in currencies {
+        currencies.sort_by(|((_, _, left, _), _), ((_, _, right, _), _)| left.cmp(right));
+        for ((_, _, currency, _), (debit, credit)) in currencies {
             let debit = money(*debit);
             let credit = money(*credit);
             csv.write_record([
