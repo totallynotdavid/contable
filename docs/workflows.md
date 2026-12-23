@@ -12319,8 +12319,8 @@ and `created_on`. Indexes must be nonnegative numbers. `created_on` uses
 `YYYY-MM-DD`; import converts the DBF date to that format. Create or maintain
 the table with one-row `ENTRY.csv` files using those same columns:
 
-The recovered menu maps “Tabla Índices Inflación” to `CTFACT01`. The command
-`ctfact01` exposes the same importer and maintenance behavior as `ctfact`.
+The recovered menu maps “Tabla Índices Inflación” to `CTFACT01`. The exact
+`ctfact01` route exposes the CTFACT importer and maintenance commands:
 
 ```sh
 contable ctfact crear > inflation-indexes.csv
@@ -12332,6 +12332,7 @@ contable ctfact modificar inflation-indexes.csv 2025 ENTRY.csv \
 contable ctfact eliminar inflation-indexes.csv 2025 \
   > inflation-indexes.next.csv && mv inflation-indexes.next.csv inflation-indexes.csv
 contable ctfact listar inflation-indexes.csv
+contable ctfact01 listar inflation-indexes.csv
 ```
 
 `modificar` requires the replacement row to keep the selected year. This

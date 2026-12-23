@@ -1,8 +1,8 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 214 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 194 are indexed and 208 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 215 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 195 are indexed and 207 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
@@ -374,6 +374,15 @@ route imports CAJ01 rows, keeps the B/N/F account pairs in CSV, and supports
 lookup and maintenance against the active chart. Category-specific account
 validation, user authentication, the CAJ02 relationship, and adjustment
 calculation remain unverified.
+
+The SQL menu maps CTFACT01 to `Tabla Indices Inflación`. The `frmCTFACT01` form
+caption identifies inflation-index maintenance, and the `ctfact01` CLI uses
+the recovered CTFACT fields for import and year-based CSV maintenance. Direct
+CLI tests exercise the exact menu route, including import, query, add, modify,
+delete, and source preservation. Manual §4.9 p.78 and §5.14.5 p.185 say the
+index table and inflation adjustment are out of use. Adjustment calculations,
+SQL persistence, exact screen behavior, and populated legacy comparison remain
+unverified.
 
 The SQL menu maps CTIND01 to Mantenimiento Archivo Ajuste Inflación. The
 recovered CTMENUW form caption is Mantenimiento Cuentas Ajustadas. The native
