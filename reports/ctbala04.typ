@@ -69,6 +69,63 @@
 } else {
   if kind == "A" { "TOTAL ACTIVOS" } else { "TOTAL PASIVOS Y PATRIMONIO NETO" }
 }
+#let formats-source = sys.inputs.at("formats", default: none)
+#let section-markers = (
+  A: (("1100", "1199"), ("1300", "1399")),
+  P: (("2100", "2199"), ("2200", "2299"), ("3000", "3199")),
+)
+#let catalog = if formats-source == none { (:) } else {
+  if format-table != "10" { panic("Section subtotals require Table 10") }
+  let formats = csv(formats-source)
+  if formats.len() == 0 { panic("The format catalog is empty") }
+  let headers = formats.first()
+  let table-column = headers.position(value => value == "table")
+  let code-column = headers.position(value => value == "code")
+  let name-column = headers.position(value => value == "name")
+  if (table-column, code-column, name-column).contains(none) {
+    panic("The format catalog requires table, code, and name columns")
+  }
+
+  let names = (:)
+  for row in formats.slice(1) {
+    if row.len() != headers.len() { panic("The format catalog row has the wrong number of columns") }
+    if row.at(table-column).trim() == format-table {
+      let code = row.at(code-column).trim()
+      if code in names { panic("Duplicate Table 10 rubric " + code) }
+      names.insert(code, row.at(name-column).trim())
+    }
+  }
+  for marker in section-markers.values().flatten() {
+    if names.at(marker, default: "") == "" { panic("Missing Table 10 section marker " + marker) }
+  }
+  names
+}
+#let detail-cells(rows) = rows.map(row => (row.at(5), row.at(6), row.at(7), row.at(8), row.at(9))).flatten()
+#let total-cells(rows, title) = {
+  (table.hline(stroke: 0.5pt), table.cell(colspan: 2, strong(title))) + (7, 8, 9).map(column => {
+    let total = rows.fold(decimal("0.00"), (sum, row) => sum + decimal(row.at(column)))
+    strong(str(total))
+  })
+}
+#let grouped-cells(kind, rows) = {
+  let markers = section-markers.at(kind)
+  let groups = markers.map(((heading, subtotal)) => rows.filter(row => {
+    let code = row.at(5)
+    code.match(regex("^[0-9]{4}$")) != none and heading < code and code < subtotal
+  }))
+  for ((heading, subtotal), group) in markers.zip(groups) {
+    (table.cell(colspan: 5, strong(catalog.at(heading))),)
+    detail-cells(group)
+    if include-zero == "S" or group.any(row => row.slice(7).any(amount => decimal(amount) != decimal("0"))) {
+      total-cells(group, catalog.at(subtotal))
+    }
+  }
+
+  let remaining = rows.filter(row => {
+    not groups.any(group => group.contains(row)) and row.slice(7).any(amount => decimal(amount) != decimal("0"))
+  })
+  detail-cells(remaining)
+}
 #let render-section(kind) = {
   let section-rows = entries.filter(row => row.at(4) == kind)
   align(left)[*#label(kind)*]
@@ -88,14 +145,11 @@
         [*#if language == "en" { "Adjustment" } else { "Ajuste" }*],
         [*#if language == "en" { "Adjusted" } else { "Ajustado" }*],
       ),
-      ..section-rows.map(row => (
-        row.at(5), row.at(6), row.at(7), row.at(8), row.at(9),
-      )).flatten(),
+      ..if formats-source != none and kind in section-markers {
+        grouped-cells(kind, section-rows)
+      } else { detail-cells(section-rows) },
       ..if kind != "O" {
-        (table.hline(stroke: 0.5pt), table.cell(colspan: 2, strong(total-label(kind)))) + (7, 8, 9).map(column => {
-          let total = section-rows.fold(decimal("0.00"), (sum, row) => sum + decimal(row.at(column)))
-          strong(str(total))
-        })
+        total-cells(section-rows, total-label(kind))
       } else { () },
     )
   }
