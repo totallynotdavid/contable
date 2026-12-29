@@ -31,6 +31,14 @@
 }
 #let language = sys.inputs.at("language", default: "es")
 #if language != "es" and language != "en" { panic("language must be es or en") }
+#let print-date-time = sys.inputs.at("print-date-time", default: "N")
+#if print-date-time != "S" and print-date-time != "N" {
+  panic("print-date-time must be S or N")
+}
+#let printed-at = sys.inputs.at("printed-at", default: "")
+#if print-date-time == "S" and printed-at == "" {
+  panic("Provide --input printed-at when print-date-time is S")
+}
 #let company = sys.inputs.at("company", default: "")
 #let company-extended = sys.inputs.at("company_extended", default: "")
 #let use-extended-company = sys.inputs.at("use_extended_company", default: "N")
@@ -109,6 +117,9 @@
 }
 #align(center)[#text(size: 16pt, weight: "bold")[#title · CTBALA03]]
 #align(center)[#month · #if language == "en" { "Currency" } else { "Moneda" }: #currency · #if language == "en" { "Format" } else { "Formato" } #format-table (#table-name) · #if language == "en" { "Opening" } else { "Apertura" }: #if opening-only == "S" { "S" } else { "N" } · ACM: #if include-acm == "S" { "S" } else { "N" } · #print-mode]
+#if print-date-time == "S" {
+  align(right)[#if language == "en" { "Date and time" } else { "Fecha y hora" }: #printed-at]
+}
 #v(8pt)
 #if entries.len() == 0 {
   align(center)[#if language == "en" { "No balances for the selected month." } else { "No hay saldos para el mes seleccionado." }]
@@ -123,8 +134,8 @@
 }
 #v(8pt)
 #let parity-note = if language == "en" {
-  "Partial workpaper: rubric balances are aggregated from the journal. Opening-only uses January subjournal 00; its order-account interaction is unverified. The title choices follow the recovered form. Notes, date/time, rubric formulas, official 3.1 layout, and legacy arithmetic and layout are not verified."
+  "Partial workpaper: rubric balances are aggregated from the journal. Opening-only uses January subjournal 00; its order-account interaction is unverified. The title choices follow the recovered form. Notes, the exact legacy date/time text and format, rubric formulas, official 3.1 layout, and legacy arithmetic and layout are not verified."
 } else {
-  "Trabajo parcial: los saldos por rubro se agrupan desde el diario. Solo apertura usa el subdiario 00 de enero; su interacción con cuentas de orden no está verificada. Las opciones de título siguen el formulario recuperado. Notas, fecha/hora, fórmulas de rubro, formato oficial 3.1 y paridad aritmética y de presentación no están verificados."
+  "Trabajo parcial: los saldos por rubro se agrupan desde el diario. Solo apertura usa el subdiario 00 de enero; su interacción con cuentas de orden no está verificada. Las opciones de título siguen el formulario recuperado. Notas, el texto y formato legacy exactos de fecha/hora, fórmulas de rubro, formato oficial 3.1 y paridad aritmética y de presentación no están verificados."
 }
 #text(size: 7pt)[#parity-note]
