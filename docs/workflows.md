@@ -10069,6 +10069,9 @@ It sums both columns by account type and rubric, then sets `adjusted` to their
 sum. Duplicate account rows for the selected month and currency are rejected.
 Rows for other months or currencies are ignored.
 
+The PDF totals the historical, adjustment, and adjusted columns separately
+for assets and for liabilities and equity.
+
 The default report uses Table 10, two columns, and Spanish. The default CLI
 omits empty rubrics and order accounts. The PDF adds no forced page break
 before liabilities. To override CLI defaults, follow the currency with the

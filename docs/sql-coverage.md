@@ -31,9 +31,10 @@ and PDF. The exact `ctbala04` route groups supplied historical and adjustment
 CSV amounts by account type and selected rubric. The recovered CB handler
 reports unresolved rubrics (`decompiled.vb:271087–271101,271161–271169`). The
 direct regression checks the defaults, overrides, invalid non-ACM adjustments,
-and absent rubrics ([tests/ctbala04.rs](../tests/ctbala04.rs)). CTFACT calculations, SQL
-selection, exact account grouping and printed layout, and comparison with
-populated legacy output remain unverified.
+and absent rubrics. It matches the ten rubric amounts and both PDF grand
+totals in the May 2013 printout (manual p. 211) with reconstructed account
+balances ([tests/ctbala04.rs](../tests/ctbala04.rs)). CTFACT calculations, SQL
+selection, section subtotals, and exact printed layout remain unverified.
 
 CTMOVI25 is indexed as partial. The SQL menu maps it to Asiento de Apertura,
 and the recovered form caption and process handler confirm the module. The

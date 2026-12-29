@@ -1,6 +1,5 @@
 use std::{
     fs,
-    path::Path,
     process::{Command, Output},
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
@@ -9,6 +8,7 @@ use std::{
 static NEXT_FIXTURE_ID: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
+    month: &'static str,
     dir: std::path::PathBuf,
     periods: std::path::PathBuf,
     accounts: std::path::PathBuf,
@@ -17,7 +17,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new() -> Self {
+    fn for_month(month: &'static str) -> Self {
         let dir = loop {
             let dir = std::env::temp_dir().join(format!(
                 "contable-ctbala04-{}-{}-{}",
@@ -35,13 +35,19 @@ impl Fixture {
             }
         };
         let fixture = Self {
+            month,
             periods: dir.join("periods.csv"),
             accounts: dir.join("accounts.csv"),
             formats: dir.join("formats.csv"),
             balances: dir.join("balances.csv"),
             dir,
         };
-        fs::write(&fixture.periods, "month,status\n2024-02,P\n").unwrap();
+        fs::write(&fixture.periods, format!("month,status\n{month},P\n")).unwrap();
+        fixture
+    }
+
+    fn new() -> Self {
+        let fixture = Self::for_month("2024-02");
         fs::write(
             &fixture.accounts,
             concat!(
@@ -90,7 +96,7 @@ impl Fixture {
             .arg(&self.accounts)
             .arg(&self.formats)
             .arg(&self.balances)
-            .args(["2024-02", "MN"])
+            .args([self.month, "MN"])
             .args(options)
             .output()
             .unwrap()
@@ -111,16 +117,17 @@ fn assert_success(output: &Output) {
     );
 }
 
-fn render_report(dir: &Path, csv: &str, inputs: &[&str]) -> String {
-    let data = dir.join("ctbala04.csv");
-    let pdf = dir.join("ctbala04.pdf");
+fn render_report(fixture: &Fixture, csv: &str, inputs: &[&str]) -> String {
+    let data = fixture.dir.join("ctbala04.csv");
+    let pdf = fixture.dir.join("ctbala04.pdf");
     fs::write(&data, csv).unwrap();
 
     let mut typst = Command::new("typst");
     typst
         .args(["compile", "--root", "/", "--input"])
         .arg(format!("data={}", data.display()))
-        .args(["--input", "month=2024-02", "--input", "currency=MN"]);
+        .args(["--input", &format!("month={}", fixture.month)])
+        .args(["--input", "currency=MN"]);
     for input in inputs {
         typst.args(["--input", input]);
     }
@@ -135,6 +142,7 @@ fn render_report(dir: &Path, csv: &str, inputs: &[&str]) -> String {
     assert_success(&rendered);
 
     let text = Command::new("pdftotext")
+        .arg("-layout")
         .arg(&pdf)
         .arg("-")
         .output()
@@ -158,7 +166,7 @@ fn uses_the_recovered_report_defaults() {
         )
     );
 
-    let text = render_report(&fixture.dir, &csv, &[]);
+    let text = render_report(&fixture, &csv, &[]);
     assert!(
         text.contains("Balance General Histórico / Ajustado"),
         "{text}"
@@ -167,6 +175,74 @@ fn uses_the_recovered_report_defaults() {
     assert!(text.contains("139.00") && text.contains("130.00"), "{text}");
     assert!(text.contains("Trabajo parcial"), "{text}");
     assert_eq!(text.matches('\u{c}').count(), 1, "{text}");
+}
+
+#[test]
+fn matches_the_may_2013_report_totals() {
+    let fixture = Fixture::for_month("2013-05");
+    // The manual (CB v2.2, p. 211) shows rubric balances. The chart and
+    // posting amounts are reconstructed using codes from the supplied Table 10.
+    let sample = [
+        (
+            "A",
+            "1101",
+            "Efectivo y Equivalentes de Efectivo",
+            "62068.61",
+        ),
+        ("A", "1103", "Cuentas por Cobrar Comerciales", "21644.84"),
+        ("A", "1106", "Existencias", "11560.00"),
+        ("A", "1308", "Inmuebles, Maquinaria y Equipo", "6060.83"),
+        ("P", "2101", "Sobregiros Bancarios", "8142.00"),
+        ("P", "2102", "Obligaciones Financieras", "9821.66"),
+        ("P", "2103", "Cuentas por Pagar Comerciales", "28264.14"),
+        ("P", "3101", "Capital", "15000.00"),
+        ("P", "3107", "Resultados Acumulados", "5970.23"),
+        ("P", "3110", "RESULTADO DEL EJERCICIO", "34136.25"),
+    ];
+    let mut accounts = csv::Writer::from_path(&fixture.accounts).unwrap();
+    let mut formats = csv::Writer::from_path(&fixture.formats).unwrap();
+    let mut balances = csv::Writer::from_path(&fixture.balances).unwrap();
+    accounts
+        .write_record(["code", "type", "balance_sheet_format"])
+        .unwrap();
+    formats.write_record(["table", "code", "name"]).unwrap();
+    balances
+        .write_record(["month", "currency", "account", "historical", "adjustment"])
+        .unwrap();
+
+    for (index, (kind, rubric, name, amount)) in sample.iter().copied().enumerate() {
+        let account = format!("{:06}", index + 1);
+        accounts.write_record([&account, kind, rubric]).unwrap();
+        formats.write_record(["10", rubric, name]).unwrap();
+        balances
+            .write_record([fixture.month, "MN", &account, amount, "0.00"])
+            .unwrap();
+    }
+    accounts.flush().unwrap();
+    formats.flush().unwrap();
+    balances.flush().unwrap();
+
+    let output = fixture.emit(&[]);
+    assert_success(&output);
+    let csv = String::from_utf8(output.stdout).unwrap();
+    let mut rows = csv::Reader::from_reader(csv.as_bytes());
+    let records = rows.records().collect::<Result<Vec<_>, _>>().unwrap();
+    assert_eq!(records.len(), sample.len());
+    for (row, (kind, rubric, name, amount)) in records.iter().zip(sample) {
+        assert_eq!(
+            row.iter().skip(4).collect::<Vec<_>>(),
+            [kind, rubric, name, amount, "0.00", amount],
+        );
+    }
+
+    let text = render_report(&fixture, &csv, &[]);
+    let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    for label in ["TOTAL ACTIVOS", "TOTAL PASIVOS Y PATRIMONIO NETO"] {
+        assert!(
+            words.contains(&format!("{label} 101334.28 0.00 101334.28")),
+            "{text}"
+        );
+    }
 }
 
 #[test]
@@ -202,16 +278,21 @@ fn groups_historical_adjustment_and_adjusted_values_by_rubric() {
     assert!(alternate_csv.contains("partial,2024-02,MN,20,O,2900,Orden alterno,10.00,0.00,10.00"));
 
     let continuous = render_report(
-        &fixture.dir,
+        &fixture,
         &csv,
         &["mode=continuo", "include-zero=S", "page-break-passive=S"],
     );
     let (assets, liabilities) = continuous.split_once('\u{c}').unwrap();
     assert!(assets.contains("139.00"), "{assets}");
     assert!(liabilities.contains("130.00"), "{liabilities}");
+    let totals = assets.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        totals.contains("TOTAL ACTIVOS 137.00 2.00 139.00"),
+        "{assets}"
+    );
 
     let alternate = render_report(
-        &fixture.dir,
+        &fixture,
         &alternate_csv,
         &["table=20", "include-order=S", "language=en"],
     );
@@ -224,6 +305,8 @@ fn groups_historical_adjustment_and_adjusted_values_by_rubric() {
         "{alternate}"
     );
     assert!(alternate.contains("Partial workpaper"), "{alternate}");
+    assert!(alternate.contains("TOTAL ASSETS"), "{alternate}");
+    assert!(!alternate.contains("TOTAL ORDER ACCOUNTS"), "{alternate}");
 }
 
 #[test]
