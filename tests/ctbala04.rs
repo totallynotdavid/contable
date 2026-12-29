@@ -83,30 +83,15 @@ impl Fixture {
         fixture
     }
 
-    fn emit(
-        &self,
-        table: &str,
-        include_zero: &str,
-        include_order: &str,
-        mode: &str,
-        page_break: &str,
-    ) -> Output {
+    fn emit(&self, options: &[&str]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_contable"))
             .args(["ctbala04"])
             .arg(&self.periods)
             .arg(&self.accounts)
             .arg(&self.formats)
             .arg(&self.balances)
-            .args([
-                "2024-02",
-                "MN",
-                table,
-                include_zero,
-                include_order,
-                mode,
-                page_break,
-                "es",
-            ])
+            .args(["2024-02", "MN"])
+            .args(options)
             .output()
             .unwrap()
     }
@@ -126,43 +111,68 @@ fn assert_success(output: &Output) {
     );
 }
 
-fn compile_report(
-    data: &Path,
-    table: &str,
-    mode: &str,
-    include_zero: &str,
-    include_order: &str,
-    page_break: &str,
-    pdf: &Path,
-) -> Output {
-    Command::new("typst")
+fn render_report(dir: &Path, csv: &str, inputs: &[&str]) -> String {
+    let data = dir.join("ctbala04.csv");
+    let pdf = dir.join("ctbala04.pdf");
+    fs::write(&data, csv).unwrap();
+
+    let mut typst = Command::new("typst");
+    typst
         .args(["compile", "--root", "/", "--input"])
         .arg(format!("data={}", data.display()))
-        .args(["--input", "month=2024-02", "--input", "currency=MN"])
-        .arg("--input")
-        .arg(format!("table={table}"))
-        .arg("--input")
-        .arg(format!("mode={mode}"))
-        .arg("--input")
-        .arg(format!("include-zero={include_zero}"))
-        .arg("--input")
-        .arg(format!("include-order={include_order}"))
-        .arg("--input")
-        .arg(format!("page-break-passive={page_break}"))
-        .args(["--input", "language=es"])
+        .args(["--input", "month=2024-02", "--input", "currency=MN"]);
+    for input in inputs {
+        typst.args(["--input", input]);
+    }
+    let rendered = typst
         .arg(format!(
             "{}/reports/ctbala04.typ",
             env!("CARGO_MANIFEST_DIR")
         ))
-        .arg(pdf)
+        .arg(&pdf)
         .output()
-        .unwrap()
+        .unwrap();
+    assert_success(&rendered);
+
+    let text = Command::new("pdftotext")
+        .arg(&pdf)
+        .arg("-")
+        .output()
+        .unwrap();
+    assert_success(&text);
+    String::from_utf8(text.stdout).unwrap()
+}
+
+#[test]
+fn uses_the_recovered_report_defaults() {
+    let fixture = Fixture::new();
+    let output = fixture.emit(&[]);
+    assert_success(&output);
+    let csv = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(
+        csv,
+        concat!(
+            "scope,month,currency,format_table,account_type,format_code,format_name,historical,adjustment,adjusted\n",
+            "partial,2024-02,MN,10,A,1100,Activo corriente,137.00,2.00,139.00\n",
+            "partial,2024-02,MN,10,P,2100,Pasivo y patrimonio,130.00,0.00,130.00\n",
+        )
+    );
+
+    let text = render_report(&fixture.dir, &csv, &[]);
+    assert!(
+        text.contains("Balance General Histórico / Ajustado"),
+        "{text}"
+    );
+    assert!(text.contains("dos-columnas"), "{text}");
+    assert!(text.contains("139.00") && text.contains("130.00"), "{text}");
+    assert!(text.contains("Trabajo parcial"), "{text}");
+    assert_eq!(text.matches('\u{c}').count(), 1, "{text}");
 }
 
 #[test]
 fn groups_historical_adjustment_and_adjusted_values_by_rubric() {
     let fixture = Fixture::new();
-    let output = fixture.emit("10", "S", "N", "continuo", "S");
+    let output = fixture.emit(&["10", "S", "N", "continuo", "S", "es"]);
     assert_success(&output);
     let csv = String::from_utf8(output.stdout).unwrap();
     assert_eq!(
@@ -180,7 +190,7 @@ fn groups_historical_adjustment_and_adjusted_values_by_rubric() {
         )
     );
 
-    let alternate = fixture.emit("20", "N", "S", "dos-columnas", "N");
+    let alternate = fixture.emit(&["20", "N", "S", "dos-columnas", "N", "en"]);
     assert_success(&alternate);
     let alternate_csv = String::from_utf8(alternate.stdout).unwrap();
     assert!(
@@ -191,12 +201,29 @@ fn groups_historical_adjustment_and_adjusted_values_by_rubric() {
     );
     assert!(alternate_csv.contains("partial,2024-02,MN,20,O,2900,Orden alterno,10.00,0.00,10.00"));
 
-    let csv_path = fixture.dir.join("ctbala04.csv");
-    fs::write(&csv_path, &csv).unwrap();
-    let pdf = fixture.dir.join("ctbala04.pdf");
-    let rendered = compile_report(&csv_path, "10", "continuo", "S", "N", "S", &pdf);
-    assert_success(&rendered);
-    assert!(pdf.exists());
+    let continuous = render_report(
+        &fixture.dir,
+        &csv,
+        &["mode=continuo", "include-zero=S", "page-break-passive=S"],
+    );
+    let (assets, liabilities) = continuous.split_once('\u{c}').unwrap();
+    assert!(assets.contains("139.00"), "{assets}");
+    assert!(liabilities.contains("130.00"), "{liabilities}");
+
+    let alternate = render_report(
+        &fixture.dir,
+        &alternate_csv,
+        &["table=20", "include-order=S", "language=en"],
+    );
+    assert!(
+        alternate.contains("Historical / Adjusted General Balance"),
+        "{alternate}"
+    );
+    assert!(
+        alternate.contains("Orden alterno") && alternate.contains("10.00"),
+        "{alternate}"
+    );
+    assert!(alternate.contains("Partial workpaper"), "{alternate}");
 }
 
 #[test]
@@ -207,7 +234,7 @@ fn rejects_an_adjustment_for_an_account_not_marked_for_acm() {
         "month,currency,account,historical,adjustment\n2024-02,MN,101,100.00,1.00\n",
     )
     .unwrap();
-    let output = fixture.emit("10", "N", "N", "continuo", "N");
+    let output = fixture.emit(&[]);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("inflation_adjustment is not S"));
 }
@@ -215,7 +242,35 @@ fn rejects_an_adjustment_for_an_account_not_marked_for_acm() {
 #[test]
 fn rejects_a_passive_page_break_in_two_column_mode() {
     let fixture = Fixture::new();
-    let output = fixture.emit("10", "N", "N", "dos-columnas", "S");
+    let output = fixture.emit(&["10", "N", "N", "dos-columnas", "S", "es"]);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("only in continuous mode"));
+}
+
+#[test]
+fn rejects_an_incomplete_option_group_without_output() {
+    let fixture = Fixture::new();
+    let output = fixture.emit(&["20"]);
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("usage: contable ctbala04"));
+}
+
+#[test]
+fn rejects_a_missing_selected_rubric_without_output() {
+    let fixture = Fixture::new();
+    fs::write(
+        &fixture.formats,
+        "table,code,name\n10,1100,Activo corriente\n20,2100,Activo alterno\n",
+    )
+    .unwrap();
+
+    let output = fixture.emit(&[]);
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        error.contains("account 201 has no matching rubric in Table 10"),
+        "{error}"
+    );
 }
