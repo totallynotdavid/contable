@@ -1,9 +1,19 @@
 # SQL distribution coverage
 
 The post-login smoke sweep reached 12 representative SQL workflows. The index
-in [`sql-coverage.csv`](sql-coverage.csv) contains 223 unique module IDs. Of the
-402 unique IDs in the recovered SQL menu, 203 (50.5%) are indexed and 199 remain
+in [`sql-coverage.csv`](sql-coverage.csv) contains 224 unique module IDs. Of the
+402 unique IDs in the recovered SQL menu, 204 (50.7%) are indexed and 198 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
+
+CTDIAR01 maps to Libro Diario Bimoneda in the recovered SQL menu (row 132).
+The Concar CB v2.2 manual shows voucher totals checked (§7.4.1, p.240), and
+the recovered handler emits the totals when that checkbox is set
+(`decompiled.vb:90086–90099`). The
+[`ctdiar01` workpaper](workflows.md) defaults to voucher totals. Its
+[CLI regression](../tests/ctdiar01.rs) checks the MN and US debit and credit
+columns, range filtering, both totals selections, and the rendered workpaper.
+Exact printed ordering, text, layout, and comparison with populated legacy
+output remain unverified.
 
 CTBALA02 emits the monthly trial balance at title levels 2, 3, and 4 from
 journal CSV. Its comparison test uses reconstructed inputs for the January
