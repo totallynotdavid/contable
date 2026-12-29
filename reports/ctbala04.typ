@@ -6,17 +6,17 @@
 }
 #let currency = sys.inputs.at("currency", default: none)
 #if currency != "MN" and currency != "US" { panic("Currency must be MN or US") }
-#let format-table = sys.inputs.at("table", default: none)
+#let format-table = sys.inputs.at("table", default: "10")
 #if format-table != "10" and format-table != "20" { panic("Format must be 10 or 20") }
-#let print-mode = sys.inputs.at("mode", default: none)
+#let print-mode = sys.inputs.at("mode", default: "dos-columnas")
 #if print-mode != "dos-columnas" and print-mode != "continuo" {
   panic("mode must be dos-columnas or continuo")
 }
-#let include-zero = sys.inputs.at("include-zero", default: none)
+#let include-zero = sys.inputs.at("include-zero", default: "N")
 #if include-zero != "S" and include-zero != "N" { panic("include-zero must be S or N") }
-#let include-order = sys.inputs.at("include-order", default: none)
+#let include-order = sys.inputs.at("include-order", default: "N")
 #if include-order != "S" and include-order != "N" { panic("include-order must be S or N") }
-#let page-break-passive = sys.inputs.at("page-break-passive", default: none)
+#let page-break-passive = sys.inputs.at("page-break-passive", default: "N")
 #if page-break-passive != "S" and page-break-passive != "N" {
   panic("page-break-passive must be S or N")
 }

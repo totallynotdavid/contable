@@ -67,6 +67,7 @@ pub fn emitir(
         balances,
         month,
         currency,
+        format_table,
         include_order_accounts,
         &account_map,
         &rubric_map,
@@ -174,6 +175,7 @@ fn load_balances(
     path: &Path,
     month: &str,
     currency: &str,
+    format_table: &str,
     include_order_accounts: bool,
     accounts: &HashMap<String, Account>,
     rubrics: &HashMap<String, Rubric>,
@@ -213,8 +215,12 @@ fn load_balances(
         {
             continue;
         }
-        if account.format_code.is_empty() || !rubrics.contains_key(&account.format_code) {
-            continue;
+        if !rubrics.contains_key(&account.format_code) {
+            return Err(format!(
+                "account {account_code} has no matching rubric in Table {format_table} (code {:?})",
+                account.format_code
+            )
+            .into());
         }
         let total = totals
             .entry((account.kind.clone(), account.format_code.clone()))

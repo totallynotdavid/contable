@@ -26,11 +26,13 @@ comparison with populated legacy output remain unverified.
 
 CTBALA04 maps to General Historico/Ajustado in the recovered SQL menu (row 101)
 and to manual §7.1.2.5, which emits historical, adjustment, and adjusted values
-by rubric for a selected month. The recovered form caption confirms CTBALA04
-(`decompiled.vb:269570–269587`). The exact `ctbala04` route groups supplied
-historical and adjustment CSV amounts by account type and selected rubric;
-tests cover those totals, invalid non-ACM adjustments, and rendered PDF output
-(`tests/ctbala04.rs`). The calculation from legacy CTFACT indices, SQL
+by rubric for a selected month. The recovered CONCAR CB `frmCTBALA04` loader
+and form resource establish the [report defaults](workflows.md) for the CLI
+and PDF. The exact `ctbala04` route groups supplied historical and adjustment
+CSV amounts by account type and selected rubric. The recovered CB handler
+reports unresolved rubrics (`decompiled.vb:271087–271101,271161–271169`). The
+direct regression checks the defaults, overrides, invalid non-ACM adjustments,
+and absent rubrics ([tests/ctbala04.rs](../tests/ctbala04.rs)). CTFACT calculations, SQL
 selection, exact account grouping and printed layout, and comparison with
 populated legacy output remain unverified.
 

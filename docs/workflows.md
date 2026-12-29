@@ -10044,11 +10044,9 @@ Emit the historical and adjusted general balance:
 
 ```sh
 contable ctbala04 periods.csv accounts.csv formats.csv balances.csv \
-  2024-03 MN 10 N N dos-columnas N es > balance-historico.csv
+  2024-03 MN > balance-historico.csv
 typst compile --root / --input data=/path/to/balance-historico.csv \
-  --input month=2024-03 --input currency=MN --input table=10 \
-  --input mode=dos-columnas --input include-zero=N --input include-order=N \
-  --input page-break-passive=N --input language=es \
+  --input month=2024-03 --input currency=MN \
   --input company="Contable S.A.C." \
   --input company_extended="Contable Sociedad Anónima Cerrada" \
   --input use_extended_company=S \
@@ -10071,13 +10069,20 @@ It sums both columns by account type and rubric, then sets `adjusted` to their
 sum. Duplicate account rows for the selected month and currency are rejected.
 Rows for other months or currencies are ignored.
 
-Use `S` or `N` for zero rubrics and order accounts. Choose `dos-columnas` or
-`continuo`; a passive-section page break requires continuous mode. Set the
-language to `es` or `en`. The Typst report uses `company` by default. Set
+The default report uses Table 10, two columns, and Spanish. The default CLI
+omits empty rubrics and order accounts. The PDF adds no forced page break
+before liabilities. To override CLI defaults, follow the currency with the
+table (`10` or `20`), zero rubrics (`S` or `N`), order accounts (`S` or `N`),
+print mode (`dos-columnas` or `continuo`), liability page break (`S` or `N`),
+and language (`es` or `en`).
+Use the Typst inputs `table`, `include-order`, `mode`, `page-break-passive`,
+and `language` for the PDF. The workpaper determines which zero rubrics appear.
+A liability page break requires continuous mode. The Typst report uses
+`company` by default. Set
 `use_extended_company=S` with `company_extended` to print the full legal name;
 pass `N` to use the short name. These values are Typst inputs because the
-workpaper does not carry company settings. Accounts without a matching rubric
-are omitted.
+workpaper does not carry company settings. The command rejects a selected
+balance account if its rubric is absent from the selected table.
 
 The supplied data does not establish how CTFACT indices produce the legacy
 adjustment value. This workpaper therefore consumes historical and adjustment

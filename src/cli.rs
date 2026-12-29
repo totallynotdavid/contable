@@ -211,9 +211,27 @@ fn emitir_ctvari06(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctbala04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
-    let include_zero_rubrics = yes_no(&args[9], "include-zero-rubrics")?;
-    let include_order_accounts = yes_no(&args[10], "include-order-accounts")?;
-    let page_break_passive = yes_no(&args[12], "page-break-passive")?;
+    let (format_table, include_zero, include_order, print_mode, page_break, language) =
+        match args.get(8..) {
+            Some([]) => (
+                "10".into(),
+                false,
+                false,
+                "dos-columnas".into(),
+                false,
+                "es".into(),
+            ),
+            Some([table, zero, order, mode, page, language]) => (
+                table.to_string_lossy(),
+                yes_no(zero, "include-zero-rubrics")?,
+                yes_no(order, "include-order-accounts")?,
+                mode.to_string_lossy(),
+                yes_no(page, "page-break-passive")?,
+                language.to_string_lossy(),
+            ),
+            _ => return Err(format!("usage: {CTBALA04_USAGE}").into()),
+        };
+
     contabilidad::ctbala04::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
@@ -221,12 +239,12 @@ fn emitir_ctbala04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         Path::new(&args[5]),
         &args[6].to_string_lossy(),
         &args[7].to_string_lossy(),
-        &args[8].to_string_lossy(),
-        include_zero_rubrics,
-        include_order_accounts,
-        &args[11].to_string_lossy(),
-        page_break_passive,
-        &args[13].to_string_lossy(),
+        &format_table,
+        include_zero,
+        include_order,
+        &print_mode,
+        page_break,
+        &language,
         io::stdout().lock(),
     )
 }
@@ -5499,6 +5517,7 @@ const CTCUEN01_USAGE: &str =
 const CTCUEN04_USAGE: &str =
     "contable ctcuen04 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END MONTH_START MONTH_END";
 const CTVARI06_USAGE: &str = "contable ctvari06 PERIODS STATES JOURNAL ACCOUNTS RATES YYYY-MM SUBJOURNAL|XX MN|US [COST_CENTERS|-] [--references ANNEXES|- DOCUMENT_TYPES|-]";
+const CTBALA04_USAGE: &str = "contable ctbala04 PERIODS ACCOUNTS FORMATS BALANCES YYYY-MM MN|US [10|20 S|N S|N dos-columnas|continuo S|N es|en]";
 const CTBALA10_USAGE: &str = "contable ctbala10 JOURNAL ACCOUNTS MN|US ACCOUNT_START ACCOUNT_END YYYY-MM_START YYYY-MM_END 0|2|3|4 S|N vertical|horizontal 1|2 TITLE";
 const CTBALA27_USAGE: &str = contabilidad::ctbala27::USAGE;
 const CTBALA14_USAGE: &str = "contable ctbala14 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US [10|20] S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]";
@@ -9405,7 +9424,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ctbala03(&args)
     } else if args.get(1).is_some_and(|command| command == "ctbala27") {
         emitir_ctbala27(&args)
-    } else if args.len() == 14 && args[1] == "ctbala04" {
+    } else if args.get(1).is_some_and(|command| command == "ctbala04") {
         emitir_ctbala04(&args)
     } else if args.get(1).is_some_and(|command| command == "ctbala10") {
         emitir_ctbala10(&args)
@@ -10800,9 +10819,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ctbala03 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 10|20|31 S|N S|N S|N S|N dos-columnas|continuo S|N es|en [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!("       {CTVARI06_USAGE}");
-        eprintln!(
-            "       contable ctbala04 PERIODS ACCOUNTS FORMATS BALANCES YYYY-MM MN|US 10|20 S|N S|N dos-columnas|continuo S|N es|en"
-        );
+        eprintln!("       {CTBALA04_USAGE}");
         eprintln!("       {CTBALA10_USAGE}");
         eprintln!("       {CTGRAF01_USAGE}");
         eprintln!("       {CTPRES11_USAGE}");
