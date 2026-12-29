@@ -74,11 +74,11 @@ impl Fixture {
             self.0.join("formats.csv"),
             concat!(
                 "table,code,name\n",
-                "11,1100,Ingresos operacionales\n",
-                "11,1101,Ventas netas\n",
+                "11,1100,INGRESOS OPERACIONALES:\n",
+                "11,1101,Ventas Netas (Ingresos Operacionales)  -\n",
                 "11,1103,Otros ingresos operacionales\n",
                 "11,1199,Total ingresos brutos\n",
-                "11,1200,Costo de ventas\n",
+                "11,1200,COSTO DE VENTAS:\n",
                 "11,1203,Costo de ventas\n",
                 "11,1204,Otros costos operacionales\n",
                 "11,1299,Total costos operacionales\n",
@@ -86,7 +86,7 @@ impl Fixture {
                 "11,1301F,\"1199,1299\"\n",
                 "11,1409,Gastos de ventas\n",
                 "11,1411,Gastos de administración\n",
-                "11,1412,Resultado por venta de activos\n",
+                "11,1412,Ganancia (Pérdida) por Venta de Activos-\n",
                 "11,1413,Otros ingresos\n",
                 "11,1414,Otros gastos\n",
                 "11,1501,Utilidad operativa\n",
@@ -160,32 +160,33 @@ impl Fixture {
         ])
     }
 
-    fn render(&self, report: &str) -> String {
+    fn render(&self, report: &str, use_catalog: bool) -> String {
         let data = self.0.join("rubrics.csv");
         let pdf = self.0.join("report.pdf");
         let template =
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("reports/ganancias-perdidas-rubros.typ");
-        checked(
-            Command::new("typst")
-                .args(["compile", "--root", "/", "--input"])
-                .arg(format!("data={}", data.display()))
-                .args([
-                    "--input",
-                    "month=2013-05",
-                    "--input",
-                    "currency=MN",
-                    "--input",
-                    "table=11",
-                    "--input",
-                    "columns=mes",
-                    "--input",
-                    &format!("report={report}"),
-                ])
-                .arg(template)
-                .arg(&pdf)
-                .output()
-                .unwrap(),
-        );
+        let mut command = Command::new("typst");
+        command
+            .args(["compile", "--root", "/", "--input"])
+            .arg(format!("data={}", data.display()))
+            .args([
+                "--input",
+                "month=2013-05",
+                "--input",
+                "currency=MN",
+                "--input",
+                "table=11",
+                "--input",
+                "columns=mes",
+                "--input",
+                &format!("report={report}"),
+            ]);
+        if use_catalog {
+            command
+                .arg("--input")
+                .arg(format!("formats={}", self.0.join("formats.csv").display()));
+        }
+        checked(command.arg(template).arg(&pdf).output().unwrap());
         String::from_utf8(checked(
             Command::new("pdftotext")
                 .arg("-layout")
@@ -219,8 +220,25 @@ fn prints_table_11_amounts_from_the_may_2013_example() {
     let workpaper = fixture.rubrics();
     fs::write(fixture.0.join("rubrics.csv"), &workpaper).unwrap();
 
-    let pdf = fixture.render("ctgyp01");
+    let pdf = fixture.render("ctgyp01", true);
     assert!(pdf.contains("Paridad parcial"), "{pdf}");
+
+    let mut remaining_labels = pdf.lines();
+    for label in [
+        "INGRESOS OPERACIONALES:",
+        "Ventas Netas (Ingresos Operacionales)",
+        "COSTO DE VENTAS:",
+        "Ganancia (Pérdida) por Venta de Activos",
+    ] {
+        let row = remaining_labels
+            .find(|line| line.contains(label))
+            .unwrap_or_else(|| panic!("missing or out-of-order label {label}: {pdf}"));
+        if label.ends_with(':') {
+            assert_eq!(row.trim(), label);
+        } else {
+            assert!(!row.contains(&format!("{label}-")), "{row}");
+        }
+    }
 
     let mut remaining_rows = pdf.lines();
     for (code, amount) in [
@@ -243,7 +261,11 @@ fn prints_table_11_amounts_from_the_may_2013_example() {
         assert_eq!(row.split_whitespace().last(), Some(amount), "{row}");
     }
 
-    let raw = fixture.render("rubros");
+    let without_catalog = fixture.render("ctgyp01", false);
+    assert!(!without_catalog.contains("INGRESOS OPERACIONALES:"));
+    assert!(without_catalog.contains("(2,430.70)"));
+
+    let raw = fixture.render("rubros", false);
     assert!(raw.lines().any(|line| {
         line.split_whitespace().next() == Some("1999")
             && line.split_whitespace().last() == Some("-34136.25")

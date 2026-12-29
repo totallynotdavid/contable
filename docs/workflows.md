@@ -10510,11 +10510,13 @@ the `1999F` exception, and formulas such as `1301F = 1199,1299` (pp.46–47).
 
 For the standard CTGYP01 Function report, add
 `--input report=ctgyp01` to the Typst command and select Table 11. This PDF
-shows credit balances as positive and debit balances in parentheses. With
-the recovered Table 11 formulas and a synthetic journal, it reproduces the
-displayed rubric amounts in the manual's May 2013 example (p.213), including
-the 34,136.25 net result. The original account assignments, journal entries,
-and page layout remain unverified.
+shows credit balances as positive and debit balances in parentheses. Pass
+`--input formats=/absolute/path/to/formats.csv` with the catalog used to
+generate the workpaper to print section headings and full rubric names. With
+the recovered Table 11 catalog and a synthetic journal, the PDF reproduces
+the rubric labels and amounts in the manual's May 2013 example (p.213),
+including the 34,136.25 net result. The original account assignments,
+journal entries, and page layout remain unverified.
 
 Emit the historical and adjusted profit and loss report:
 

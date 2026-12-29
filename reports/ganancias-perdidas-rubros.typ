@@ -20,6 +20,39 @@
 #if report == "libro-3.20" and format-table != "11" {
   panic("Form 3.20 is only defined for Function/Table 11")
 }
+#let formats-source = sys.inputs.at("formats", default: none)
+#let catalog = if formats-source == none { (:) } else {
+  if report != "ctgyp01" { panic("The format catalog requires report=ctgyp01") }
+  let formats = csv(formats-source)
+  if formats.len() == 0 { panic("The format catalog is empty") }
+  let headers = formats.first()
+  let table-column = headers.position(value => value == "table")
+  let code-column = headers.position(value => value == "code")
+  let name-column = headers.position(value => value == "name")
+  if (table-column, code-column, name-column).contains(none) {
+    panic("The format catalog requires table, code, and name columns")
+  }
+
+  let names = (:)
+  for row in formats.slice(1) {
+    if row.len() != headers.len() { panic("The format catalog row has the wrong number of columns") }
+    if row.at(table-column).trim() == format-table {
+      let code = row.at(code-column).trim()
+      if not code.ends-with("F") {
+        if code in names { panic("Duplicate Table 11 rubric " + code) }
+        let name = row.at(name-column)
+        // The recovered Table 11 places a print marker in position 40.
+        let label = if name.codepoints().len() == 40 and name.ends-with("-") {
+          name.trim("-", at: end).trim()
+        } else { name.trim() }
+        if label == "" { panic("Missing label for Table 11 rubric " + code) }
+        names.insert(code, label)
+      }
+    }
+  }
+  if names.len() == 0 { panic("The format catalog has no Table 11 rubrics") }
+  names
+}
 #let columns = sys.inputs.at("columns", default: none)
 #if columns != "mes" and columns != "acumulado" and columns != "ambos" {
   panic("Columns must be mes, acumulado, or ambos")
@@ -99,6 +132,26 @@
   let formatted = groups.join(",") + "." + fraction
   if has-credit-balance or magnitude == "0.00" { formatted } else { "(" + formatted + ")" }
 }
+#let rubric-cells(rows) = {
+  if formats-source == none {
+    return rows.map(row => (row.at(5), row.at(6), display-amount(row.at(7)))).flatten()
+  }
+
+  let amounts = (:)
+  for row in rows {
+    let code = row.at(5)
+    if code not in catalog { panic("Missing Table 11 rubric " + code) }
+    if code in amounts { panic("Duplicate workpaper rubric " + code) }
+    amounts.insert(code, row.at(7))
+  }
+  for code in catalog.keys().sorted() {
+    if code.ends-with("00") {
+      (table.cell(colspan: 3, strong(catalog.at(code))),)
+    } else if code in amounts {
+      (code, catalog.at(code), display-amount(amounts.at(code)))
+    }
+  }
+}
 #let render-section(scope) = {
   let section-rows = entries.filter(row => row.at(0) == scope)
   v(8pt)
@@ -116,7 +169,7 @@
         [*#if language == "en" { "Description" } else { "Descripción" }*],
         [*#if language == "en" { "Amount" } else { "Importe" }*],
       ),
-      ..section-rows.map(row => (row.at(5), row.at(6), display-amount(row.at(7)))).flatten(),
+      ..rubric-cells(section-rows),
     )
   }
 }
