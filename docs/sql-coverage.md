@@ -30,8 +30,11 @@ and show Table 10 selected by default (decompiled.vb:58900–58971). The exact
 supports the recovered format, opening-only, ACM, order-account, print-mode,
 and language choices. Its direct CLI regression checks Table 10, Table 20, and
 official Table 31 output, opening-only balances, options, and Typst/PDF
-rendering (tests/ctbala03.rs). SQL filters, legacy calculations and layout, and
-comparison with populated legacy output remain unverified.
+rendering (tests/ctbala03.rs). The PDF honors the recovered date and time
+switch with [caller-supplied text](workflows.md#emit-the-general-balance-by-rubric).
+The January 2013 Form 3.1 example on page 206 of the CB manual gives the
+rubric amounts and totals. SQL filters, legacy calculations and layout, and
+the exact timestamp format remain unverified.
 
 CTBALA04 maps to General Historico/Ajustado in the recovered SQL menu (row 101)
 and to manual §7.1.2.5, which emits historical, adjustment, and adjusted values
