@@ -3049,15 +3049,17 @@ parity remains unverified.
 Emit the bimonetary journal book for a subjournal range:
 
 ```sh
-contable ctdiar01 journal.csv accounts.csv subjournals.csv 00 99 S \
+contable ctdiar01 journal.csv accounts.csv subjournals.csv 00 99 \
   > ctdiar01.csv
 typst compile --root / --input data=/path/to/ctdiar01.csv \
   --input subjournal-start=00 --input subjournal-end=99 \
-  --input voucher-totals=S reports/ctdiar01.typ ctdiar01.pdf
+  reports/ctdiar01.typ ctdiar01.pdf
 ```
 
-The report shows each voucher line in MN and US debit and credit columns. Use
-`S` to add totals by voucher. It accepts `currency,amount` and
+The report shows each voucher line in MN and US debit and credit columns.
+Voucher totals default to `S`, matching the checked option in the Concar CB
+v2.2 manual. To hide totals, pass `N` after the subjournal range and compile
+with `--input voucher-totals=N`. The workpaper accepts `currency,amount` and
 `mn_amount,us_amount` journal schemas. The manual does not specify row order or
 exact print layout; those remain unverified. Rows marked `_deleted=true` are
 omitted.
