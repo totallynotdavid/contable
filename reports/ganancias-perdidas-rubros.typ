@@ -11,8 +11,11 @@
   panic("Table must be 11, 13, 21, or 23")
 }
 #let report = sys.inputs.at("report", default: "rubros")
-#if report != "rubros" and report != "libro-3.20" {
-  panic("Report must be rubros or libro-3.20")
+#if report != "rubros" and report != "ctgyp01" and report != "libro-3.20" {
+  panic("Report must be rubros, ctgyp01, or libro-3.20")
+}
+#if report == "ctgyp01" and format-table != "11" {
+  panic("CTGYP01 rubric presentation is only defined for Function/Table 11")
 }
 #if report == "libro-3.20" and format-table != "11" {
   panic("Form 3.20 is only defined for Function/Table 11")
@@ -64,6 +67,8 @@
   } else {
     "Libro de Inventarios y Balances · Estado de Ganancias y Pérdidas por Función · Formato 3.20"
   }
+} else if report == "ctgyp01" {
+  if language == "en" { "Profit and Loss Statement" } else { "Estado de Ganancias y Pérdidas" }
 } else if language == "en" { "Profit and Loss by Rubric" } else { "Ganancias y Pérdidas por Rubro" }
 #let statement-label = if statement == "funcion" {
   if language == "en" { "Function" } else { "Función" }
@@ -81,6 +86,19 @@
   if language == "en" { "Accumulated through selected month" } else { "Acumulado hasta el mes seleccionado" }
 }
 #let no-rows = if language == "en" { "No rubric rows." } else { "No hay rubros." }
+#let display-amount(amount) = {
+  if report != "ctgyp01" { return amount }
+
+  let has-credit-balance = amount.starts-with("-")
+  let magnitude = if has-credit-balance { amount.slice(1) } else { amount }
+  let (whole, fraction) = magnitude.split(".")
+  let first = calc.rem(whole.len() - 1, 3) + 1
+  let groups = (whole.slice(0, first),) + range(first, whole.len(), step: 3).map(
+    start => whole.slice(start, start + 3),
+  )
+  let formatted = groups.join(",") + "." + fraction
+  if has-credit-balance or magnitude == "0.00" { formatted } else { "(" + formatted + ")" }
+}
 #let render-section(scope) = {
   let section-rows = entries.filter(row => row.at(0) == scope)
   v(8pt)
@@ -98,7 +116,7 @@
         [*#if language == "en" { "Description" } else { "Descripción" }*],
         [*#if language == "en" { "Amount" } else { "Importe" }*],
       ),
-      ..section-rows.map(row => (row.at(5), row.at(6), row.at(7))).flatten(),
+      ..section-rows.map(row => (row.at(5), row.at(6), display-amount(row.at(7)))).flatten(),
     )
   }
 }
@@ -116,6 +134,12 @@
     "Partial parity: the manual identifies this as official Form 3.20 for Function/Table 11; account selection, calculations, official headings, and print layout have not been compared with CONCAR output."
   } else {
     "Paridad parcial: el manual identifica este reporte como formato oficial 3.20 para Función/Tabla 11; selección de cuentas, cálculos, encabezado y diseño oficial aún no se han comparado con una salida CONCAR."
+  }
+} else if report == "ctgyp01" {
+  if language == "en" {
+    "Partial parity: Table 11 amount display was compared with the May 2013 manual example. Original account assignments, journal entries, and page layout remain unverified."
+  } else {
+    "Paridad parcial: la presentación de importes de la Tabla 11 se comparó con el ejemplo de mayo de 2013 del manual. Quedan por verificar las cuentas, los asientos originales y el diseño de página."
   }
 } else if language == "en" {
   "Partial workpaper: it applies same-prefix xx99 subtotals and F rubric formulas to net debit-minus-credit amounts. Subtotal grouping, sign rules, account selection, and exact legacy report parity remain unverified."
