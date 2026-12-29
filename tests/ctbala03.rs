@@ -1,9 +1,12 @@
 use std::{
     fs,
+    io::ErrorKind,
     path::Path,
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicU64, Ordering},
 };
+
+static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
 
 struct Fixture {
     dir: std::path::PathBuf,
@@ -17,15 +20,18 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!(
-            "contable-ctbala03-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&dir).unwrap();
+        let dir = loop {
+            let dir = std::env::temp_dir().join(format!(
+                "contable-ctbala03-{}-{}",
+                std::process::id(),
+                NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed)
+            ));
+            match fs::create_dir(&dir) {
+                Ok(()) => break dir,
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("create CTBALA03 fixture: {error}"),
+            }
+        };
         let fixture = Self {
             periods: dir.join("periods.csv"),
             states: dir.join("states.csv"),
@@ -187,9 +193,12 @@ fn compile_report(
     include_acm: &str,
     include_order: &str,
     page_break: &str,
+    print_date_time: Option<&str>,
+    printed_at: Option<&str>,
     pdf: &Path,
 ) -> Output {
-    Command::new("typst")
+    let mut command = Command::new("typst");
+    command
         .args(["compile", "--root", "/", "--input"])
         .arg(format!("data={}", data.display()))
         .args(["--input", "month=2024-02", "--input", "currency=MN"])
@@ -207,7 +216,18 @@ fn compile_report(
         .arg(format!("include-order={include_order}"))
         .arg("--input")
         .arg(format!("page-break-passive={page_break}"))
-        .args(["--input", "language=es"])
+        .args(["--input", "language=es"]);
+    if let Some(print_date_time) = print_date_time {
+        command
+            .arg("--input")
+            .arg(format!("print-date-time={print_date_time}"));
+        if let Some(printed_at) = printed_at {
+            command
+                .arg("--input")
+                .arg(format!("printed-at={printed_at}"));
+        }
+    }
+    command
         .arg(format!(
             "{}/reports/ctbala03.typ",
             env!("CARGO_MANIFEST_DIR")
@@ -215,6 +235,17 @@ fn compile_report(
         .arg(pdf)
         .output()
         .unwrap()
+}
+
+fn pdf_text(pdf: &Path) -> String {
+    let output = Command::new("pdftotext")
+        .arg("-layout")
+        .arg(pdf)
+        .arg("-")
+        .output()
+        .unwrap();
+    assert_success(&output);
+    String::from_utf8(output.stdout).unwrap()
 }
 
 #[test]
@@ -262,10 +293,13 @@ fn groups_balance_rubrics_and_honors_report_options() {
         "N",
         "N",
         "N",
+        None,
+        None,
         &official_pdf,
     );
     assert_success(&official_render);
     assert!(official_pdf.exists());
+    assert!(!pdf_text(&official_pdf).contains("Fecha y hora:"));
     assert!(complete_csv.contains("partial,2024-02,MN,10,A,1100,Activo corriente,137.00,0.00"));
 
     let without_acm = fixture.emit("10", "N", "N", "N", "N", "dos-columnas", "N");
@@ -285,9 +319,70 @@ fn groups_balance_rubrics_and_honors_report_options() {
     let csv = fixture.dir.join("ctbala03.csv");
     fs::write(&csv, complete_csv).unwrap();
     let pdf = fixture.dir.join("ctbala03.pdf");
-    let rendered = compile_report(&csv, "10", "continuo", "S", "N", "S", "S", "S", &pdf);
+    let rendered = compile_report(
+        &csv,
+        "10",
+        "continuo",
+        "S",
+        "N",
+        "S",
+        "S",
+        "S",
+        Some("S"),
+        Some("2026-12-29 17:45:06"),
+        &pdf,
+    );
     assert_success(&rendered);
     assert!(pdf.exists());
+    let text = pdf_text(&pdf);
+    assert!(text.contains("Fecha y hora: 2026-12-29 17:45:06"));
+    assert!(text.contains("Trabajo parcial"));
+}
+
+#[test]
+fn renders_date_time_for_two_column_and_official_reports_when_selected() {
+    let fixture = Fixture::new();
+    let standard = fixture.emit("10", "N", "N", "N", "N", "dos-columnas", "N");
+    assert_success(&standard);
+    let standard_csv = fixture.dir.join("ctbala03-standard.csv");
+    fs::write(&standard_csv, &standard.stdout).unwrap();
+    let standard_pdf = fixture.dir.join("ctbala03-standard.pdf");
+    let standard_render = compile_report(
+        &standard_csv,
+        "10",
+        "dos-columnas",
+        "N",
+        "N",
+        "N",
+        "N",
+        "N",
+        Some("S"),
+        Some("2026-12-29 08:15:00"),
+        &standard_pdf,
+    );
+    assert_success(&standard_render);
+    assert!(pdf_text(&standard_pdf).contains("Fecha y hora: 2026-12-29 08:15:00"));
+
+    let official = fixture.emit("31", "N", "N", "N", "N", "dos-columnas", "N");
+    assert_success(&official);
+    let official_csv = fixture.dir.join("ctbala03-selected-official.csv");
+    fs::write(&official_csv, &official.stdout).unwrap();
+    let official_pdf = fixture.dir.join("ctbala03-selected-official.pdf");
+    let official_render = compile_report(
+        &official_csv,
+        "31",
+        "dos-columnas",
+        "N",
+        "N",
+        "N",
+        "N",
+        "N",
+        Some("S"),
+        Some("2026-12-29 08:16:00"),
+        &official_pdf,
+    );
+    assert_success(&official_render);
+    assert!(pdf_text(&official_pdf).contains("Fecha y hora: 2026-12-29 08:16:00"));
 }
 
 #[test]
