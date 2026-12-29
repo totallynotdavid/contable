@@ -1220,9 +1220,10 @@ CTDOCU30, CTBALC01, CTBALA07, CTGYP70, and CTFOES02 have SQL-specific
 commands. Separately, CTBALC13, CTBALC14, and CTBALC18 have SQL-specific
 annex/document-detail commands. CTBALC16 has a SQL-specific voucher-detail
 command, and CTBALC17 reads its selected line detail.
-That is 100% by module presence only. These workflows remain partial, CTMOVI02
-SQL parity is unverified, and no populated SQL result has been compared. Module
-presence is not behavioral parity.
+Each of these workflows remains partial. For CTMOVI02, the
+[`consulta-sql` regression](../tests/ctmovi02.rs) matches the visible
+fields of the seeded voucher in the legacy month-00 inquiry with all
+statuses and no document filter.
 
 The recovered SQL `frmCTCONC10` form selects a statement file and offers the
 `Consolidar ITF` checkbox. The `ctconc10 importar` command passes normalized
