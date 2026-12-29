@@ -10934,41 +10934,43 @@ range before emitting output.
 The PDF shows a partial-parity notice because the SQL filter contract and
 populated legacy layout remain unverified.
 
-Emit cumulative balances grouped by two, three, or four leading account digits:
+Emit the CTBALA02 monthly trial balance grouped by title account:
 
 ```sh
 contable ctbala02 periods.csv states.csv journal.csv \
   accounts.csv rates.csv 2024-03 2 MN > balance-2.csv
-typst compile --root . --input data=balance-2.csv --input month=2024-03 \
+typst compile --root . --input data=/balance-2.csv --input month=2024-03 \
   --input digits=2 --input currency=MN --input spacing=1 \
   reports/balance-comprobacion-nivel.typ balance-2.pdf
 ```
 
 Choose `2`, `3`, or `4` for the title-account code width and `MN` or `US` for
-one currency. The `ctbala02` command maps to manual §7.1.1.2. The
-`balance-comprobacion nivel` command remains available for the same report. Both
-commands use cumulative journal totals through a consolidated month. They
-combine debit and credit totals for each account prefix before calculating the
-net balance. Each active prefix must have a matching `X` title account in the
-chart. Append a cost-center CSV after the currency when the journal contains
-centers. Append `--references annexes.csv document-types.csv` when chart
+one currency. The command uses journal totals through a consolidated month.
+It groups entries by account prefix before splitting balances into debit and
+credit sides. The prior balance includes earlier entries and opening vouchers
+from subjournals beginning with `00` in the selected month. All other entries
+in that month contribute to its debit and credit movements. Each active prefix
+must have a matching `X` title account in the chart. Append a cost-center CSV
+after the currency when the journal contains centers. Append
+`--references annexes.csv document-types.csv` when chart
 settings enable those voucher fields; put the center CSV before that option, or
 pass `-` when it is not needed.
 
-The CSV includes the title account, name, digit level, currency, cumulative
-debit and credit, and the net balance split by side. For example:
+The CSV includes cumulative debit and credit, ending balances by side, prior
+balances by side, and debit and credit movements for the month.
 
 ```csv
-account,name,level,currency,debit,credit,debit_balance,credit_balance
-10,Activo,2,MN,100.00,20.00,80.00,0.00
-20,Pasivo,2,MN,0.00,80.00,0.00,80.00
+account,name,level,currency,debit,credit,debit_balance,credit_balance,prior_debit_balance,prior_credit_balance,month_debit,month_credit
+10,Activo,2,MN,100.00,20.00,80.00,0.00,50.00,0.00,50.00,20.00
+20,Pasivo,2,MN,0.00,80.00,0.00,80.00,0.00,50.00,0.00,30.00
 ```
 
 The Typst template accepts `spacing=1` or `spacing=2`; it defaults to `1`, as
 the recovered form does. The two-line option doubles vertical cell padding.
-The manual defines the level, currency, and spacing choices but not subtotal
-rules or exact print layout. Prefix grouping and report layout remain native
-behavior, with legacy parity unverified.
+The monthly PDF shows the prior balances, movements, ending balances, and
+their column totals. SQL selection and legacy pagination remain unverified.
+The `balance-comprobacion nivel` command and its PDF use the cumulative
+columns through `credit_balance`.
 
 Emit the CTBALA08 trial-balance query with its subtotal choices:
 

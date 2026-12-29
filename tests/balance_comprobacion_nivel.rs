@@ -1,12 +1,19 @@
 use std::{
+    fmt::Write as _,
     fs,
+    io::ErrorKind,
     path::{Path, PathBuf},
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 const REPORT_HEADERS: &str =
     "account,name,level,currency,debit,credit,debit_balance,credit_balance\n";
+const MONTHLY_HEADERS: &str = concat!(
+    "account,name,level,currency,debit,credit,debit_balance,credit_balance,",
+    "prior_debit_balance,prior_credit_balance,month_debit,month_credit\n",
+);
+static NEXT_DIRECTORY: AtomicUsize = AtomicUsize::new(0);
 
 struct Fixture {
     dir: PathBuf,
@@ -15,19 +22,23 @@ struct Fixture {
     journal: PathBuf,
     accounts: PathBuf,
     rates: PathBuf,
+    month: &'static str,
 }
 
 impl Fixture {
-    fn new() -> Self {
-        let dir = std::env::temp_dir().join(format!(
-            "contable-balance-level-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        fs::create_dir(&dir).unwrap();
+    fn empty(month: &'static str) -> Self {
+        let dir = loop {
+            let path = std::env::temp_dir().join(format!(
+                "contable-balance-level-{}-{}",
+                std::process::id(),
+                NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed)
+            ));
+            match fs::create_dir(&path) {
+                Ok(()) => break path,
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("could not create {}: {error}", path.display()),
+            }
+        };
         let fixture = Self {
             periods: dir.join("periods.csv"),
             states: dir.join("states.csv"),
@@ -35,8 +46,14 @@ impl Fixture {
             accounts: dir.join("accounts.csv"),
             rates: dir.join("rates.csv"),
             dir,
+            month,
         };
         fs::write(&fixture.periods, "month,status\n").unwrap();
+        fixture
+    }
+
+    fn new() -> Self {
+        let fixture = Self::empty("2024-01");
         fs::write(
             &fixture.accounts,
             concat!(
@@ -80,33 +97,37 @@ impl Fixture {
         )
         .unwrap();
 
-        for voucher in ["000001", "000002"] {
+        fixture.close(&[("01", "000001"), ("01", "000002")]);
+        fixture
+    }
+
+    fn close(&self, vouchers: &[(&str, &str)]) {
+        for &(subjournal, voucher) in vouchers {
             let result = Command::new(env!("CARGO_BIN_EXE_contable"))
                 .args(["comprobantes", "finalizar"])
-                .arg(&fixture.periods)
-                .arg(&fixture.states)
-                .arg(&fixture.journal)
-                .arg(&fixture.accounts)
-                .args(["01", voucher])
+                .arg(&self.periods)
+                .arg(&self.states)
+                .arg(&self.journal)
+                .arg(&self.accounts)
+                .args([subjournal, voucher])
                 .output()
                 .unwrap();
             assert_success(&result);
-            fs::write(&fixture.states, result.stdout).unwrap();
+            fs::write(&self.states, result.stdout).unwrap();
         }
 
         let result = Command::new(env!("CARGO_BIN_EXE_contable"))
             .args(["consolidacion", "definitivo"])
-            .arg(&fixture.periods)
-            .arg(&fixture.states)
-            .arg(&fixture.journal)
-            .arg(&fixture.accounts)
-            .arg(&fixture.rates)
-            .arg("2024-01")
+            .arg(&self.periods)
+            .arg(&self.states)
+            .arg(&self.journal)
+            .arg(&self.accounts)
+            .arg(&self.rates)
+            .arg(self.month)
             .output()
             .unwrap();
         assert_success(&result);
-        fs::write(&fixture.periods, result.stdout).unwrap();
-        fixture
+        fs::write(&self.periods, result.stdout).unwrap();
     }
 
     fn report(&self, level: &str, currency: &str) -> Output {
@@ -117,7 +138,7 @@ impl Fixture {
             .arg(&self.journal)
             .arg(&self.accounts)
             .arg(&self.rates)
-            .args(["2024-01", level, currency])
+            .args([self.month, level, currency])
             .output()
             .unwrap()
     }
@@ -130,7 +151,7 @@ impl Fixture {
             .arg(&self.journal)
             .arg(&self.accounts)
             .arg(&self.rates)
-            .args(["2024-01", level, currency])
+            .args([self.month, level, currency])
             .output()
             .unwrap()
     }
@@ -150,12 +171,21 @@ fn assert_success(result: &Output) {
     );
 }
 
-fn compile(data: &Path, digits: &str, currency: &str, spacing: Option<&str>, pdf: &Path) -> Output {
+fn compile(
+    data: &Path,
+    month: &str,
+    digits: &str,
+    currency: &str,
+    spacing: Option<&str>,
+    pdf: &Path,
+) -> Output {
     let mut command = Command::new("typst");
     command
         .args(["compile", "--root", "/", "--input"])
         .arg(format!("data={}", data.display()))
-        .args(["--input", "month=2024-01", "--input"])
+        .arg("--input")
+        .arg(format!("month={month}"))
+        .arg("--input")
         .arg(format!("digits={digits}"))
         .args(["--input"])
         .arg(format!("currency={currency}"));
@@ -257,7 +287,7 @@ fn renders_grouped_balance_with_typst() {
     let data = fixture.dir.join("balance-level.csv");
     let pdf = fixture.dir.join("balance-level.pdf");
     fs::write(&data, result.stdout).unwrap();
-    let compiled = compile(&data, "2", "MN", None, &pdf);
+    let compiled = compile(&data, fixture.month, "2", "MN", None, &pdf);
     assert_success(&compiled);
     if available("pdftotext", &["-v"]) {
         let text = Command::new("pdftotext")
@@ -293,22 +323,22 @@ fn ctbala02_exact_route_emits_grouped_balances_and_uses_the_form_spacing_default
         (
             "2",
             concat!(
-                "10,Activo,2,MN,100.00,20.00,80.00,0.00\n",
-                "20,Pasivo,2,MN,0.00,80.00,0.00,80.00\n",
+                "10,Activo,2,MN,100.00,20.00,80.00,0.00,0.00,0.00,100.00,20.00\n",
+                "20,Pasivo,2,MN,0.00,80.00,0.00,80.00,0.00,0.00,0.00,80.00\n",
             ),
         ),
         (
             "3",
             concat!(
-                "101,Efectivo,3,MN,100.00,20.00,80.00,0.00\n",
-                "201,Pasivo corriente,3,MN,0.00,80.00,0.00,80.00\n",
+                "101,Efectivo,3,MN,100.00,20.00,80.00,0.00,0.00,0.00,100.00,20.00\n",
+                "201,Pasivo corriente,3,MN,0.00,80.00,0.00,80.00,0.00,0.00,0.00,80.00\n",
             ),
         ),
         (
             "4",
             concat!(
-                "1010,Caja chica,4,MN,100.00,20.00,80.00,0.00\n",
-                "2010,Cuentas por pagar,4,MN,0.00,80.00,0.00,80.00\n",
+                "1010,Caja chica,4,MN,100.00,20.00,80.00,0.00,0.00,0.00,100.00,20.00\n",
+                "2010,Cuentas por pagar,4,MN,0.00,80.00,0.00,80.00,0.00,0.00,0.00,80.00\n",
             ),
         ),
     ] {
@@ -316,7 +346,7 @@ fn ctbala02_exact_route_emits_grouped_balances_and_uses_the_form_spacing_default
         assert_success(&result);
         assert_eq!(
             String::from_utf8(result.stdout).unwrap(),
-            format!("{REPORT_HEADERS}{expected}")
+            format!("{MONTHLY_HEADERS}{expected}")
         );
     }
 
@@ -324,10 +354,12 @@ fn ctbala02_exact_route_emits_grouped_balances_and_uses_the_form_spacing_default
     assert_success(&us);
     assert_eq!(
         String::from_utf8(us.stdout).unwrap(),
-        concat!(
-            "account,name,level,currency,debit,credit,debit_balance,credit_balance\n",
-            "10,Activo,2,US,5.00,0.00,5.00,0.00\n",
-            "20,Pasivo,2,US,0.00,5.00,0.00,5.00\n",
+        format!(
+            "{MONTHLY_HEADERS}{}",
+            concat!(
+                "10,Activo,2,US,5.00,0.00,5.00,0.00,0.00,0.00,5.00,0.00\n",
+                "20,Pasivo,2,US,0.00,5.00,0.00,5.00,0.00,0.00,0.00,5.00\n",
+            )
         )
     );
 
@@ -335,7 +367,7 @@ fn ctbala02_exact_route_emits_grouped_balances_and_uses_the_form_spacing_default
     fs::write(&data, fixture.ctbala02_report("2", "MN").stdout).unwrap();
     for (spacing, input) in [("one-line default", None), ("two-line", Some("2"))] {
         let pdf = fixture.dir.join(format!("ctbala02-{spacing}.pdf"));
-        let compiled = compile(&data, "2", "MN", input, &pdf);
+        let compiled = compile(&data, fixture.month, "2", "MN", input, &pdf);
         assert_success(&compiled);
         let text = pdf_text(&pdf);
         for expected in [
@@ -364,4 +396,122 @@ fn ctbala02_exact_route_emits_grouped_balances_and_uses_the_form_spacing_default
             path.display()
         );
     }
+}
+
+#[test]
+fn ctbala02_matches_the_january_trial_balance_in_the_concar_manual() {
+    // Concar CB v2.2, page 200. Reconstruct vouchers from the printed
+    // opening balances and monthly movements. Blanks in the report are zero.
+    let printed_rows = [
+        (
+            "10",
+            ["15800.00", "0.00", "0.00", "0.00", "15800.00", "0.00"],
+        ),
+        ("12", ["2627.20", "0.00", "0.00", "0.00", "2627.20", "0.00"]),
+        ("20", ["2400.00", "0.00", "0.00", "0.00", "2400.00", "0.00"]),
+        ("33", ["7160.00", "0.00", "0.00", "0.00", "7160.00", "0.00"]),
+        ("39", ["0.00", "1099.17", "0.00", "0.00", "0.00", "1099.17"]),
+        (
+            "40",
+            ["0.00", "2332.00", "198.00", "0.00", "0.00", "2134.00"],
+        ),
+        ("41", ["0.00", "750.00", "0.00", "0.00", "0.00", "750.00"]),
+        (
+            "42",
+            ["0.00", "2835.80", "0.00", "1298.00", "0.00", "4133.80"],
+        ),
+        (
+            "50",
+            ["0.00", "15000.00", "0.00", "0.00", "0.00", "15000.00"],
+        ),
+        ("59", ["0.00", "5970.23", "0.00", "0.00", "0.00", "5970.23"]),
+        ("63", ["0.00", "0.00", "1100.00", "0.00", "1100.00", "0.00"]),
+        ("79", ["0.00", "0.00", "0.00", "1100.00", "0.00", "1100.00"]),
+        ("91", ["0.00", "0.00", "700.00", "0.00", "700.00", "0.00"]),
+        ("94", ["0.00", "0.00", "200.00", "0.00", "200.00", "0.00"]),
+        ("95", ["0.00", "0.00", "200.00", "0.00", "200.00", "0.00"]),
+    ];
+    let fixture = Fixture::empty("2013-01");
+    let mut accounts = String::from("code,name,type\n");
+    let mut journal = String::from("date,subjournal,voucher,currency,account,side,amount\n");
+    for (title, [prior_debit, prior_credit, debit, credit, ..]) in printed_rows {
+        let account = format!("{title}0001");
+        writeln!(
+            accounts,
+            "{title},Título {title},X\n{account},Cuenta {account},A"
+        )
+        .unwrap();
+        for (date, subjournal, side, amount) in [
+            ("2013-01-01", "00", "D", prior_debit),
+            ("2013-01-01", "00", "H", prior_credit),
+            ("2013-01-31", "01", "D", debit),
+            ("2013-01-31", "01", "H", credit),
+        ] {
+            if amount != "0.00" {
+                writeln!(
+                    journal,
+                    "{date},{subjournal},000001,MN,{account},{side},{amount}"
+                )
+                .unwrap();
+            }
+        }
+    }
+    fs::write(&fixture.accounts, accounts).unwrap();
+    fs::write(&fixture.journal, &journal).unwrap();
+    fs::write(
+        &fixture.rates,
+        "date,currency,buy,sell\n2013-01-01,US,2.50,2.60\n",
+    )
+    .unwrap();
+    fs::write(
+        &fixture.states,
+        "date,subjournal,voucher,status,finalized_hash\n2013-01-01,00,000001,P,\n2013-01-31,01,000001,P,\n",
+    )
+    .unwrap();
+    fixture.close(&[("00", "000001"), ("01", "000001")]);
+
+    let result = fixture.ctbala02_report("2", "MN");
+    assert_success(&result);
+    let mut reader = csv::Reader::from_reader(result.stdout.as_slice());
+    let headers = reader.headers().unwrap().clone();
+    let amounts = [
+        "prior_debit_balance",
+        "prior_credit_balance",
+        "month_debit",
+        "month_credit",
+        "debit_balance",
+        "credit_balance",
+    ];
+    let columns = amounts.map(|name| headers.iter().position(|header| header == name).unwrap());
+    let rows = reader.records().collect::<Result<Vec<_>, _>>().unwrap();
+    assert_eq!(rows.len(), printed_rows.len());
+    for (row, (title, expected)) in rows.iter().zip(printed_rows) {
+        assert_eq!(&row[0], title);
+        assert_eq!(columns.map(|column| &row[column]), expected, "{title}");
+    }
+    assert_eq!(fs::read_to_string(&fixture.journal).unwrap(), journal);
+
+    let data = fixture.dir.join("manual-balance.csv");
+    let pdf = fixture.dir.join("manual-balance.pdf");
+    fs::write(&data, result.stdout).unwrap();
+    assert_success(&compile(&data, fixture.month, "2", "MN", None, &pdf));
+    let text = pdf_text(&pdf);
+    for expected in [
+        "Saldo anterior",
+        "Movimiento del mes",
+        "Saldo actual",
+        "Paridad parcial",
+    ] {
+        assert!(text.contains(expected), "{text}");
+    }
+    let footer = text
+        .lines()
+        .find(|line| line.trim_start().starts_with("Total"))
+        .unwrap();
+    assert_eq!(
+        footer.split_whitespace().collect::<Vec<_>>(),
+        [
+            "Total", "27987.20", "27987.20", "2398.00", "2398.00", "30187.20", "30187.20"
+        ],
+    );
 }

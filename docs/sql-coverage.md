@@ -5,13 +5,12 @@ in [`sql-coverage.csv`](sql-coverage.csv) contains 223 unique module IDs. Of the
 402 unique IDs in the recovered SQL menu, 203 (50.5%) are indexed and 199 remain
 unassessed; 20 other indexed IDs are absent from that menu snapshot.
 
-CTBALA02 maps to manual §7.1.1.2, which emits trial-balance totals at account
-title levels 2, 3, and 4. The exact `ctbala02` route supports those levels and
-MN or US output through the shared balance calculation. Its direct CLI test
-checks all three levels, both currencies, the form's spacing default, and PDF
-text. The recovered SQL menu has only a generic `frmMENU` entry, so its query
-filters and exact legacy layout remain unverified. The route reads journal CSV;
-no populated legacy comparison is available.
+CTBALA02 emits the monthly trial balance at title levels 2, 3, and 4 from
+journal CSV. Its comparison test uses reconstructed inputs for the January
+2013 two-digit soles report on page 200 of the Concar CB v2.2 manual. The test
+matches all 15 rows across six amount columns and the printed totals. The
+recovered SQL menu has a generic `frmMENU` entry. SQL selection and exact
+legacy pagination remain unverified.
 
 CTBALA03 maps to General in the recovered SQL menu (row 96) and to manual
 §7.1.2.1, which emits the cumulative general balance in official, standard, or
