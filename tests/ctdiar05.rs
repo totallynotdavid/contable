@@ -1,21 +1,26 @@
 use std::{
     fs,
+    io::ErrorKind,
     path::{Path, PathBuf},
     process::{Command, Output},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
+static NEXT_DIRECTORY: AtomicUsize = AtomicUsize::new(0);
+
 fn temp_dir() -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "contable-ctdiar05-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
-    ));
-    fs::create_dir(&path).unwrap();
-    path
+    loop {
+        let path = std::env::temp_dir().join(format!(
+            "contable-ctdiar05-{}-{}",
+            std::process::id(),
+            NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::create_dir(&path) {
+            Ok(()) => return path,
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("could not create {}: {error}", path.display()),
+        }
+    }
 }
 
 fn write_dataset(dir: &Path) {
