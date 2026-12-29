@@ -64,6 +64,11 @@
 } else {
   if kind == "A" { "Activo" } else if kind == "P" { "Pasivo y patrimonio" } else { "Cuentas de orden" }
 }
+#let total-label(kind) = if language == "en" {
+  if kind == "A" { "TOTAL ASSETS" } else { "TOTAL LIABILITIES AND EQUITY" }
+} else {
+  if kind == "A" { "TOTAL ACTIVOS" } else { "TOTAL PASIVOS Y PATRIMONIO NETO" }
+}
 #let render-section(kind) = {
   let section-rows = entries.filter(row => row.at(4) == kind)
   align(left)[*#label(kind)*]
@@ -86,6 +91,12 @@
       ..section-rows.map(row => (
         row.at(5), row.at(6), row.at(7), row.at(8), row.at(9),
       )).flatten(),
+      ..if kind != "O" {
+        (table.hline(stroke: 0.5pt), table.cell(colspan: 2, strong(total-label(kind)))) + (7, 8, 9).map(column => {
+          let total = section-rows.fold(decimal("0.00"), (sum, row) => sum + decimal(row.at(column)))
+          strong(str(total))
+        })
+      } else { () },
     )
   }
 }
