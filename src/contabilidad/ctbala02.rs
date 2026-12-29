@@ -32,6 +32,7 @@ pub fn emitir(
         cost_centers,
         annexes,
         document_types,
+        true,
         out,
     )
 }

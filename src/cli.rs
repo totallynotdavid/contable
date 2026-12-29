@@ -4642,20 +4642,19 @@ fn emitir_balance_comprobacion_nivel(
     };
     let annexes = references.and_then(|index| optional_path(args, index + 1));
     let document_types = references.and_then(|index| optional_path(args, index + 2));
-    contabilidad::ctbala02::emitir(
+    contabilidad::balance_comprobacion::emitir_por_nivel(
         Path::new(&args[3]),
         Path::new(&args[4]),
         Path::new(&args[5]),
         Path::new(&args[6]),
         Path::new(&args[7]),
+        &args[8].to_string_lossy(),
+        &args[9].to_string_lossy(),
+        &args[10].to_string_lossy(),
         cost_centers,
         annexes,
         document_types,
-        contabilidad::ctbala02::Selection {
-            month: &args[8].to_string_lossy(),
-            level: &args[9].to_string_lossy(),
-            currency: &args[10].to_string_lossy(),
-        },
+        false,
         io::stdout().lock(),
     )
 }

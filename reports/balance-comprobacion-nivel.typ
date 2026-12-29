@@ -33,6 +33,27 @@
 #let credit = index("credit")
 #let debit-balance = index("debit_balance")
 #let credit-balance = index("credit_balance")
+#let monthly-fields = ("prior_debit_balance", "prior_credit_balance", "month_debit", "month_credit")
+#let monthly = monthly-fields.any(field => field in headings)
+#let amount-width = if monthly { 1.05in } else { 1.3in }
+#let amount-columns = if monthly {
+  monthly-fields.map(index) + (debit-balance, credit-balance)
+} else {
+  (debit, credit, debit-balance, credit-balance)
+}
+#let amount-headings = if monthly {
+  ([*Deudor*], [*Acreedor*], [*Debe*], [*Haber*], [*Deudor*], [*Acreedor*])
+} else {
+  ([*Debe*], [*Haber*], [*Saldo debe*], [*Saldo haber*])
+}
+#let amount-groups = if monthly {
+  (
+    table.cell(colspan: 3)[],
+    table.cell(colspan: 2, align: center)[*Saldo anterior*],
+    table.cell(colspan: 2, align: center)[*Movimiento del mes*],
+    table.cell(colspan: 2, align: center)[*Saldo actual*],
+  )
+} else { () }
 #let amount-pattern = regex("^-?[0-9]+\\.[0-9]{2}$")
 #let entries = rows.slice(1).map(row => {
   if row.len() != headings.len() { panic("CSV row has the wrong number of columns") }
@@ -42,7 +63,7 @@
   if row.at(account).len() != digit-count or row.at(name) == "" {
     panic("CSV row has an invalid title account")
   }
-  for value in (row.at(debit), row.at(credit), row.at(debit-balance), row.at(credit-balance)) {
+  for value in amount-columns.map(column => row.at(column)) {
     if value.match(amount-pattern) == none { panic("Invalid amount " + value) }
   }
   row
@@ -53,30 +74,37 @@
 #align(center)[#text(size: 15pt, weight: "bold")[Balance de comprobación por nivel]]
 #align(center)[Período consolidado: #month · #digits dígitos · #currency · Espaciado: #spacing]
 #v(8pt)
-#text(size: 7pt, fill: gray)[
-  Paridad parcial: no están verificados la agrupación heredada ni el diseño de impresión.
-]
+#let parity-limit = if monthly {
+  "quedan por verificar la selección SQL y la paginación heredada."
+} else {
+  "no están verificados la agrupación heredada ni el diseño de impresión."
+}
+#text(size: 7pt, fill: gray)[Paridad parcial: #parity-limit]
 #v(6pt)
 #if entries.len() == 0 {
   align(center)[No hay movimientos para el período y la moneda indicados.]
 } else {
   table(
-    columns: (0.8in, 2fr, 0.5in, 1.3in, 1.3in, 1.3in, 1.3in),
-    align: (left, left, center, right, right, right, right),
+    columns: (0.8in, 2fr, 0.5in) + (amount-width,) * amount-columns.len(),
+    align: (left, left, center) + (right,) * amount-columns.len(),
     stroke: none,
     inset: (x: 4pt, y: vertical-inset),
     table.header(
       repeat: true,
-      [*Cuenta*], [*Descripción*], [*Moneda*], [*Debe*], [*Haber*], [*Saldo debe*], [*Saldo haber*],
+      ..amount-groups,
+      [*Cuenta*], [*Descripción*], [*Moneda*], ..amount-headings,
     ),
     ..entries.map(row => (
       row.at(account),
       row.at(name),
       row.at(row-currency),
-      row.at(debit),
-      row.at(credit),
-      row.at(debit-balance),
-      row.at(credit-balance),
+      ..amount-columns.map(column => row.at(column)),
     )).flatten(),
+    ..if monthly {
+      (table.cell(colspan: 3)[*Total*],) + amount-columns.map(column => {
+        let total = entries.fold(decimal("0.00"), (sum, row) => sum + decimal(row.at(column)))
+        strong(str(total))
+      })
+    } else { () },
   )
 }

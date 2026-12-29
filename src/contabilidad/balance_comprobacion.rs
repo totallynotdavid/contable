@@ -68,7 +68,7 @@ pub fn emitir(
         annexes,
         document_types,
     )?;
-    let totals = acumular(&journal_data, month)?;
+    let totals = acumular(&journal_data, month, false)?;
     escribir(totals, &account_names, &account_settings, filters, out)
 }
 
@@ -127,7 +127,7 @@ pub(crate) fn emitir_monedas_diario(
     let account_data = fs::read(accounts)?;
     let account_settings = plan_de_cuentas::load_account_settings(&account_data)?;
     let account_names = account_names(&account_data)?;
-    let totals = acumular(&journal_data, month)?;
+    let totals = acumular(&journal_data, month, false)?;
     let mut detail = Vec::new();
     escribir(
         totals,
@@ -292,6 +292,7 @@ pub fn emitir_por_nivel(
     cost_centers: Option<&Path>,
     annexes: Option<&Path>,
     document_types: Option<&Path>,
+    include_month_activity: bool,
     out: impl Write,
 ) -> Result<(), Box<dyn Error>> {
     let digits = match level {
@@ -304,52 +305,31 @@ pub fn emitir_por_nivel(
         return Err("currency must be MN or US".into());
     }
 
-    let mut detail = Vec::new();
-    emitir(
+    let cutoff = MesContable::parse(month)?;
+    periodos::validar_consolidado_mes(periods, cutoff)?;
+    consolidacion::verificar_meses_hasta_mes(
         periods,
         states,
         journal,
         accounts,
         rates,
-        month,
-        Filters {
-            currency: Some(currency),
-            ..Filters::default()
-        },
+        cutoff,
         cost_centers,
         annexes,
         document_types,
-        &mut detail,
     )?;
 
+    let journal_data = fs::read(journal)?;
     let account_data = fs::read(accounts)?;
     let names = account_names(&account_data)?;
     let settings = plan_de_cuentas::load_account_settings(&account_data)?;
-    let mut reader = csv::Reader::from_reader(detail.as_slice());
-    let headers = reader.headers()?.clone();
-    let account = column(&headers, "account")?;
-    let row_currency = column(&headers, "currency")?;
-    let debit = column(&headers, "debit")?;
-    let credit = column(&headers, "credit")?;
-    let mut groups: BTreeMap<String, GroupTotals> = BTreeMap::new();
-    for row in reader.records() {
-        let row = row?;
-        let code = &row[account];
-        let title = code.get(..digits).ok_or_else(|| {
-            format!("account {code} is shorter than the {digits}-digit balance level")
-        })?;
-        let group = groups.entry(title.to_owned()).or_default();
-        group
-            .add_amounts(cents(&row[debit])?, cents(&row[credit])?)
-            .ok_or("balance total overflow")?;
-        if &row[row_currency] != currency {
-            return Err("balance currency filter returned an unexpected currency".into());
-        }
-    }
+    let cumulative = agrupar_por_nivel(acumular(&journal_data, cutoff, false)?, digits, currency)?;
+    let movements = include_month_activity
+        .then(|| agrupar_por_nivel(acumular(&journal_data, cutoff, true)?, digits, currency))
+        .transpose()?;
 
-    let level = level.to_owned();
     let mut writer = csv::Writer::from_writer(out);
-    writer.write_record([
+    let mut headers = vec![
         "account",
         "name",
         "level",
@@ -358,8 +338,17 @@ pub fn emitir_por_nivel(
         "credit",
         "debit_balance",
         "credit_balance",
-    ])?;
-    for (code, totals) in groups {
+    ];
+    if include_month_activity {
+        headers.extend([
+            "prior_debit_balance",
+            "prior_credit_balance",
+            "month_debit",
+            "month_credit",
+        ]);
+    }
+    writer.write_record(headers)?;
+    for (code, totals) in cumulative {
         if !settings.get(&code).is_some_and(|account| {
             account.kind == crate::contabilidad::plan_de_cuentas::TipoCuenta::X
         }) {
@@ -371,30 +360,75 @@ pub fn emitir_por_nivel(
         let balances = totals
             .side_balances()
             .ok_or("balance difference overflow")?;
-        writer.write_record([
+        let mut row = csv::StringRecord::from(vec![
             code.as_str(),
             name,
-            level.as_str(),
+            level,
             currency,
             &money(totals.debit),
             &money(totals.credit),
             &money(balances.debit),
             &money(balances.credit),
-        ])?;
+        ]);
+        if let Some(movements) = &movements {
+            let movement = movements.get(&code).copied().unwrap_or_default();
+            let prior = Totals {
+                debit: totals
+                    .debit
+                    .checked_sub(movement.debit)
+                    .ok_or("prior debit overflow")?,
+                credit: totals
+                    .credit
+                    .checked_sub(movement.credit)
+                    .ok_or("prior credit overflow")?,
+            }
+            .side_balances()
+            .ok_or("prior balance difference overflow")?;
+            for amount in [prior.debit, prior.credit, movement.debit, movement.credit] {
+                row.push_field(&money(amount));
+            }
+        }
+        writer.write_record(&row)?;
     }
     writer.flush()?;
     Ok(())
 }
 
+fn agrupar_por_nivel(
+    totals: BTreeMap<(String, String), Totals>,
+    digits: usize,
+    currency: &str,
+) -> Result<BTreeMap<String, GroupTotals>, Box<dyn Error>> {
+    let mut groups = BTreeMap::<String, GroupTotals>::new();
+    for ((code, row_currency), totals) in totals {
+        if row_currency != currency {
+            continue;
+        }
+        let title = code.get(..digits).ok_or_else(|| {
+            format!("account {code} is shorter than the {digits}-digit balance level")
+        })?;
+        groups
+            .entry(title.to_owned())
+            .or_default()
+            .add_amounts(totals.debit, totals.credit)
+            .ok_or("balance total overflow")?;
+    }
+    Ok(groups)
+}
+
 fn acumular(
     journal_data: &[u8],
     cutoff: MesContable,
+    month_activity_only: bool,
 ) -> Result<BTreeMap<(String, String), Totals>, Box<dyn Error>> {
     let mut reader = csv::Reader::from_reader(journal_data);
     let headers = reader.headers()?.clone();
     let date = column(&headers, "date")?;
     let account = column(&headers, "account")?;
     let side = column(&headers, "side")?;
+    let subjournal = month_activity_only
+        .then(|| column(&headers, "subjournal"))
+        .transpose()?;
     let amounts = JournalAmounts::from_headers(&headers)?;
     let deleted_column = headers.iter().position(|header| header == "_deleted");
     let mut totals: BTreeMap<(String, String), Totals> = BTreeMap::new();
@@ -409,7 +443,10 @@ fn acumular(
         let row_month = row[date]
             .get(..7)
             .ok_or("journal date must use YYYY-MM-DD")?;
-        if MesContable::parse(row_month)? > cutoff {
+        let row_month = MesContable::parse(row_month)?;
+        if row_month > cutoff
+            || subjournal.is_some_and(|index| row_month != cutoff || row[index].starts_with("00"))
+        {
             continue;
         }
         let account_code = row[account].to_owned();
