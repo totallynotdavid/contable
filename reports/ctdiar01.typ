@@ -2,7 +2,7 @@
 #if source == none or source == "" { panic("Provide --input data=/path/to/workpaper.csv") }
 #let subjournal-start = sys.inputs.at("subjournal-start", default: none)
 #let subjournal-end = sys.inputs.at("subjournal-end", default: none)
-#let voucher-totals = sys.inputs.at("voucher-totals", default: none)
+#let voucher-totals = sys.inputs.at("voucher-totals", default: "S")
 #if subjournal-start == none or subjournal-end == none { panic("Select a subjournal range") }
 #if voucher-totals != "S" and voucher-totals != "N" { panic("Voucher totals must be S or N") }
 #let selection = (subjournal-start, subjournal-end, voucher-totals)

@@ -3476,6 +3476,7 @@ fn emitir_ctcpl557(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
 }
 
 fn emitir_ctdiar01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    let voucher_totals = args.get(7).map(|value| value.to_string_lossy());
     contabilidad::ctdiar01::emitir(
         Path::new(&args[2]),
         Path::new(&args[3]),
@@ -3483,7 +3484,7 @@ fn emitir_ctdiar01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error
         contabilidad::ctdiar01::Selection {
             subjournal_start: &args[5].to_string_lossy(),
             subjournal_end: &args[6].to_string_lossy(),
-            voucher_totals: &args[7].to_string_lossy(),
+            voucher_totals: voucher_totals.as_deref().unwrap_or("S"),
         },
         io::stdout().lock(),
     )
@@ -9759,7 +9760,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         emitir_ctplec61(&args)
     } else if args.len() == 13 && args[1] == "ctple61" {
         emitir_ctple61(&args)
-    } else if args.len() == 8 && args[1] == "ctdiar01" {
+    } else if matches!(args.len(), 7 | 8) && args[1] == "ctdiar01" {
         emitir_ctdiar01(&args)
     } else if matches!(args.len(), 14 | 17) && args[1] == "ctcost09" {
         emitir_ctcost09(&args)
@@ -11336,7 +11337,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!(
             "       contable ctcpl557 JOURNAL ACCOUNTS SUBJOURNALS PERIODS STATES|- MN|US principal|movimientos S|N S|N S|N S|N all|empty|none all|empty|none"
         );
-        eprintln!("       contable ctdiar01 JOURNAL ACCOUNTS SUBJOURNALS START END S|N");
+        eprintln!("       contable ctdiar01 JOURNAL ACCOUNTS SUBJOURNALS START END [S|N]");
         eprintln!(
             "       contable ctcost09 PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS COST_CENTERS YYYY-MM MN|US CENTER_START CENTER_END mensual|acumulado [--references ANNEXES DOCUMENT_TYPES]"
         );
