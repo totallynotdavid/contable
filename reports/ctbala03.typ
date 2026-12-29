@@ -58,6 +58,34 @@
 )
 #if headings != expected-headings { panic("CSV columns do not match the CTBALA03 report") }
 #let amount-pattern = regex("^-?[0-9]+[.][0-9]{2}$")
+#let amount-cents(amount) = {
+  let parts = amount.split(".")
+  let whole = parts.first().replace("-", "")
+  let sign = if parts.first().starts-with("-") { -1 } else { 1 }
+  sign * (int(whole) * 100 + int(parts.at(1)))
+}
+#let grouped-digits(digits) = {
+  let groups = ()
+  let remaining = digits
+  while remaining.len() > 3 {
+    groups.insert(0, remaining.slice(remaining.len() - 3))
+    remaining = remaining.slice(0, remaining.len() - 3)
+  }
+  groups.insert(0, remaining)
+  groups.join(",")
+}
+#let format-net-amount(row) = {
+  let debit = amount-cents(row.at(7))
+  let credit = amount-cents(row.at(8))
+  let net = if row.at(4) == "A" { debit - credit } else { credit - debit }
+  let negative = net < 0
+  let absolute = if negative { -net } else { net }
+  let whole = calc.div-euclid(absolute, 100)
+  let cents-part = calc.rem(absolute, 100)
+  let fraction = if cents-part < 10 { "0" + str(cents-part) } else { str(cents-part) }
+  let value = grouped-digits(str(whole)) + "." + fraction
+  if negative { "(" + value + ")" } else { value }
+}
 #let entries = rows.slice(1).map(row => {
   if row.len() != headings.len() { panic("CSV row has the wrong number of columns") }
   if row.at(0) != "partial" { panic("CTBALA03 scope must be partial") }
@@ -84,18 +112,45 @@
   if section-rows.len() == 0 {
     align(center)[#if language == "en" { "No rubrics for this section." } else { "No hay rubros para esta sección." }]
   } else {
-    table(
-      columns: (0.7in, 1.6fr, 0.9fr, 0.9fr),
-      align: (left, left, right, right),
-      stroke: none,
-      inset: (x: 3pt, y: 3pt),
-      table.header(repeat: true,
+    let official-net = format-table == "31" and kind != "O"
+    let official-columns = if official-net {
+      (0.7in, 1.6fr, 1fr)
+    } else {
+      (0.7in, 1.6fr, 0.9fr, 0.9fr)
+    }
+    let official-align = if official-net {
+      (left, left, right)
+    } else {
+      (left, left, right, right)
+    }
+    let official-header = if official-net {
+      (
+        [*#if language == "en" { "Rubric" } else { "Rubro" }*],
+        [*#if language == "en" { "Description" } else { "Descripción" }*],
+        [*#if language == "en" { "Amount" } else { "Importe" }*],
+      )
+    } else {
+      (
         [*#if language == "en" { "Rubric" } else { "Rubro" }*],
         [*#if language == "en" { "Description" } else { "Descripción" }*],
         [*#if language == "en" { "Debit" } else { "Debe" }*],
         [*#if language == "en" { "Credit" } else { "Haber" }*],
+      )
+    }
+    let official-cells = section-rows.map(row => if official-net {
+      (row.at(5), row.at(6), format-net-amount(row))
+    } else {
+      (row.at(5), row.at(6), row.at(7), row.at(8))
+    }).flatten()
+    table(
+      columns: official-columns,
+      align: official-align,
+      stroke: none,
+      inset: (x: 3pt, y: 3pt),
+      table.header(repeat: true,
+        ..official-header,
       ),
-      ..section-rows.map(row => (row.at(5), row.at(6), row.at(7), row.at(8))).flatten(),
+      ..official-cells,
     )
   }
 }
@@ -134,8 +189,8 @@
 }
 #v(8pt)
 #let parity-note = if language == "en" {
-  "Partial workpaper: rubric balances are aggregated from the journal. Opening-only uses January subjournal 00; its order-account interaction is unverified. The title choices follow the recovered form. Notes, the exact legacy date/time text and format, rubric formulas, official 3.1 layout, and legacy arithmetic and layout are not verified."
+  "Partial workpaper: rubric balances are aggregated from the journal. Official 3.1 prints assets as debit minus credit and liabilities/equity as credit minus debit, with negative amounts in parentheses. Opening-only uses January subjournal 00; its order-account interaction is unverified. The title choices follow the recovered form. Notes, the exact legacy date/time text and format, and legacy layout remain unverified."
 } else {
-  "Trabajo parcial: los saldos por rubro se agrupan desde el diario. Solo apertura usa el subdiario 00 de enero; su interacción con cuentas de orden no está verificada. Las opciones de título siguen el formulario recuperado. Notas, el texto y formato legacy exactos de fecha/hora, fórmulas de rubro, formato oficial 3.1 y paridad aritmética y de presentación no están verificados."
+  "Trabajo parcial: los saldos por rubro se agrupan desde el diario. El Formato oficial 3.1 presenta activos como debe menos haber y pasivo/patrimonio como haber menos debe, con importes negativos entre paréntesis. Solo apertura usa el subdiario 00 de enero; su interacción con cuentas de orden no está verificada. Las opciones de título siguen el formulario recuperado. Las notas, el texto y formato legacy exactos de fecha/hora y la presentación legacy aún no están verificados."
 }
 #text(size: 7pt)[#parity-note]

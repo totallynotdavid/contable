@@ -1,6 +1,6 @@
 use std::{
     fs,
-    io::ErrorKind,
+    io::{ErrorKind, Write},
     path::Path,
     process::{Command, Output},
     sync::atomic::{AtomicU64, Ordering},
@@ -20,6 +20,10 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        Self::new_with_mixed_rubric(false)
+    }
+
+    fn new_with_mixed_rubric(mixed_rubric: bool) -> Self {
         let dir = loop {
             let dir = std::env::temp_dir().join(format!(
                 "contable-ctbala03-{}-{}",
@@ -101,12 +105,34 @@ impl Fixture {
             ),
         )
         .unwrap();
-        fixture.process();
+        if mixed_rubric {
+            let mut accounts = fs::OpenOptions::new()
+                .append(true)
+                .open(&fixture.accounts)
+                .unwrap();
+            writeln!(accounts, "103,Activo crédito,A,1100,2100,N").unwrap();
+            let mut journal = fs::OpenOptions::new()
+                .append(true)
+                .open(&fixture.journal)
+                .unwrap();
+            writeln!(journal, "2024-01-20,01,000004,MN,103,H,39.00").unwrap();
+            writeln!(journal, "2024-01-20,01,000004,MN,201,D,39.00").unwrap();
+            let mut states = fs::OpenOptions::new()
+                .append(true)
+                .open(&fixture.states)
+                .unwrap();
+            writeln!(states, "2024-01-20,01,000004,P,").unwrap();
+        }
+        fixture.process(mixed_rubric);
         fixture
     }
 
-    fn process(&self) {
-        for (subjournal, voucher) in [("00", "000003"), ("01", "000001"), ("01", "000002")] {
+    fn process(&self, mixed_rubric: bool) {
+        let mut vouchers = vec![("00", "000003"), ("01", "000001"), ("01", "000002")];
+        if mixed_rubric {
+            vouchers.push(("01", "000004"));
+        }
+        for (subjournal, voucher) in vouchers {
             let finalized = Command::new(env!("CARGO_BIN_EXE_contable"))
                 .args(["comprobantes", "finalizar"])
                 .arg(&self.periods)
@@ -337,6 +363,41 @@ fn groups_balance_rubrics_and_honors_report_options() {
     let text = pdf_text(&pdf);
     assert!(text.contains("Fecha y hora: 2026-12-29 17:45:06"));
     assert!(text.contains("Trabajo parcial"));
+}
+
+#[test]
+fn official_report_prints_net_amount_for_mixed_rubric_balances() {
+    let fixture = Fixture::new_with_mixed_rubric(true);
+    let official = fixture.emit("31", "N", "N", "N", "S", "dos-columnas", "N");
+    assert_success(&official);
+    let official_csv = fixture.dir.join("ctbala03-net-official.csv");
+    let official_csv_data = String::from_utf8(official.stdout).unwrap();
+    assert!(
+        official_csv_data.contains("partial,2024-02,MN,31,A,1100,Activo corriente,130.00,39.00")
+    );
+    fs::write(&official_csv, official_csv_data).unwrap();
+    let official_pdf = fixture.dir.join("ctbala03-net-official.pdf");
+    let rendered = compile_report(
+        &official_csv,
+        "31",
+        "dos-columnas",
+        "N",
+        "N",
+        "N",
+        "S",
+        "N",
+        None,
+        None,
+        &official_pdf,
+    );
+    assert_success(&rendered);
+    let text = pdf_text(&official_pdf);
+    assert!(text.contains("Importe"));
+    assert!(text.contains("91.00"));
+    assert!(!text.contains("130.00"));
+    assert!(text.contains("Debe"));
+    assert!(text.contains("Haber"));
+    assert!(text.contains("10.00"));
 }
 
 #[test]
