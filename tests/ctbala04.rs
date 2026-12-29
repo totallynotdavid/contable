@@ -206,6 +206,20 @@ fn matches_the_may_2013_report_totals() {
         .write_record(["code", "type", "balance_sheet_format"])
         .unwrap();
     formats.write_record(["table", "code", "name"]).unwrap();
+    for (code, name) in [
+        ("1100", "ACTIVOS CORRIENTES"),
+        ("1199", "TOTAL ACTIVOS CORRIENTES"),
+        ("1300", "ACTIVOS NO CORRIENTES"),
+        ("1399", "TOTAL ACTIVOS NO CORRIENTES"),
+        ("2100", "PASIVOS CORRIENTES"),
+        ("2199", "TOTAL PASIVOS CORRIENTES"),
+        ("2200", "PASIVOS NO CORRIENTES"),
+        ("2299", "TOTAL PASIVOS NO CORRIENTES"),
+        ("3000", "PATRIMONIO NETO"),
+        ("3199", "Total Patrimonio Neto Atribuible a la Matriz"),
+    ] {
+        formats.write_record(["10", code, name]).unwrap();
+    }
     balances
         .write_record(["month", "currency", "account", "historical", "adjustment"])
         .unwrap();
@@ -235,14 +249,45 @@ fn matches_the_may_2013_report_totals() {
         );
     }
 
-    let text = render_report(&fixture, &csv, &[]);
+    let formats = format!("formats={}", fixture.formats.display());
+    let text = render_report(&fixture, &csv, &[&formats]);
     let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    for label in ["TOTAL ACTIVOS", "TOTAL PASIVOS Y PATRIMONIO NETO"] {
+    for (label, amount) in [
+        ("TOTAL ACTIVOS CORRIENTES", "95273.45"),
+        ("TOTAL ACTIVOS NO CORRIENTES", "6060.83"),
+        ("TOTAL PASIVOS CORRIENTES", "46227.80"),
+        ("TOTAL ACTIVOS", "101334.28"),
+        ("TOTAL PASIVOS Y PATRIMONIO NETO", "101334.28"),
+    ] {
         assert!(
-            words.contains(&format!("{label} 101334.28 0.00 101334.28")),
+            words.contains(&format!("{label} {amount} 0.00 {amount}")),
             "{text}"
         );
     }
+    assert!(words.contains("PASIVOS NO CORRIENTES"), "{text}");
+    assert!(!words.contains("TOTAL PASIVOS NO CORRIENTES"), "{text}");
+    assert!(words.contains("Total Patrimonio Neto Atribuible"), "{text}");
+    assert!(words.contains("55106.48 0.00 55106.48"), "{text}");
+    assert!(words.contains("Trabajo parcial"), "{text}");
+
+    let with_zeros = fixture.emit(&["10", "S", "N", "continuo", "S", "es"]);
+    assert_success(&with_zeros);
+    let with_zeros = render_report(
+        &fixture,
+        &String::from_utf8(with_zeros.stdout).unwrap(),
+        &[
+            &formats,
+            "mode=continuo",
+            "page-break-passive=S",
+            "include-zero=S",
+        ],
+    );
+    let (_, liabilities) = with_zeros.split_once('\u{c}').unwrap();
+    let words = liabilities.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        words.contains("TOTAL PASIVOS NO CORRIENTES 0.00 0.00 0.00"),
+        "{with_zeros}"
+    );
 }
 
 #[test]

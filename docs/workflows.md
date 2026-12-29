@@ -10072,6 +10072,12 @@ Rows for other months or currencies are ignored.
 The PDF totals the historical, adjustment, and adjusted columns separately
 for assets and for liabilities and equity.
 
+For Table 10 section subtotals, add `--input formats=/path/to/formats.csv`
+to the Typst command. Use the same format catalog as the CLI command. The
+PDF reads its labels for current and noncurrent assets, current and noncurrent
+liabilities, and equity attributable to the parent company. Pass
+`--input include-zero=S` to print subtotals for empty sections.
+
 The default report uses Table 10, two columns, and Spanish. The default CLI
 omits empty rubrics and order accounts. The PDF adds no forced page break
 before liabilities. To override CLI defaults, follow the currency with the
