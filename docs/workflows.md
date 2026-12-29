@@ -10037,10 +10037,11 @@ Typst inputs because the workpaper does not carry company settings. The CSV
 and Typst report mark this output partial. The report accepts the recovered
 titles `BALANCE GENERAL` and `ESTADO DE SITUACION FINANCIERA` in Spanish, or
 `BALANCE SHEET UP` and `STATEMENT OF FINANCIAL POSITION` in English. It defaults
-to the first title for the selected language. Notes, date/time, rubric formulas,
-official 3.1 layout, opening-only interactions with order accounts, and legacy
-arithmetic and presentation remain unverified. CTBALA04 is the separate
-historical/adjusted balance report.
+to the first title for the selected language. The date and time line is hidden
+by default. Set `--input print-date-time=S --input "printed-at=2024-04-01 09:30"`
+to print supplied date and time text. The exact legacy timestamp format, notes,
+rubric formulas, official 3.1 layout, opening-only interactions with order
+accounts, and legacy arithmetic remain unverified.
 
 Emit the historical and adjusted general balance:
 
