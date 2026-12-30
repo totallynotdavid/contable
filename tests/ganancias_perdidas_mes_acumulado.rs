@@ -55,10 +55,31 @@ fn emit_ctgyp01(
     formats: &Path,
     month: &str,
     currency: &str,
-    table: &str,
+    table: Option<&str>,
     columns: &str,
 ) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_contable"))
+    emit_ctgyp01_with_options(
+        periods, states, journal, accounts, rates, formats, month, currency, table, columns, None,
+        None,
+    )
+}
+
+fn emit_ctgyp01_with_options(
+    periods: &Path,
+    states: &Path,
+    journal: &Path,
+    accounts: &Path,
+    rates: &Path,
+    formats: &Path,
+    month: &str,
+    currency: &str,
+    table: Option<&str>,
+    columns: &str,
+    cost_centers: Option<&Path>,
+    references: Option<(&Path, &Path)>,
+) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_contable"));
+    command
         .args(["ctgyp01", "emitir"])
         .arg(periods)
         .arg(states)
@@ -66,9 +87,18 @@ fn emit_ctgyp01(
         .arg(accounts)
         .arg(rates)
         .arg(formats)
-        .args([month, currency, table, columns])
-        .output()
-        .unwrap()
+        .args([month, currency]);
+    if let Some(table) = table {
+        command.arg(table);
+    }
+    command.arg(columns);
+    if let Some(cost_centers) = cost_centers {
+        command.arg(cost_centers);
+    }
+    if let Some((annexes, document_types)) = references {
+        command.arg("--references").arg(annexes).arg(document_types);
+    }
+    command.output().unwrap()
 }
 
 fn emit_ctgyp05(
@@ -186,6 +216,9 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
     let accounts = dir.join("accounts.csv");
     let rates = dir.join("rates.csv");
     let formats = dir.join("formats.csv");
+    let cost_centers = dir.join("cost-centers.csv");
+    let annexes = dir.join("annexes.csv");
+    let document_types = dir.join("document-types.csv");
     fs::write(&periods, "month,status\n").unwrap();
     fs::write(
         &accounts,
@@ -264,6 +297,9 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
         ),
     )
     .unwrap();
+    fs::write(&cost_centers, "code,name\n").unwrap();
+    fs::write(&annexes, "type,code,name,reference,ruc,currency,status\n").unwrap();
+    fs::write(&document_types, "table,code,name,side\n").unwrap();
 
     for (subjournal, voucher) in [("01", "000001"), ("01", "000002")] {
         let finalized = Command::new(env!("CARGO_BIN_EXE_contable"))
@@ -319,7 +355,16 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
     assert_eq!(both_csv, expected_both);
 
     let ctgyp01 = emit_ctgyp01(
-        &periods, &states, &journal, &accounts, &rates, &formats, "2024-02", "MN", "11", "ambos",
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        &formats,
+        "2024-02",
+        "MN",
+        Some("11"),
+        "ambos",
     );
     assert!(
         ctgyp01.status.success(),
@@ -327,6 +372,137 @@ fn emits_month_and_year_to_date_activity_for_selected_profit_and_loss_format() {
         String::from_utf8_lossy(&ctgyp01.stderr)
     );
     assert_eq!(String::from_utf8(ctgyp01.stdout).unwrap(), expected_both);
+
+    let ctgyp01_omitted = emit_ctgyp01(
+        &periods, &states, &journal, &accounts, &rates, &formats, "2024-02", "MN", None, "ambos",
+    );
+    assert!(
+        ctgyp01_omitted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctgyp01_omitted.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(ctgyp01_omitted.stdout).unwrap(),
+        expected_both
+    );
+
+    let ctgyp01_with_center = emit_ctgyp01_with_options(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        &formats,
+        "2024-02",
+        "MN",
+        Some("11"),
+        "ambos",
+        Some(&cost_centers),
+        None,
+    );
+    assert!(
+        ctgyp01_with_center.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctgyp01_with_center.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(ctgyp01_with_center.stdout).unwrap(),
+        expected_both
+    );
+
+    let ctgyp01_with_center_and_references = emit_ctgyp01_with_options(
+        &periods,
+        &states,
+        &journal,
+        &accounts,
+        &rates,
+        &formats,
+        "2024-02",
+        "MN",
+        Some("11"),
+        "ambos",
+        Some(&cost_centers),
+        Some((&annexes, &document_types)),
+    );
+    assert!(
+        ctgyp01_with_center_and_references.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ctgyp01_with_center_and_references.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(ctgyp01_with_center_and_references.stdout).unwrap(),
+        expected_both
+    );
+
+    let omitted_with_extra_argument = Command::new(env!("CARGO_BIN_EXE_contable"))
+        .args(["ctgyp01", "emitir"])
+        .arg(&periods)
+        .arg(&states)
+        .arg(&journal)
+        .arg(&accounts)
+        .arg(&rates)
+        .arg(&formats)
+        .args(["2024-02", "MN", "ambos"])
+        .arg(&cost_centers)
+        .arg("unexpected")
+        .output()
+        .unwrap();
+    assert!(!omitted_with_extra_argument.status.success());
+    assert!(omitted_with_extra_argument.stdout.is_empty());
+
+    for (table, columns, expected) in [
+        (
+            "21",
+            "mes",
+            concat!(
+                "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit\n",
+                "21,10000,Gastos alternos,6010,Gastos de oficina,G,MN,60.00,0.00\n",
+                "21,11000,Gastos de venta alternos,6500,Gastos de venta,G,MN,20.00,0.00\n",
+                "21,9000,Ventas alternas,4010,Ventas,G,MN,0.00,200.00\n",
+            ),
+        ),
+        (
+            "13",
+            "acumulado",
+            concat!(
+                "format_table,format_code,format_name,account,account_name,type,currency,accumulated_debit,accumulated_credit\n",
+                "13,7000,Ingresos,7010,Ingresos por naturaleza,V,MN,0.00,150.00\n",
+                "13,8000,Gastos,6010,Gastos de oficina,G,MN,100.00,0.00\n",
+                "13,8100,Gastos por naturaleza,6020,Gastos por naturaleza,V,MN,25.00,0.00\n",
+                "13,9000,Gastos varios,6500,Gastos de venta,G,MN,20.00,0.00\n",
+            ),
+        ),
+        (
+            "23",
+            "mes",
+            concat!(
+                "format_table,format_code,format_name,account,account_name,type,currency,month_debit,month_credit\n",
+                "23,12000,Ingresos alternos,7010,Ingresos por naturaleza,V,MN,0.00,50.00\n",
+                "23,13000,Gastos alternos,6010,Gastos de oficina,G,MN,60.00,0.00\n",
+                "23,13100,Gastos por naturaleza alternos,6020,Gastos por naturaleza,V,MN,10.00,0.00\n",
+                "23,14000,Gastos varios alternos,6500,Gastos de venta,G,MN,20.00,0.00\n",
+            ),
+        ),
+    ] {
+        let output = emit_ctgyp01(
+            &periods,
+            &states,
+            &journal,
+            &accounts,
+            &rates,
+            &formats,
+            "2024-02",
+            "MN",
+            Some(table),
+            columns,
+        );
+        assert!(
+            output.status.success(),
+            "table {table}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(String::from_utf8(output.stdout).unwrap(), expected);
+    }
 
     let ctgyp05_without_acm = emit_ctgyp05(
         &periods,
