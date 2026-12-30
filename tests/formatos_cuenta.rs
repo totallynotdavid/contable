@@ -17,7 +17,7 @@ fn temp_dir() -> std::path::PathBuf {
 
 fn import_formats(legacy: &std::path::Path) -> std::process::Output {
     Command::new(env!("CARGO_BIN_EXE_contable"))
-        .args(["plan-cuentas", "formatos", "importar"])
+        .args(["ctplan01", "formatos", "importar"])
         .arg(legacy)
         .output()
         .unwrap()
@@ -69,7 +69,12 @@ fn imports_standard_and_alternate_tables_and_configures_formats() {
     let accounts = dir.join("accounts.csv");
     fs::write(
         &legacy,
-        "_deleted,TCOD,TCLAVE,TDESCRI\nfalse,10,1101,Assets\nfalse,11,1100,Income by function\nfalse,12,0010,Cost of sales\nfalse,13,1001,Sales\nfalse,13,1002,\nfalse,20,2001,Alternate balance\nfalse,21,2101,Alternate function\nfalse,23,2301,Alternate nature\nfalse,71,B023,Income and expenses\nfalse,72,1001,Cost comparison\nfalse,07,C,Clients\ntrue,10,1102,Deleted format\n",
+        &format!(
+            "_deleted,TCOD,TCLAVE,TDESCRI\nfalse,10,1101,{}\nfalse,10,1310,{}\nfalse,10,2204,{}\nfalse,11,1100,Income by function\nfalse,12,0010,Cost of sales\nfalse,13,1001,Sales\nfalse,13,1002,\nfalse,20,2001,Alternate balance\nfalse,21,2101,Alternate function\nfalse,23,2301,Alternate nature\nfalse,71,B023,Income and expenses\nfalse,72,1001,Cost comparison\nfalse,07,C,Clients\ntrue,10,1102,Deleted format\n",
+            format!("{:<56}2101", "Efectivo y Equivalentes de Efectivo"),
+            "Activos por Impuestos a la Renta Y Participaciones Diferidos".to_string(),
+            "Pasivos por Impuesto a la Renta y Participaciones Diferidos".to_string(),
+        ),
     )
     .unwrap();
     let imported = import_formats(&legacy);
@@ -81,7 +86,7 @@ fn imports_standard_and_alternate_tables_and_configures_formats() {
     fs::write(&formats, &imported.stdout).unwrap();
     assert_eq!(
         String::from_utf8_lossy(&imported.stdout),
-        "table,code,name,alternate_code\n10,1101,Assets,\n11,1100,Income by function,\n12,0010,Cost of sales,\n13,1001,Sales,\n13,1002,,\n20,2001,Alternate balance,\n21,2101,Alternate function,\n23,2301,Alternate nature,\n71,B023,Income and expenses,\n72,1001,Cost comparison,\n"
+        "table,code,name,alternate_code\n10,1101,Efectivo y Equivalentes de Efectivo,2101\n10,1310,Activos por Impuestos a la Renta Y,\n10,2204,Pasivos por Impuesto a la Renta y P,\n11,1100,Income by function,\n12,0010,Cost of sales,\n13,1001,Sales,\n13,1002,,\n20,2001,Alternate balance,\n21,2101,Alternate function,\n23,2301,Alternate nature,\n71,B023,Income and expenses,\n72,1001,Cost comparison,\n"
     );
     fs::write(
         &accounts,

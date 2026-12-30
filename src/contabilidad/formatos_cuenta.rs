@@ -85,14 +85,19 @@ pub fn importar(path: &Path, out: impl Write) -> Result<(), Box<dyn Error>> {
                 .collect::<String>()
                 .trim_end()
                 .to_owned();
-            let alternate_code = chars
-                .iter()
-                .skip(56)
-                .take(4)
-                .copied()
-                .collect::<String>()
-                .trim()
-                .to_owned();
+            let separated = chars.iter().skip(35).take(21).all(|c| c.is_whitespace());
+            let alternate_code = if separated {
+                chars
+                    .iter()
+                    .skip(56)
+                    .take(4)
+                    .copied()
+                    .collect::<String>()
+                    .trim()
+                    .to_owned()
+            } else {
+                String::new()
+            };
             (name, alternate_code)
         } else {
             (row[description].trim_end().to_owned(), String::new())
