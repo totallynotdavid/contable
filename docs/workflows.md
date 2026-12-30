@@ -10449,11 +10449,13 @@ title for the selected language. CTGYP05 analysis keeps its fixed title.
 The recovered module names `CTGYP01` and `CTGYP05` are also available as
 `ctgyp01 emitir` and `ctgyp05 emitir`. They use the same input files as the
 `ganancias-perdidas mes-acumulado` and `ganancias-perdidas analisis` commands,
-respectively. For CTGYP05, omit the format table to use the recovered
-Form_Load default, Function/Table 11. The month, currency, and ACM choice stay
-explicit in the CSV route. Explicit table choices are 11, 13, 21, and 23.
+respectively. Both legacy routes default to Function/Table 11 when the table
+is omitted. To override it, place `11`, `13`, `21`, or `23` after the currency.
+CTGYP01 requires the column choice. CTGYP05 requires the ACM choice.
 
 ```sh
+contable ctgyp01 emitir periods.csv states.csv journal.csv accounts.csv \
+  rates.csv formats.csv 2024-03 MN ambos > /tmp/ctgyp01.csv
 contable ctgyp05 emitir periods.csv states.csv journal.csv accounts.csv \
   rates.csv formats.csv 2024-03 MN N > /tmp/ctgyp05.csv
 ```
