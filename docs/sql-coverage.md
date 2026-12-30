@@ -32,9 +32,10 @@ and language choices. Its direct CLI regression checks Table 10, Table 20, and
 official Table 31 output, opening-only balances, options, and Typst/PDF
 rendering (tests/ctbala03.rs). The PDF honors the recovered date and time
 switch with [caller-supplied text](workflows.md#emit-the-general-balance-by-rubric).
-The January 2013 Form 3.1 example on page 206 of the CB manual gives the
-rubric amounts and totals. SQL filters, legacy calculations and layout, and
-the exact timestamp format remain unverified.
+The Form 3.1 PDF matches eight January 2013 net rubric amounts from page 206
+of the CB manual using the original Table 10 catalog and reconstructed
+postings. The current-year result in rubric 3110, grand totals, SQL filters,
+legacy layout, and exact timestamp format remain unverified.
 
 CTBALA04 maps to General Historico/Ajustado in the recovered SQL menu (row 101)
 and to manual §7.1.2.5, which emits historical, adjustment, and adjusted values
