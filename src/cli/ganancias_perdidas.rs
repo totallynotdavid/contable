@@ -5,24 +5,46 @@ use std::{io, path::Path};
 pub(super) fn emitir_ganancias_perdidas_mes_acumulado(
     args: &[std::ffi::OsString],
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let ctgyp01 = args[1] == "ctgyp01";
+    let (format_table, columns_index) = if ctgyp01 {
+        match args[11].to_string_lossy().as_ref() {
+            "11" | "13" | "21" | "23" => (args[11].to_string_lossy().into_owned(), 12),
+            "mes" | "acumulado" | "ambos" => ("11".to_owned(), 11),
+            _ => {
+                return Err(
+                    "ctgyp01 format table must be 11, 13, 21, or 23; omit it to use 11".into(),
+                );
+            }
+        }
+    } else {
+        (args[11].to_string_lossy().into_owned(), 12)
+    };
+    let cost_center_index = if ctgyp01 { columns_index + 1 } else { 13 };
     let references = args.iter().position(|argument| argument == "--references");
-    if references.is_none() && matches!(args.len(), 16 | 17) {
+    if references.is_none()
+        && (if ctgyp01 {
+            args.len() != cost_center_index && args.len() != cost_center_index + 1
+        } else {
+            matches!(args.len(), 16 | 17)
+        })
+    {
         return Err("extra reference arguments require --references".into());
     }
-    if references.is_some_and(|index| !matches!(index, 13 | 14)) {
+    if references.is_some_and(|index| index != cost_center_index && index != cost_center_index + 1)
+    {
         return Err("--references must follow the optional cost-center CSV".into());
     }
     if references.is_some_and(|index| args.len() != index + 3) {
         return Err("--references needs annex and document type CSV paths".into());
     }
-    let cost_centers = if references == Some(13) {
+    let cost_centers = if references == Some(cost_center_index) {
         None
     } else {
-        optional_path(args, 13)
+        optional_path(args, cost_center_index)
     };
     let annexes = references.and_then(|index| optional_path(args, index + 1));
     let document_types = references.and_then(|index| optional_path(args, index + 2));
-    let emitir = if args[1] == "ctgyp01" {
+    let emitir = if ctgyp01 {
         contabilidad::ctgyp01::emitir
     } else {
         contabilidad::ganancias_perdidas_mes_acumulado::emitir
@@ -36,8 +58,8 @@ pub(super) fn emitir_ganancias_perdidas_mes_acumulado(
         Path::new(&args[8]),
         &args[9].to_string_lossy(),
         &args[10].to_string_lossy(),
-        &args[11].to_string_lossy(),
-        &args[12].to_string_lossy(),
+        &format_table,
+        &args[columns_index].to_string_lossy(),
         cost_centers,
         annexes,
         document_types,
