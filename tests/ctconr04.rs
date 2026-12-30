@@ -1,5 +1,6 @@
 use std::{
     fs,
+    io::ErrorKind,
     path::{Path, PathBuf},
     process::{Command, Output},
     sync::atomic::{AtomicU64, Ordering},
@@ -35,10 +36,16 @@ const HISTORY_HEADERS: [&str; 24] = [
 ];
 
 fn workdir() -> PathBuf {
-    let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("contable-ctconr04-{}-{id}", std::process::id()));
-    fs::create_dir(&dir).unwrap();
-    dir
+    loop {
+        let id = NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed);
+        let dir =
+            std::env::temp_dir().join(format!("contable-ctconr04-{}-{id}", std::process::id()));
+        match fs::create_dir(&dir) {
+            Ok(()) => return dir,
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create temporary directory {}: {error}", dir.display()),
+        }
+    }
 }
 
 fn history_row(bank: &str, month: &str, run: &str, statement: &str) -> Vec<String> {
