@@ -7295,8 +7295,11 @@ contable ctplan01 formatos configurar-alternos accounts-alternate-income-expense
 
 The importer writes `table,code,name,alternate_code`. Table 10 descriptions use
 characters 1–35 as the rubric name and characters 57–60 as the alternate
-rubric code, following the manual's fixed description fields. Other tables
-leave `alternate_code` blank. Existing three-column catalogs remain valid.
+rubric code, following the manual's fixed description fields. The alternate
+code only counts when characters 36–56 are blank; a description that runs
+continuously through those columns is label text, not a rubric reference.
+Other tables leave `alternate_code` blank. Existing three-column catalogs
+remain valid.
 
 The fields map to Tables 10 (balance sheet), 11 (income by function), 13
 (income by nature), and 12 (cost). A balance-sheet format applies to A/P
