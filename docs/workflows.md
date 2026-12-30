@@ -10029,6 +10029,9 @@ require those catalogs. Pass `-` when no centers apply.
 
 The two-column report places Assets and Liabilities/equity side by side.
 Continuous mode lists them in sequence and may start Liabilities on a new page.
+In format `31`, the PDF shows one net amount per asset or liability/equity
+rubric and puts negatives in parentheses. The CSV and the PDF's order-account
+section retain separate debit and credit amounts.
 The order-account switch adds mapped type `O` accounts. The zero-rubric switch
 adds every selected format code to both balance sections. The Typst report
 uses `company` by default. Set `use_extended_company=S` with `company_extended`
