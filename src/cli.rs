@@ -9474,8 +9474,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         && args[2] == "historico-ajustado"
     {
         ganancias_perdidas::emitir_ganancias_perdidas_historico_ajustado(&args)
-    } else if matches!(args.len(), 13 | 14 | 16 | 17) && args[1] == "ctgyp01" && args[2] == "emitir"
-    {
+    } else if matches!(args.len(), 12..=17) && args[1] == "ctgyp01" && args[2] == "emitir" {
         ganancias_perdidas::emitir_ganancias_perdidas_mes_acumulado(&args)
     } else if matches!(args.len(), 13 | 14 | 16 | 17)
         && args[1] == "ganancias-perdidas"
@@ -10851,7 +10850,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
             "       contable ganancias-perdidas analisis PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 11|13|21|23 S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
-            "       contable ctgyp01 emitir PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US 11|13|21|23 mes|acumulado|ambos [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
+            "       contable ctgyp01 emitir PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US [11|13|21|23] mes|acumulado|ambos [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
         );
         eprintln!(
             "       contable ctgyp05 emitir PERIODS STATES JOURNAL ACCOUNTS RATES FORMATS YYYY-MM MN|US [11|13|21|23] S|N [COST_CENTERS|-] [--references ANNEXES DOCUMENT_TYPES]"
