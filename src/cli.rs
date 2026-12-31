@@ -577,6 +577,19 @@ fn emitir_ctaju01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error:
     }
 }
 
+fn emitir_ctaju04(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
+    match (args[2].to_str(), args.len()) {
+        (Some("resumir"), 7) => contabilidad::ctaju04::resumir(
+            Path::new(&args[3]),
+            Path::new(&args[4]),
+            &args[5].to_string_lossy(),
+            &args[6].to_string_lossy(),
+            io::stdout().lock(),
+        ),
+        _ => Err(CTAJU04_USAGE.into()),
+    }
+}
+
 fn emitir_ctind01(args: &[std::ffi::OsString]) -> Result<(), Box<dyn std::error::Error>> {
     use contabilidad::ctind01;
 
@@ -5538,6 +5551,7 @@ const CTGRAF01_USAGE: &str = "contable ctgraf01 PERIODS STATES JOURNAL ACCOUNTS 
 const CTPRES11_USAGE: &str = "contable ctpres11 inicializar | exportar BUDGET.csv | listar BUDGET.csv [YYYY-MM|-] [CENTER|XXXXXX|-] [ACCOUNT|-] | agregar|modificar BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv YYYY-MM CENTER|XXXXXX ACCOUNT AMOUNT | eliminar BUDGET.csv YYYY-MM CENTER|XXXXXX ACCOUNT | importar BUDGET.csv INPUT.csv ACCOUNTS.csv COST_CENTERS.csv overwrite|new-only";
 const CTFACT_USAGE: &str = "contable ctfact|ctfact01 crear | importar CTFACT.csv | listar INDEXES.csv | consultar INDEXES.csv YEAR | agregar INDEXES.csv ENTRY.csv | modificar INDEXES.csv YEAR ENTRY.csv | eliminar INDEXES.csv YEAR";
 const CTAJU01_USAGE: &str = "contable ctaju01 crear | importar CAJ01.csv ACCOUNTS.csv | listar ADJUSTMENTS.csv | consultar ADJUSTMENTS.csv B|N|F ACCOUNT_TO_ADJUST | agregar ADJUSTMENTS.csv ACCOUNTS.csv ENTRY.csv AUDIT_USER | modificar ADJUSTMENTS.csv ACCOUNTS.csv B|N|F ACCOUNT_TO_ADJUST ENTRY.csv AUDIT_USER | eliminar ADJUSTMENTS.csv B|N|F ACCOUNT_TO_ADJUST";
+const CTAJU04_USAGE: &str = "contable ctaju04 resumir MAPPINGS.csv ADJUSTMENTS.csv YYYY-MM B|N|F";
 const CTIND01_USAGE: &str = "contable ctind01 crear | importar LEGACY.csv | listar ADJUSTED_ACCOUNTS.csv | consultar ADJUSTED_ACCOUNTS.csv B|N|F ACCOUNT YYYYMM | modificar ADJUSTED_ACCOUNTS.csv B|N|F ACCOUNT YYYYMM APPROVED_VARIATION AUDIT_USER | eliminar ADJUSTED_ACCOUNTS.csv B|N|F ACCOUNT YYYYMM";
 const CTPRES30_USAGE: &str = "contable ctpres30 inicializar | exportar BUDGET.csv | listar BUDGET.csv [YYYY-MM|-] [cost-center|income|-] [CENTER|-] [ACCOUNT|-] | agregar|modificar BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv YYYY-MM MN|US cost-center|income CENTER|- 11|13|21|23|- ACCOUNT AMOUNT | eliminar BUDGET.csv YYYY-MM MN|US cost-center|income CENTER|- STATEMENT|- ACCOUNT | importar BUDGET.csv INPUT.csv ACCOUNTS.csv COST_CENTERS.csv overwrite|new-only [--general-tables CTG.csv]";
 const CTPRES13_USAGE: &str = "contable ctpres13 BUDGET.csv ACCOUNTS.csv COST_CENTERS.csv RATES.csv|- MN|US YYYY-MM_START YYYY-MM_END RATE_DATE|- S|N 1|2";
@@ -7939,6 +7953,8 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         )
     } else if args.len() >= 3 && args[1] == "ctaju01" {
         emitir_ctaju01(&args)
+    } else if args.len() >= 3 && args[1] == "ctaju04" {
+        emitir_ctaju04(&args)
     } else if args.len() >= 3 && args[1] == "ctind01" {
         emitir_ctind01(&args)
     } else if args.len() >= 3 && matches!(args[1].to_str(), Some("ctfact" | "ctfact01")) {
@@ -10756,6 +10772,7 @@ pub(crate) fn run(mut args: Vec<OsString>) -> i32 {
         eprintln!("       {}", contabilidad::ctcuen05::USAGE);
         eprintln!("       {CTFACT_USAGE}");
         eprintln!("       {CTAJU01_USAGE}");
+        eprintln!("       {CTAJU04_USAGE}");
         eprintln!("       {CTIND01_USAGE}");
         eprintln!(
             "       contable ctnume01|numeracion-comprobantes listar NUMBERING.csv [QUERY] | agregar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | modificar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL LAST_NUMBER | eliminar NUMBERING.csv SUBJOURNALS.csv YYYY-MM SUBJOURNAL | ultimo-real CTCOMC.csv YYYY-MM SUBJOURNAL"

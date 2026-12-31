@@ -18,6 +18,7 @@ pub mod consolidacion;
 pub mod cppagp01;
 pub mod cpproa01;
 pub mod ctaju01;
+pub mod ctaju04;
 pub mod ctanac01;
 pub mod ctanac02;
 pub mod ctanac03;

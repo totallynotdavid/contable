@@ -181,7 +181,7 @@ impl AccountAdjustment {
     }
 }
 
-fn checked_key(
+pub(crate) fn checked_key(
     account_type: &str,
     account_to_adjust: &str,
 ) -> Result<(String, String), Box<dyn Error>> {
@@ -291,6 +291,15 @@ fn validate_accounts(
         }
     }
     Ok(())
+}
+
+pub(crate) fn load_mappings(
+    path: &Path,
+) -> Result<BTreeMap<(String, String), String>, Box<dyn Error>> {
+    Ok(parse_entries(&fs::read(path)?)?
+        .into_iter()
+        .map(|(key, entry)| (key, entry.adjustment_account))
+        .collect())
 }
 
 fn load_accounts(path: &Path) -> Result<HashMap<String, String>, Box<dyn Error>> {
